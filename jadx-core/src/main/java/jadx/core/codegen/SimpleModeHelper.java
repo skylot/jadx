@@ -75,8 +75,9 @@ public class SimpleModeHelper {
 		}
 		if (mth.isVoidReturn()) {
 			int last = blocksList.size() - 1;
-			if (blocksList.get(last).contains(AFlag.RETURN)) {
-				// remove trailing return
+			BlockNode lastBlock = blocksList.get(last);
+			if (lastBlock.contains(AFlag.RETURN) && !isNeedStartLabel(lastBlock)) {
+				// Remove the trailing return if its label is not needed.
 				blocksList.remove(last);
 			}
 		}
