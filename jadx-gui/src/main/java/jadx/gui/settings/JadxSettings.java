@@ -883,6 +883,10 @@ public class JadxSettings {
 		}
 	}
 
+	public Path getUserRenamesMappingsPath() {
+		return settingsData.getUserRenamesMappingsPath();
+	}
+
 	public void setUserRenamesMappingsPath(Path userRenamesMappingsPath) {
 		settingsData.setUserRenamesMappingsPath(userRenamesMappingsPath);
 	}

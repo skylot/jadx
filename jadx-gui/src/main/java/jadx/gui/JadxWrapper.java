@@ -1,5 +1,6 @@
 package jadx.gui;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -66,8 +67,10 @@ public class JadxWrapper {
 		try {
 			synchronized (DECOMPILER_UPDATE_SYNC) {
 				JadxProject project = getProject();
+				JadxSettings settings = getSettings();
+				applyCliArgsToProject(project, settings);
 				GuiPluginsManager guiPluginsManager = mainWindow.getGuiPluginsManager();
-				JadxArgs jadxArgs = getSettings().toJadxArgs();
+				JadxArgs jadxArgs = settings.toJadxArgs();
 				jadxArgs.setPluginLoader(guiPluginsManager.buildGuiPluginsLoader());
 				jadxArgs.setFilesGetter(JadxFilesGetter.INSTANCE);
 				project.fillJadxArgs(jadxArgs);
@@ -84,6 +87,14 @@ public class JadxWrapper {
 		} catch (Exception e) {
 			LOG.error("Jadx decompiler wrapper init error", e);
 			close();
+		}
+	}
+
+	static void applyCliArgsToProject(JadxProject project, JadxSettings settings) {
+		Path cliMappingsPath = settings.getUserRenamesMappingsPath();
+		if (cliMappingsPath != null) {
+			project.setMappingsPath(cliMappingsPath);
+			settings.setUserRenamesMappingsPath(null);
 		}
 	}
 
