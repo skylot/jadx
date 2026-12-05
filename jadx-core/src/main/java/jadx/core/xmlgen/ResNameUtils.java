@@ -1,5 +1,7 @@
 package jadx.core.xmlgen;
 
+import java.text.Normalizer;
+
 import jadx.core.deobf.NameMapper;
 
 import static jadx.core.deobf.NameMapper.*;
@@ -108,14 +110,42 @@ class ResNameUtils {
 		return isXidContinue(codePoint) || codePoint == '.' || codePoint == '-';
 	}
 
+	/**
+	 * XID_Start is ID_Start without the characters whose NFKC form is no longer
+	 * an identifier start followed by identifier parts (UAX #31, section 5.1).
+	 */
 	private static boolean isXidStart(int codePoint) {
-		// TODO: Need to implement a full check if the code point is XID_Start.
-		return codePoint < 0x0370 && Character.isUnicodeIdentifierStart(codePoint);
+		if (!Character.isUnicodeIdentifierStart(codePoint)) {
+			return false;
+		}
+		if (codePoint < 0x80) {
+			return true;
+		}
+		String normalized = nfkc(codePoint);
+		int first = normalized.codePointAt(0);
+		return Character.isUnicodeIdentifierStart(first)
+				&& normalized.codePoints().skip(1).allMatch(ResNameUtils::isIdContinue);
 	}
 
+	/**
+	 * XID_Continue is ID_Continue without the characters whose NFKC form
+	 * contains code points that are not identifier parts (UAX #31, section 5.1).
+	 */
 	private static boolean isXidContinue(int codePoint) {
-		// TODO: Need to implement a full check if the code point is XID_Continue.
-		return codePoint < 0x0370
-				&& (Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint));
+		if (!isIdContinue(codePoint)) {
+			return false;
+		}
+		if (codePoint < 0x80) {
+			return true;
+		}
+		return nfkc(codePoint).codePoints().allMatch(ResNameUtils::isIdContinue);
+	}
+
+	private static boolean isIdContinue(int codePoint) {
+		return Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint);
+	}
+
+	private static String nfkc(int codePoint) {
+		return Normalizer.normalize(new String(Character.toChars(codePoint)), Normalizer.Form.NFKC);
 	}
 }
