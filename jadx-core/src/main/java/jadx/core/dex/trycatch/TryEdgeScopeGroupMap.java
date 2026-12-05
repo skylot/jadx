@@ -157,7 +157,7 @@ public final class TryEdgeScopeGroupMap implements Map<TryEdge, Map<TryEdge, Blo
 				BlockNode sharedTerminator = handlerRelations.get(mergeEdgeB);
 
 				if (sharedTerminator == null) {
-					// There are no common clean succesors between the two handlers.
+					// There are no common clean successors between the two handlers.
 					isolatedEdgePairs.add(mergeEdgeB);
 				} else {
 					scopeEnds.add(sharedTerminator);
