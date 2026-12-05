@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.metadata.ICodeAnnotation;
+import jadx.api.metadata.ICodeAnnotation.AnnType;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.metadata.annotations.NodeDeclareRef;
 import jadx.api.metadata.annotations.VarNode;
@@ -639,7 +640,7 @@ public final class JadxDecompiler implements Closeable {
 			case VAR_REF:
 				return resolveVarRef(codeInfo, (VarRef) ann);
 			case OFFSET:
-				// offset annotation don't have java node object
+			case CODE_LABEL_REF:
 				return null;
 			default:
 				throw new JadxRuntimeException("Unknown annotation type: " + ann.getAnnType() + ", class: " + ann.getClass());
@@ -681,7 +682,12 @@ public final class JadxDecompiler implements Closeable {
 
 	@Nullable
 	public JavaNode getClosestJavaNode(ICodeInfo codeInfo, int pos) {
-		ICodeAnnotation ann = codeInfo.getCodeMetadata().getClosestUp(pos);
+		ICodeAnnotation ann = codeInfo.getCodeMetadata().searchUp(pos, (offset, candidate) -> {
+			if (offset < pos && candidate.getAnnType() != AnnType.CODE_LABEL_REF) {
+				return candidate;
+			}
+			return null;
+		});
 		return getJavaNodeByCodeAnnotation(codeInfo, ann);
 	}
 
