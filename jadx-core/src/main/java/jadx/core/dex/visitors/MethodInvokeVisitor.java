@@ -1,6 +1,7 @@
 package jadx.core.dex.visitors;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -127,24 +128,26 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 	}
 
 	/**
-	 * Use primitive type instead of box type cast for literal args,
+	 * Use primitive type instead of box type cast for literal arg,
 	 * if no method accepts the primitive type without boxing.
 	 * In that case compiler will box the literal and select the same method.
 	 * Generated code: 'foo((short) 1)' instead of 'foo((Short) 1)'
+	 * <br>
+	 * Only for methods with one arg: with more args, removed box cast can make call ambiguous,
+	 * i.e. 'call(1, 2)' for 'call(int, Integer)' and 'call(Integer, int)'.
 	 */
 	private void replaceBoxCastForLiterals(BaseInvokeNode invokeInsn, int argsOffset,
 			List<IMethodDetails> overloadedMethods, List<ArgType> castTypes) {
-		int argsCount = castTypes.size();
-		for (int i = 0; i < argsCount; i++) {
-			InsnArg arg = invokeInsn.getArg(argsOffset + i);
-			if (!isLiteralBoxType(arg, castTypes.get(i))) {
-				continue;
-			}
-			List<ArgType> types = new ArrayList<>(castTypes);
-			types.set(i, arg.getType());
-			if (filterApplicableMethods(overloadedMethods, types, MethodInvokeVisitor::isTypeApplicable).isEmpty()) {
-				castTypes.set(i, arg.getType());
-			}
+		if (castTypes.size() != 1) {
+			return;
+		}
+		InsnArg arg = invokeInsn.getArg(argsOffset);
+		if (!isLiteralBoxType(arg, castTypes.get(0))) {
+			return;
+		}
+		List<ArgType> types = Collections.singletonList(arg.getType());
+		if (filterApplicableMethods(overloadedMethods, types, MethodInvokeVisitor::isTypeApplicable).isEmpty()) {
+			castTypes.set(0, arg.getType());
 		}
 	}
 
@@ -224,7 +227,8 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 						if (Consts.DEBUG_TYPE_INFERENCE) {
 							LOG.info("Insert cast for invoke insn arg: {}, insn: {}", arg, invokeInsn);
 						}
-						if (isLiteralBoxType(arg, castType)) {
+						if (isLiteralBoxType(arg, castType)
+								&& (arg.getType().equals(ArgType.SHORT) || arg.getType().equals(ArgType.BYTE))) {
 							// int literal can't be cast to Short or Byte box type
 							arg.add(AFlag.EXPLICIT_PRIMITIVE_TYPE);
 						}
