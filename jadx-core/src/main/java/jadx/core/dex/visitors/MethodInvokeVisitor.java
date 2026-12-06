@@ -122,7 +122,38 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 		List<ArgType> compilerVarTypes = collectCompilerVarTypes(invokeInsn, argsOffset);
 		List<ArgType> castTypes = searchCastTypes(parentMth, effectiveMthDetails, effectiveOverloadMethods, compilerVarTypes);
 		List<ArgType> resultCastTypes = expandTypes(parentMth, effectiveMthDetails, castTypes);
+		replaceBoxCastForLiterals(invokeInsn, argsOffset, effectiveOverloadMethods, resultCastTypes);
 		applyArgsCast(invokeInsn, argsOffset, compilerVarTypes, resultCastTypes);
+	}
+
+	/**
+	 * Use primitive type instead of box type cast for literal args,
+	 * if no method accepts the primitive type without boxing.
+	 * In that case compiler will box the literal and select the same method.
+	 * Generated code: 'foo((short) 1)' instead of 'foo((Short) 1)'
+	 */
+	private void replaceBoxCastForLiterals(BaseInvokeNode invokeInsn, int argsOffset,
+			List<IMethodDetails> overloadedMethods, List<ArgType> castTypes) {
+		int argsCount = castTypes.size();
+		for (int i = 0; i < argsCount; i++) {
+			InsnArg arg = invokeInsn.getArg(argsOffset + i);
+			if (!isLiteralBoxType(arg, castTypes.get(i))) {
+				continue;
+			}
+			List<ArgType> types = new ArrayList<>(castTypes);
+			types.set(i, arg.getType());
+			if (filterApplicableMethods(overloadedMethods, types, MethodInvokeVisitor::isTypeApplicable).isEmpty()) {
+				castTypes.set(i, arg.getType());
+			}
+		}
+	}
+
+	private static boolean isLiteralBoxType(InsnArg arg, ArgType type) {
+		if (!arg.isLiteral() || type == null) {
+			return false;
+		}
+		ArgType argType = arg.getType();
+		return argType.isPrimitive() && type.equals(argType.getPrimitiveType().getBoxType());
 	}
 
 	/**
@@ -192,6 +223,10 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 					} else {
 						if (Consts.DEBUG_TYPE_INFERENCE) {
 							LOG.info("Insert cast for invoke insn arg: {}, insn: {}", arg, invokeInsn);
+						}
+						if (isLiteralBoxType(arg, castType)) {
+							// int literal can't be cast to Short or Byte box type
+							arg.add(AFlag.EXPLICIT_PRIMITIVE_TYPE);
 						}
 						InsnNode castInsn = new IndexInsnNode(InsnType.CAST, castType, 1);
 						castInsn.addArg(arg);
