@@ -147,6 +147,7 @@ public class EnumVisitor extends AbstractVisitor {
 			return false;
 		}
 		List<EnumField> enumFields = null;
+		InsnNode valuesArrAssignInsn = null;
 		InsnArg arrArg = data.valuesInitInsn.getArg(0);
 		if (arrArg.isInsnWrap()) {
 			InsnNode wrappedInsn = ((InsnWrapArg) arrArg).getWrapInsn();
@@ -158,6 +159,7 @@ public class EnumVisitor extends AbstractVisitor {
 			InsnNode assignInsn = regArg.getAssignInsn();
 			if (assignInsn != null) {
 				enumFields = extractEnumFieldsFromInsn(data, assignInsn);
+				valuesArrAssignInsn = assignInsn;
 			}
 		}
 		if (enumFields == null) {
@@ -170,6 +172,10 @@ public class EnumVisitor extends AbstractVisitor {
 		EnumClassAttr attr = new EnumClassAttr(enumFields);
 		attr.setStaticMethod(classInitMth);
 		cls.addAttr(attr);
+
+		if (valuesArrAssignInsn != null) {
+			processValuesArrayAssignInsn(data, valuesArrAssignInsn);
+		}
 
 		for (EnumField enumField : attr.getFields()) {
 			FieldNode fieldNode = enumField.getField();
@@ -247,6 +253,31 @@ public class EnumVisitor extends AbstractVisitor {
 		}
 		data.valuesInitInsn = valuesInitPair.getInsn();
 		return true;
+	}
+
+	private void processValuesArrayAssignInsn(EnumData data, InsnNode assignInsn) {
+		RegisterArg resArg = assignInsn.getResult();
+		boolean hasOtherUses = resArg != null && resArg.getSVar().getUseList().stream()
+				.anyMatch(useArg -> !data.toRemove.contains(useArg.getParentInsn()));
+		if (!hasOtherUses) {
+			data.toRemove.add(assignInsn);
+			return;
+		}
+		if (assignInsn.getType() == InsnType.INVOKE) {
+			MethodNode invokeMth = data.cls.root().resolveMethod(((InvokeNode) assignInsn).getCallMth());
+			if (invokeMth != null && !invokeMth.contains(AFlag.DONT_GENERATE)) {
+				return;
+			}
+		}
+		// Array register is still referenced after $VALUES initialization
+		// (e.g. R8-inlined Kotlin enumEntries(arr)): replace array construction with values()
+		data.toRemove.remove(assignInsn);
+		ArgType clsType = data.cls.getClassInfo().getType();
+		MethodInfo valueMth = getValueMthInfo(data.cls.root(), clsType);
+		InvokeNode invokeNode = new InvokeNode(valueMth, InvokeType.STATIC, 0);
+		invokeNode.setResult(resArg.duplicate());
+		invokeNode.add(AFlag.FORCE_RAW_NAME);
+		BlockUtils.replaceInsn(data.classInitMth, assignInsn, invokeNode);
 	}
 
 	private void processConstructorInsn(EnumData data, EnumField enumField, MethodNode classInitMth) {
