@@ -39,6 +39,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
@@ -150,6 +151,7 @@ import jadx.gui.ui.dialog.AboutDialog;
 import jadx.gui.ui.dialog.CharsetDialog;
 import jadx.gui.ui.dialog.GotoAddressDialog;
 import jadx.gui.ui.dialog.SearchDialog;
+import jadx.gui.ui.dialog.UpdateReleaseDialog;
 import jadx.gui.ui.dock.DockingManager;
 import jadx.gui.ui.dock.DockingManager.Panel;
 import jadx.gui.ui.dock.PluginDock;
@@ -176,6 +178,7 @@ import jadx.gui.ui.tab.TabsController;
 import jadx.gui.ui.treenodes.SummaryNode;
 import jadx.gui.ui.treenodes.UndisplayedStringsNode;
 import jadx.gui.update.IUpdateResultCallback;
+import jadx.gui.update.JadxMsiUpdater;
 import jadx.gui.update.JadxUpdate;
 import jadx.gui.update.Release;
 import jadx.gui.utils.CacheObject;
@@ -243,6 +246,8 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private final LiveReloadWorker liveReloadWorker;
 
 	private transient Link updateLink;
+	private transient JButton updateDetailsBtn;
+	private transient Release availableRelease;
 	private transient ProgressPanel progressPane;
 
 	private transient IssuesPanel issuesPanel;
@@ -416,12 +421,20 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private void showUpdateAvailableLink(Release release) {
 		switch (settings.getJadxUpdateChannel()) {
 			case STABLE:
+				availableRelease = release;
+				if (JadxMsiUpdater.isAutoUpdateSupported() && release.findWindowsMsiAsset() != null) {
+					updateDetailsBtn.setText(NLS.str("menu.update_label", release.getName()));
+					updateDetailsBtn.setVisible(true);
+					updateLink.setVisible(false);
+					return;
+				}
 				updateLink.setUrl(JadxUpdate.JADX_RELEASES_URL);
 				break;
 			case UNSTABLE:
 				updateLink.setUrl(JadxUpdate.JADX_ARTIFACTS_URL);
 				break;
 		}
+		updateDetailsBtn.setVisible(false);
 		updateLink.setText(NLS.str("menu.update_label", release.getName()));
 		updateLink.setVisible(true);
 	}
@@ -1405,6 +1418,14 @@ public class MainWindow extends JFrame implements IMainWindow {
 		updateLink = new Link();
 		updateLink.setVisible(false);
 
+		updateDetailsBtn = new JButton();
+		updateDetailsBtn.setVisible(false);
+		updateDetailsBtn.addActionListener(e -> {
+			if (availableRelease != null) {
+				new UpdateReleaseDialog(this, availableRelease).setVisible(true);
+			}
+		});
+
 		JToolBar toolbar = new JToolBar();
 		toolbar.setFloatable(false);
 		toolbar.add(openAction);
@@ -1438,6 +1459,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		toolbar.add(prefsAction);
 		toolbar.addSeparator();
 		toolbar.add(Box.createHorizontalGlue());
+		toolbar.add(updateDetailsBtn);
 		toolbar.add(updateLink);
 
 		mainPanel.add(toolbar, BorderLayout.NORTH);
@@ -1733,7 +1755,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	@SuppressWarnings("finally")
-	private void closeWindow() {
+	public void closeWindow() {
 		saveAll();
 		if (!ensureProjectIsSaved()) {
 			return;
