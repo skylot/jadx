@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
+import jadx.api.ICodeInfo;
 import jadx.api.JavaClass;
 import jadx.api.JavaField;
 import jadx.api.JavaMethod;
@@ -463,7 +464,32 @@ class SmaliReferenceResolverTest extends IntegrationTest {
 				.isNull();
 
 		// 7. Verify resolution directly against disassembled Smali produced by JADX
+		ICodeInfo smaliInfo = sampleCls.getDisassembledCodeInfo();
+		assertThat(smaliInfo.hasMetadata()).isTrue();
 		String smaliCode = sampleCls.getDisassembledCode();
+		assertThat(smaliInfo.getCodeStr()).isEqualTo(smaliCode);
+
+		int pingInvokePos = smaliCode.indexOf("$Inner$Deep;->ping()V");
+		assertThat(pingInvokePos).isGreaterThan(0);
+		JavaNode annotatedCls = SmaliArea.resolveNodeFromMetadata(jadxDecompiler, smaliInfo, pingInvokePos + 2);
+		assertThat(annotatedCls).isInstanceOf(JavaClass.class);
+		assertThat(((JavaClass) annotatedCls).getRawName()).endsWith("$Inner$Deep");
+
+		int pingNamePos = smaliCode.indexOf("ping()V", pingInvokePos);
+		JavaNode annotatedMth = SmaliArea.resolveNodeFromMetadata(jadxDecompiler, smaliInfo, pingNamePos + 1);
+		assertThat(annotatedMth).isInstanceOf(JavaMethod.class);
+		assertThat(((JavaMethod) annotatedMth).getShortId()).isEqualTo("ping()V");
+		assertThat(((JavaMethod) annotatedMth).getDeclaringClass().getRawName()).endsWith("$Inner$Deep");
+
+		int countFldPos = smaliCode.indexOf("->count:I");
+		assertThat(countFldPos).isGreaterThan(0);
+		JavaNode annotatedFld = SmaliArea.resolveNodeFromMetadata(jadxDecompiler, smaliInfo, countFldPos + 3);
+		assertThat(annotatedFld).isInstanceOf(JavaField.class);
+		assertThat(((JavaField) annotatedFld).getName()).isEqualTo("count");
+
+		// Clicking on non-reference text (header line) returns null
+		assertThat(SmaliArea.resolveNodeFromMetadata(jadxDecompiler, smaliInfo, 0)).isNull();
+
 		List<String> smaliLines = smaliCode.lines().collect(Collectors.toList());
 		String pingInvokeLine = smaliLines.stream()
 				.filter(l -> l.contains("$Inner$Deep;->ping()V"))

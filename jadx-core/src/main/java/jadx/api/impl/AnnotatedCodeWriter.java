@@ -126,7 +126,7 @@ public class AnnotatedCodeWriter extends SimpleCodeWriter implements ICodeWriter
 		attachAnnotation(obj, getLineStartPos());
 	}
 
-	private void attachAnnotation(ICodeAnnotation obj, int pos) {
+	public void attachAnnotation(ICodeAnnotation obj, int pos) {
 		if (annotations.isEmpty()) {
 			annotations = new HashMap<>();
 		}
