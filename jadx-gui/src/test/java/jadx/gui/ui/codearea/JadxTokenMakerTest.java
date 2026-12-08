@@ -25,6 +25,14 @@ class JadxTokenMakerTest {
 		assertTypeUnchanged("class", TokenTypes.RESERVED_WORD);
 	}
 
+	@Test
+	void fixContextualKeywordWithNonZeroBufferOffset() {
+		char[] buffer = "  int var = 1;".toCharArray();
+		Token token = new TokenImpl(buffer, 6, 8, 100, TokenTypes.DATA_TYPE, 0);
+		JadxTokenMaker.fixContextualKeyword(token);
+		assertThat(token.getType()).isEqualTo(TokenTypes.IDENTIFIER);
+	}
+
 	private static void assertIdentifier(String lexeme, int tokenType) {
 		Token token = buildToken(lexeme, tokenType);
 		JadxTokenMaker.fixContextualKeyword(token);
