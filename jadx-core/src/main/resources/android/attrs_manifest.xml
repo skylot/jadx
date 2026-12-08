@@ -295,7 +295,7 @@
             granted to the system app predictor -->
         <flag name="appPredictor" value="0x200000" />
         <!-- Additional flag from base permission type: this permission can also be granted if the
-             requesting application is included in the mainline module}. -->
+             requesting application is included in a platform module. -->
         <flag name="module" value="0x400000" />
         <!-- Additional flag from base permission type: this permission can be automatically
             granted to the system companion device manager service -->
@@ -355,11 +355,37 @@
              the app is uninstalled.
         -->
         <flag name="immutablyRestricted" value="0x10" />
-        <!--
-             Modifier for permission restriction. This permission cannot
-             be exempted by the installer.
+
+        <!-- Determines whether this permission can be obtained by components running in the
+             Private Compute Core restricted environment.
+
+             By default, permissions are not permitted in Private Compute Core and must
+             be explicitly allowed via this permission flag.
+
+             The Android system will prevent any Private Compute Core components
+             from obtaining permissions that are not explicitly allowed via this flag.
+
+             In the example below the following is true:
+
+             <ul>
+                 <li>
+                     The "basicpermission" would not be obtainable by any
+                     Private Compute Core components, even if it is requested.
+                 </li>
+                 <li>
+                     The "fancypermission" is allowed to be obtained by a private compute
+                     component, but it still must be requested in the manifest to be obtainable.
+                 </li>
+             </ul>
+
+             <pre>
+                 <permission android:name="android.permission.basicpermission" />
+
+                 <permission android:name="android.permission.fancypermission"
+                     android:permissionFlags="allowedInPrivateComputeCore" />
+             </pre>
         -->
-        <flag name="installerExemptIgnored" value="0x20" />
+        <flag name="allowedInPrivateComputeCore" value="0x20" />
     </attr>
 
     <!-- Specified the name of a group that this permission is associated
@@ -562,10 +588,14 @@
 
     <!-- Declare that this application may use cleartext traffic, such as HTTP rather than HTTPS;
          WebSockets rather than WebSockets Secure; XMPP, IMAP, SMTP without STARTTLS or TLS.
-         Defaults to true. If set to false {@code false}, the application declares that it does not
-         intend to use cleartext network traffic, in which case platform components (e.g. HTTP
-         stacks, {@code DownloadManager}, {@code MediaPlayer}) will refuse applications's requests
+         Defaults to true before API level 27, to false afterwards. If set to
+         false {@code false}, the application declares that it does not intend to use cleartext
+         network traffic, in which case platform components (e.g. HTTP stacks,
+         {@code DownloadManager}, {@code MediaPlayer}) will refuse applications's requests
          to use cleartext traffic. Third-party libraries are encouraged to honor this flag as well.
+         @deprecated This API will be deprecated in the future and will have no effect.
+         Specify a <a href="{@docRoot}privacy-and-security/security-config#manifest">
+         Network Security Config file</a> in addition to this API to prevent future breakage.
          -->
     <attr name="usesCleartextTraffic" format="boolean" />
 
@@ -781,6 +811,9 @@
          single integer, with higher numbers considered to be better. -->
     <attr name="priority" format="integer" />
 
+    <!-- If set to true, this component is run in a Private Compute Core Process. -->
+    <attr name="privateComputeCore" format="boolean" />
+
     <!-- Indicate if this component is aware of direct boot lifecycle, and can be
          safely run before the user has entered their credentials (such as a lock
          pattern or PIN). -->
@@ -978,10 +1011,17 @@
 
     <!-- Specify the configuration changes that trigger the system to recreate the
          current activity if any of these configuration changes happen in the system.
-         The valid configuration changes include mcc and mnc which are the same with
-         those in configChanges. By default from Android O, we don't recreate the activity
-         even the app doesn't specify mcc or mnc in configChanges. If the app wants to
-         be recreated, specify them in recreateOnConfigChanges. -->
+         The valid configuration changes include mcc, mnc, touchscreen, keyboard,
+         keyboardHidden, navigation and colorMode, which are the same with those in
+         configChanges. By default from Android O, we don't recreate the activity
+         even the app doesn't specify mcc or mnc in configChanges. Similarly, by
+         default from Android 17, we don't recreate the activity even the app
+         doesn't specify touchscreen, keyboard, keyboardHidden, navigation and
+         colorMode in configChanges. If the app wants the activity to be recreated,
+         it should specify the corresponding flag in recreateOnConfigChanges and
+         not specify it in configChanges. Please note that if a flag is specified
+         in both attributes, the activity will not be recreated on that config
+         changes.-->
     <attr name="recreateOnConfigChanges">
         <!-- The IMSI MCC has changed, that is a SIM has been detected and
              updated the Mobile Country Code. -->
@@ -989,6 +1029,21 @@
         <!-- The IMSI MNC has changed, that is a SIM has been detected and
              updated the Mobile Network Code. -->
         <flag name="mnc" value="0x0002" />
+        <!-- The touchscreen has changed, for example the user has moved the
+             app across displays with different touchscreen abilities. -->
+        <flag name="touchscreen" value="0x0008" />
+        <!-- The keyboard type has changed, for example the user has plugged
+             in an external keyboard. -->
+        <flag name="keyboard" value="0x0010" />
+        <!-- The keyboard or navigation accessibility has changed, for example
+             the user has slid the keyboard out to expose it.  Note that
+             despite its name, this applied to any accessibility: keyboard
+             or navigation. -->
+        <flag name="keyboardHidden" value="0x0020" />
+        <!-- The navigation type has changed.  Should never normally happen. -->
+        <flag name="navigation" value="0x0040" />
+        <!-- The color mode of the screen has changed (color gamut or dynamic range). -->
+        <flag name="colorMode" value="0x4000" />
     </attr>
 
     <!-- Specify one or more configuration changes that the activity will
@@ -1022,17 +1077,32 @@
         <!-- The locale has changed, that is the user has selected a new
              language that text should be displayed in. -->
         <flag name="locale" value="0x0004" />
-        <!-- The touchscreen has changed.  Should never normally happen. -->
+        <!-- The touchscreen has changed, for example the user has moved the
+             app across displays with different touchscreen abilities. By
+             default from Android 17, we don't recreate the activity even the
+             app doesn't specify touchscreen in configChanges. If the app wants
+             to recreate the activity, specify touchscreen in
+             recreateOnConfigChanges. -->
         <flag name="touchscreen" value="0x0008" />
         <!-- The keyboard type has changed, for example the user has plugged
-             in an external keyboard. -->
+             in an external keyboard. By default from Android 17, we don't
+             recreate the activity even the app doesn't specify keyboard in
+             configChanges. If the app wants to recreate the activity, specify
+             keyboard in recreateOnConfigChanges. -->
         <flag name="keyboard" value="0x0010" />
         <!-- The keyboard or navigation accessibility has changed, for example
              the user has slid the keyboard out to expose it.  Note that
              despite its name, this applied to any accessibility: keyboard
-             or navigation. -->
+             or navigation. By default from Android 17, we don't recreate
+             the activity even the app doesn't specify keyboardHidden in
+             configChanges. If the app wants to recreate the activity,
+             specify keyboardHidden in recreateOnConfigChanges. -->
         <flag name="keyboardHidden" value="0x0020" />
-        <!-- The navigation type has changed.  Should never normally happen. -->
+        <!-- The navigation type has changed.  Should never normally happen.
+             By default from Android 17, we don't recreate the activity
+             even the app doesn't specify navigation in configChanges. If the
+             app wants to recreate the activity, specify navigation in
+             recreateOnConfigChanges. -->
         <flag name="navigation" value="0x0040" />
         <!-- The screen orientation has changed, that is the user has
              rotated the device. -->
@@ -1064,7 +1134,11 @@
         <flag name="density" value="0x1000" />
         <!-- The layout direction has changed. For example going from LTR to RTL. -->
         <flag name="layoutDirection" value="0x2000" />
-        <!-- The color mode of the screen has changed (color gamut or dynamic range). -->
+        <!-- The color mode of the screen has changed (color gamut or dynamic range).
+             By default from Android 17, we don't recreate the activity even
+             the app doesn't specify colorMode in configChanges. If the app
+             wants to recreate the activity, specify colorMode in
+             recreateOnConfigChanges. -->
         <flag name="colorMode" value="0x4000" />
         <!-- The grammatical gender has changed, for example the user set the grammatical gender
              from the UI. -->
@@ -1241,6 +1315,16 @@
          music via a service in the startForeground() state). -->
     <attr name="backupInForeground" format="boolean" />
 
+    <!-- Specifies the process that the backup agent will run in. -->
+    <attr name="backupAgentProcess">
+        <!-- Specifies that the backup agent should run in the default main process of
+             the application that runs under the regular uid of the application. -->
+        <enum name="main" value="0" />
+        <!-- Specifies that the backup agent should run in the private compute core process
+             of the application -->
+        <enum name="privateComputeCore" value="1" />
+    </attr>
+
     <!-- The default install location defined by an application. -->
     <attr name="installLocation">
         <!-- Let the system decide ideal install location -->
@@ -1286,6 +1370,19 @@
          to your package name. The class must implement the {@link android.app.ZygotePreload}
          interface. -->
     <attr name="zygotePreloadName" format="string"/>
+
+     <!-- Name of the library to be preloaded by Native App Zygote. When a service with this
+          attribute sets {@link android.R.attr#nativeService}, {@link android.R.attr#useAppZygote},
+          and {@link android.R.attr#isolatedProcess} to <code>true</code>, the system launches a
+          Native App Zygote process. When both {@link android.R.attr#zygotePreloadName} and
+          {@link android.R.attr#zygotePreloadNativeLib} are specified, a service will fork a Native
+          App Zygote process if the aforementioned attributes are all set to <code>true</code>, and
+          a Managed App Zygote process otherwise. -->
+    <attr name="zygotePreloadNativeLib" format="string"/>
+
+    <!-- Optional function name to be called once the library by zygotePreloadNativeLib has been
+         preloaded. If not specified, no function is called after the library is loaded. -->
+    <attr name="zygotePreloadNativeFunc" format="string"/>
 
     <!-- If set to <code>true</code>, indicates to the platform that this APK is
          a 'feature' split and that it implicitly depends on the base APK. This distinguishes
@@ -1855,7 +1952,7 @@
         -->
         <flag name="mediaProcessing" value="0x2000" />
         <!-- Use cases that can't be categorized into any other foreground service types, but also
-            can't use @link android.app.job.JobInfo.Builder} APIs.
+            can't use {@link android.app.job.JobInfo.Builder} APIs.
             See {@link android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_SPECIAL_USE} for the
             best practice of the use of this type.
 
@@ -2013,7 +2110,8 @@
          {@link #AndroidManifestUsesConfiguration uses-configuration},
          {@link #AndroidManifestApplication application},
          {@link #AndroidManifestInstrumentation instrumentation},
-         {@link #AndroidManifestUsesFeature uses-feature}.  -->
+         {@link #AndroidManifestUsesFeature uses-feature},
+         {@link #AndroidManifestAllowComponentAccess allow-component-access}.  -->
     <declare-styleable name="AndroidManifest">
         <attr name="versionCode" />
         <attr name="versionCodeMajor" />
@@ -2080,7 +2178,6 @@
              other applications in the same task. If set to false, activity launches which would
              replace this application with another when in the user's view will be blocked.
              The default is true. -->
-        <!-- @FlaggedApi("android.security.asm_restrictions_enabled") -->
         <attr name="allowCrossUidActivitySwitchFromBelow" format="boolean" />
         <attr name="persistent" />
         <attr name="persistentWhenFeatureAvailable" />
@@ -2105,6 +2202,7 @@
         <attr name="restoreNeedsApplication" />
         <attr name="restoreAnyVersion" />
         <attr name="backupInForeground" />
+        <attr name="backupAgentProcess" />
         <!-- Request that your application's processes be created with
              a large Dalvik heap.  This applies to <em>all</em> processes
              created for the application.  It only applies to the first
@@ -2138,13 +2236,6 @@
         <attr name="requiredAccountType" format="string"/>
         <!-- @deprecated replaced by setting appCategory attribute to "game" -->
         <attr name="isGame" />
-        <!-- Declare that this application may use cleartext traffic, such as HTTP rather than
-             HTTPS; WebSockets rather than WebSockets Secure; XMPP, IMAP, SMTP without STARTTLS or
-             TLS). Defaults to true. If set to false {@code false}, the application declares that it
-             does not intend to use cleartext network traffic, in which case platform components
-             (e.g. HTTP stacks, {@code DownloadManager}, {@code MediaPlayer}) will refuse
-             applications's requests to use cleartext traffic. Third-party libraries are encouraged
-             to honor this flag as well. -->
         <attr name="usesCleartextTraffic" />
         <attr name="multiArch" />
         <attr name="useEmbeddedDex" />
@@ -2193,6 +2284,10 @@
         <attr name="hasFragileUserData" format="boolean"/>
 
         <attr name="zygotePreloadName" />
+
+        <attr name="zygotePreloadNativeLib" />
+
+        <attr name="zygotePreloadNativeFunc" />
 
         <!-- If {@code true} the system will clear app's data if a restore operation fails.
              This flag is turned on by default. <em>This attribute is usable only by system apps.
@@ -2443,7 +2538,66 @@
              of Android higher than the number given here, the permission will not
              be created.  -->
         <attr name="maxSdkVersion" />
+        <!-- Used to specify the app's minimum target SDK version for which purpose
+             validation should be enforced in order to prevent app compatibility issues. This must
+             be set to at least SDK version 37.
+
+             <p>If specified, {@link #AndroidManifestValidPurpose valid-purpose}
+             tag must be used to specify at least one valid purpose. For install-time
+             permissions, permission requests made using the {@link #AndroidManifestUsesPermission
+             uses-permission} tag will need to specify at least one of these configured valid
+             purposes to prevent permission from being revoked. This enforcement of purpose
+             validation is currently only supported for permissions defined within the platform
+             manifest.-->
+        <attr name="requiresPurposeTargetSdkVersion"  format="integer" />
+        <!-- Used to specify the app's minimum target SDK version for which general purpose
+             validation should be enforced in order to prevent app compatibility issues. This must
+             be set to at least SDK version 37.
+
+             <p>If specified, {@link #AndroidManifestValidGeneralPurpose valid-general-purpose} tag
+             must be used to specify at least one valid general purpose.-->
+        <attr name="requiresGeneralPurposeTargetSdkVersion"  format="integer" />
+
+        <!-- Used to specify the app's minimum target SDK version for which a purpose string
+             should be provided. This must be set to at least SDK version 37. -->
+        <attr name="requiresPurposeStringTargetSdkVersion"  format="integer" />
+
     </declare-styleable>
+
+     <!-- The <code>valid-purpose</code> tag is used to specify valid purpose(s)
+          for a permission. If there are multiple valid purposes, use multiple
+          <code>valid-purpose</code> tags.
+
+          <p>This appears as a child tag of the
+          {@link #AndroidManifestPermission permission} tag. -->
+    <declare-styleable name="AndroidManifestValidPurpose" parent="AndroidManifestPermission">
+        <!-- Specify the name of the valid purpose. -->
+        <attr name="name" />
+        <!-- Optional: This is mainly intended to deprecate a pre-defined purpose. Specify the max
+             target SDK version for which this purpose is valid. Not specifying this attribute
+             signifies the purpose is valid indefinitely. To avoid app compatibility issues, DO NOT
+             simply delete the purpose from the manifest. Note that deprecation of purposes cannot
+             be done retroactively on older platform versions. -->
+        <attr name="maxTargetSdkVersion" format="integer" />
+    </declare-styleable>
+
+     <!-- The <code>valid-general-purpose</code> tag is used to specify valid general purpose(s) for
+          a permission. If there are multiple valid purposes, use multiple
+          <code>valid-general-purpose</code> tags.
+
+          <p>This appears as a child tag of the
+          {@link #AndroidManifestPermission permission} tag. -->
+    <declare-styleable name="AndroidManifestValidGeneralPurpose" parent="AndroidManifestPermission">
+        <!-- Specify the name of the valid purpose. -->
+        <attr name="name" format="string"/>
+        <!-- Optional: This is mainly intended to deprecate a pre-defined purpose. Specify the max
+             target SDK version for which this purpose is valid. Not specifying this attribute
+             signifies the purpose is valid indefinitely. To avoid app compatibility issues, DO NOT
+             simply delete the purpose from the manifest. Note that deprecation of purposes cannot
+             be done retroactively on older platform versions. -->
+        <attr name="maxTargetSdkVersion" format="integer"/>
+    </declare-styleable>
+
 
     <!-- The <code>permission-group</code> tag declares a logical grouping of
          related permissions.
@@ -2548,14 +2702,84 @@
         request it at all. -->
         <attr name="requiredNotFeature" format="string" />
         <!-- Optional: set of flags that should apply to this permission request. Note that
-             these flags start at 0x4 to match PackageInfo.requestedPermissionsFlags. -->
+             these flags start at 0x4 to match PackageInfo.requestedPermissionsFlags.
+
+             <p>Please refrain from using this for purpose related flags; use
+             {@link #AndroidManifestPurpose purpose} child tag instead. -->
         <attr name="usesPermissionFlags">
             <!-- Strong assertion by a developer that they will never use this
                  permission to derive the physical location of the device, even
                  when the app has been granted the ACCESS_FINE_LOCATION and/or
                  ACCESS_COARSE_LOCATION permissions. -->
             <flag name="neverForLocation" value="0x00010000" />
+            <!-- Only applies to android.permission.ACCESS_FINE_LOCATION. When this flag is set,
+                 apps cannot request that permission through
+                 {@link Activity#requestPermissions(String[], int)}, and can only use location
+                 button to obtain it temporarily.
+                 -->
+            <flag name="onlyForLocationButton" value="0x00020000" />
+            <!-- App-declared environment restriction that limits the capability
+                 to the Private Compute Core (PCC) environment. -->
+            <flag name="onlyForPrivateComputeCore" value="0x00040000" />
         </attr>
+        <!-- Optional: The resource ID for the purpose string. Only required when stated so by the
+             {@link #AndroidManifestPermission permission} tag's <code>
+             requiresPurposeStringTargetSdkVersion</code> attribute. If required, a string resource
+             ID should be provided that has a brief explanation of what the permission will be used
+             for. The string should be present in all locales the app developer wants to support.
+
+             <p>The string is recommended to be around 150 characters in most locales with a
+             maximum length of 300 characters in all locales. This string may appear in the runtime
+             permission grant dialog that is presented to users to help inform them of the app's
+             intended usage of the permission.
+             @FlaggedApi(android.permission.flags.Flags.FLAG_PPD_MANIFEST_ENABLED)-->
+        <attr name="purposeString" format="reference" />
+    </declare-styleable>
+
+    <!-- Use <code>purpose</code> tag to specify purpose(s) for requesting a permission.
+         Purpose(s) will need to be provided if the requested
+         {@link #AndroidManifestPermission permission} tag's <code>requiresPurpose</code> attribute
+         is set to true. Only valid purposes from the permission's
+         {@link #AndroidManifestValidPurpose valid-purpose} tags can be specified. If there are
+         multiple purposes for requesting the permission, use multiple <code>purpose</code> tags.
+
+         <p>This appears as a child tag of the
+         {@link #AndroidManifestUsesPermission uses-permission} tag. -->
+    <declare-styleable name="AndroidManifestPurpose" parent="AndroidManifestUsesPermission">
+        <!-- Specify the name of the purpose. -->
+        <attr name="name" />
+        <!-- Optional: specify the min SDK version for which the permission is requested with the
+             declared purpose. Not specifying this element implies there’s no lower bound on the
+             SDK version for which the purpose is declared. -->
+        <attr name="minSdkVersion" format="integer|string" />
+        <!-- Optional: specify the max SDK version for which the permission is requested with the
+             declared purpose. Not specifying this element implies there’s no upper bound on the SDK
+             version for which the purpose is declared. -->
+        <attr name="maxSdkVersion" format="integer" />
+    </declare-styleable>
+
+     <!-- Use <code>general-purpose</code> tag to specify general purpose(s) for requesting a
+          permission. General purpose(s) will need to be provided if the requested {@link
+          #AndroidManifestPermission permission} tag's <code>requiresGeneralPurposeTargetSdkVersion
+          </code> attribute is set to a value and the targeted SDK version is greater than or equal
+          to that value. Only valid purposes from the permission's {@link
+          #AndroidManifestValidGeneralPurpose valid-general-purpose} tags should be specified. If
+          there are multiple purposes for requesting the permission, use multiple <code>
+          general-purpose</code> tags.
+
+          <p>This appears as a child tag of the {@link
+          #AndroidManifestUsesPermission uses-permission} tag. -->
+    <declare-styleable name="AndroidManifestGeneralPurpose" parent="AndroidManifestUsesPermission">
+        <!-- Specify the name of the general purpose. -->
+        <attr name="name" format="string" />
+        <!-- Optional: specify the min SDK version for which the permission is requested with the
+             declared purpose. Not specifying this element implies there’s no lower bound on the
+             SDK version for which the purpose is declared. -->
+        <attr name="minSdkVersion" format="integer|string" />
+        <!-- Optional: specify the max SDK version for which the permission is requested with the
+             declared purpose. Not specifying this element implies there’s no upper bound on the SDK
+             version for which the purpose is declared. -->
+        <attr name="maxSdkVersion" format="integer" />
     </declare-styleable>
 
     <!-- <code>required-feature</code> and <code>required-not-feature</code> elements inside
@@ -2757,6 +2981,46 @@
         <attr name="versionMajor" format="integer" />
     </declare-styleable>
 
+    <!-- The <code>memory-budget</code> tag specifies a memory budget for the application or one of
+         its processes.
+         <p>This appears as a child tag of the
+         {@link #AndroidManifestApplication application} tag. -->
+    <!-- LINT.IfChange -->
+    <declare-styleable name="AndroidManifestMemoryBudget" parent="AndroidManifestApplication">
+        <!-- Value of the max memory budget in Megabytes. -->
+        <attr name="maxMb" format="integer" />
+
+        <!-- Value of the process state that this memory budget should apply to. Must be one of
+             "foreground", "perceptible", "background". -->
+        <attr name="state">
+            <enum name="foreground" value="100" />
+            <enum name="perceptible" value="200" />
+            <enum name="background" value="300" />
+        </attr>
+
+        <!-- Value of the device form factor that this memory budget should apply to. Currently must
+             be one of "automotive", "leanback", "watch". If no feature is provided, this memory
+             budget can apply generally to any form factor. -->
+        <attr name="feature">
+            <enum name="unspecified" value="0" />
+            <enum name="automotive" value="1" />
+            <enum name="leanback" value="2" />
+            <enum name="watch" value="3" />
+        </attr>
+
+        <!-- Value of the additional bytes per display pixel. Must be a non-negative integer. If
+             this is non-zero then the budget is tweaked by multiplying this value by the number of
+             display pixels on the device. -->
+        <attr name="additionalBytesPerDisplayPixel" format="integer" />
+
+        <!-- Value of the additional memory (in MB) per pixel density level, where ldpi=0.75,
+             mdpi=1.0, hdpi=1.5, etc. The budget is increased by this value multiplied by the
+             density level. -->
+        <attr name="additionalMbPerDensity" format="integer" />
+    </declare-styleable>
+    <!-- LINT.ThenChange(/core/java/android/content/pm/MemoryBudgetInfo.java) -->
+
+
     <!-- The <code>uses-libraries</code> specifies a shared library that this
          package requires to be linked against.  Specifying this flag tells the
          system to include this library's code in your class loader.
@@ -2824,12 +3088,14 @@
 
     <!-- The <code>additional-certificate</code> specifies the SHA-256 digest of a static
          shared library's additional signing certificate. You need to use this tag if the
-         library is singed with more than one certificate.
+         library is signed with more than one certificate.
 
          <p>This appears as a child tag of the
          {@link #AndroidManifestUsesStaticLibrary uses-static-library} or
-         {@link #AndroidManifestUsesPackage uses-package} tag. -->
-    <declare-styleable name="AndroidManifestAdditionalCertificate" parent="AndroidManifestUsesStaticLibrary">
+         {@link #AndroidManifestUsesPackage uses-package} tag or
+         {@link #AndroidManifestAllowComponentAccessPackage package} tag. -->
+    <declare-styleable name="AndroidManifestAdditionalCertificate"
+        parent="AndroidManifestUsesStaticLibrary AndroidManifestAllowComponentAccessPackage">
         <!-- The SHA-256 digest of the library signing certificate. -->
         <attr name="certDigest" />
     </declare-styleable>
@@ -3001,13 +3267,14 @@
         <attr name="memtagMode" />
         <attr name="nativeHeapZeroInitialized" />
         <attr name="useEmbeddedDex" />
+        <attr name="singleUser" />
     </declare-styleable>
 
     <!-- The <code>deny-permission</code> tag specifies that a permission is to be denied
          for a particular process (if specified under the
          {@link #AndroidManifestProcess process} tag) or by default for all
          processes {if specified under the
-         @link #AndroidManifestProcesses processes} tag).
+         {@link #AndroidManifestProcesses processes} tag).
 
          <p>This appears as a child tag of the
          {@link #AndroidManifestProcesses processes} and
@@ -3081,6 +3348,7 @@
         <attr name="attributionTags" />
         <attr name="systemUserOnly" format="boolean" />
         <attr name="intentMatchingFlags"/>
+        <attr name="privateComputeCore" />
     </declare-styleable>
 
     <!-- Attributes that can be supplied in an AndroidManifest.xml
@@ -3188,6 +3456,7 @@
              that is isolated from the rest of the system.  The only communication
              with it is through the Service API (binding and starting). -->
         <attr name="isolatedProcess" format="boolean" />
+        <attr name="privateComputeCore" />
         <attr name="singleUser" />
         <attr name="directBootAware" />
         <!-- If the service is an {@link android.R.attr#isolatedProcess} service, this permits a
@@ -3233,7 +3502,7 @@
              vendors.
              <p>
              Shared isolated processes are created when using the
-             {@link android.content.Context#BIND_SHARED_ISOLATED_PROCESS) during service binding.
+             {@link android.content.Context#BIND_SHARED_ISOLATED_PROCESS} during service binding.
              <p>
              Note that when this flag is used, the {@link android.R.attr#process} attribute is
              ignored when the process is bound into a shared isolated process by a client.
@@ -3241,6 +3510,23 @@
         <attr name="allowSharedIsolatedProcess" format="boolean" />
         <attr name="systemUserOnly" format="boolean" />
         <attr name="intentMatchingFlags"/>
+        <!-- If true, the system does not initialize the Android Runtime in the process that runs
+             the service. Instead the system loads a library named <code>libmain.so</code> into
+             the process and then starts the service from a function named
+             <code>ANativeService_onCreate</code> in the library. The library and function names
+             can be configured by setting the properties
+             {@link android.content.pm.PackageManager#PROPERTY_NATIVE_SERVICE_LIBRARY_NAME} and
+             {@link android.content.pm.PackageManager#PROPERTY_NATIVE_SERVICE_FUNCTION_NAME}
+             respectively.
+             <p>
+             Attempts to start services that enable this attribute may fail in system running older
+             Android version than that this feature is introduced. Users must check the API level
+             before starting the services.
+             <p>
+             This flag is ignored if {@link android.R.attr#isolatedProcess} is false or isn't
+             specified.
+        -->
+        <attr name="nativeService" format="boolean" />
     </declare-styleable>
 
     <!-- @hide The <code>apex-system-service</code> tag declares an apex system service
@@ -3265,7 +3551,7 @@
         The value is a simple integer, with higher number being initialized first. If not specified,
         the default order is 0. -->
         <attr name="initOrder" format="integer" />
-    </declare-styleable>
+   </declare-styleable>
 
     <!-- The <code>receiver</code> tag declares an
          {@link android.content.BroadcastReceiver} class that is available
@@ -3309,6 +3595,7 @@
              contained here. -->
         <attr name="attributionTags" />
         <attr name="intentMatchingFlags"/>
+        <attr name="privateComputeCore" />
     </declare-styleable>
 
     <!-- The <code>activity</code> tag declares an
@@ -3365,6 +3652,7 @@
              any value in the theme. -->
         <attr name="windowSoftInputMode" />
         <attr name="immersive" />
+        <attr name="privateComputeCore" />
         <attr name="hardwareAccelerated" />
         <attr name="uiOptions" />
         <attr name="parentActivityName" />
@@ -3391,11 +3679,6 @@
         <attr name="turnScreenOn" />
 
         <attr name="directBootAware" />
-        <!-- @hide This activity is always focusable regardless of if it is in a task/stack whose
-             activities are normally not focusable.
-             For example, {@link android.R.attr#supportsPictureInPicture} activities are placed
-             in a task/stack that isn't focusable. This flag allows them to be focusable.-->
-        <attr name="alwaysFocusable" format="boolean" />
         <attr name="enableVrMode" />
         <attr name="rotationAnimation" />
         <attr name="visibleToInstantApps" />
@@ -3547,6 +3830,7 @@
         <attr name="allowUntrustedActivityEmbedding" />
         <attr name="knownActivityEmbeddingCerts" />
         <attr name="intentMatchingFlags"/>
+        <attr name="privateComputeCore" />
     </declare-styleable>
 
     <!-- The <code>meta-data</code> tag is used to attach additional
@@ -4148,5 +4432,38 @@
     <declare-styleable name="AndroidManifestInstallConstraintsFingerprintPrefix"
                        parent="AndroidManifestInstallConstraints">
         <attr name="value" />
+    </declare-styleable>
+
+    <!-- The {@code <allow-component-access>} tag allows an application to explicitly define
+    the set of other applications (and their components) it is permitted to associate with.
+
+    <p>"Association" in this context refers to specific inter-app interactions initiated
+    by this application, specifically:
+    <ul>
+      <li>Binding to a service ({@link android.content.Context#bindService}).</li>
+      <li>Accessing a Content Provider (via {@link android.content.ContentResolver}).</li>
+      <li>Sending a broadcast ({@link android.content.Context#sendBroadcast}).</li>
+    </ul>
+
+    <p>If this tag isn't present, associations can be established with all components
+    visible and accessible to the application.
+
+    <p>If this tag is present, the system enforces a "deny-by-default" policy:
+    associations are only permitted per rules defined in this tag.
+
+    <p>If this tag is present but contains no child {@code <package>} tags, the
+    application is restricted to intra-application communication and essential system
+    services (e.g., System Server). -->
+
+    <declare-styleable name="AndroidManifestAllowComponentAccess" parent="AndroidManifest" />
+
+    <declare-styleable name="AndroidManifestAllowComponentAccessPackage"
+        parent="AndroidManifestAllowComponentAccess">
+        <!-- The package name of the app to allow association with. -->
+        <attr name="name" />
+        <!-- Optional SHA-256 digest of the package signing certificate. If present, the system
+        validates that the target package matches this certificate. If omitted, only the package
+        name is verified. -->
+        <attr name="certDigest" format="string" />
     </declare-styleable>
 </resources>
