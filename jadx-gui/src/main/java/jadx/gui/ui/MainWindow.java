@@ -39,6 +39,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
@@ -149,6 +150,7 @@ import jadx.gui.ui.dialog.ADBDialog;
 import jadx.gui.ui.dialog.AboutDialog;
 import jadx.gui.ui.dialog.CharsetDialog;
 import jadx.gui.ui.dialog.GotoAddressDialog;
+import jadx.gui.ui.dialog.PluginUpdatesDialog;
 import jadx.gui.ui.dialog.SearchDialog;
 import jadx.gui.ui.dock.DockingManager;
 import jadx.gui.ui.dock.DockingManager.Panel;
@@ -195,6 +197,8 @@ import jadx.gui.utils.shortcut.ShortcutsController;
 import jadx.gui.utils.ui.ActionHandler;
 import jadx.gui.utils.ui.FileOpenerHelper;
 import jadx.gui.utils.ui.NodeLabel;
+import jadx.plugins.tools.JadxPluginsTools;
+import jadx.plugins.tools.data.JadxPluginUpdate;
 
 public class MainWindow extends JFrame implements IMainWindow {
 	private static final Logger LOG = LoggerFactory.getLogger(MainWindow.class);
@@ -243,6 +247,8 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private final LiveReloadWorker liveReloadWorker;
 
 	private transient Link updateLink;
+	private transient JButton pluginUpdatesBtn;
+	private transient List<JadxPluginUpdate> availablePluginUpdates = Collections.emptyList();
 	private transient ProgressPanel progressPane;
 
 	private transient IssuesPanel issuesPanel;
@@ -300,6 +306,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 		update();
 		checkForUpdate();
+		checkForPluginUpdates();
 	}
 
 	public void init() {
@@ -424,6 +431,71 @@ public class MainWindow extends JFrame implements IMainWindow {
 		}
 		updateLink.setText(NLS.str("menu.update_label", release.getName()));
 		updateLink.setVisible(true);
+	}
+
+	private void checkForPluginUpdates() {
+		if (!settings.getPluginUpdateInterval().isCheckDue(settings.getLastPluginUpdateCheckTime(), System.currentTimeMillis())) {
+			return;
+		}
+		runPluginUpdateCheck(false);
+	}
+
+	private void checkForPluginUpdatesManually() {
+		runPluginUpdateCheck(true);
+	}
+
+	private void runPluginUpdateCheck(boolean manual) {
+		Thread thread = new Thread(() -> {
+			try {
+				JadxPluginsTools tools = JadxPluginsTools.getInstance();
+				List<JadxPluginUpdate> updates = tools.getInstalled().isEmpty()
+						? Collections.emptyList()
+						: tools.checkUpdates();
+				settings.setLastPluginUpdateCheckTime(System.currentTimeMillis());
+				settings.syncVolatile();
+				SwingUtilities.invokeLater(() -> {
+					availablePluginUpdates = updates;
+					if (!updates.isEmpty()) {
+						pluginUpdatesBtn.setText(NLS.str("menu.plugin_updates_label", updates.size()));
+						pluginUpdatesBtn.setVisible(true);
+						if (manual) {
+							openPluginUpdatesDialog();
+						}
+					} else {
+						pluginUpdatesBtn.setVisible(false);
+						if (manual) {
+							JOptionPane.showMessageDialog(
+									MainWindow.this,
+									NLS.str("msg.plugin_updates_up_to_date"),
+									NLS.str("menu.check_plugin_updates"),
+									JOptionPane.INFORMATION_MESSAGE);
+						}
+					}
+				});
+			} catch (Exception e) {
+				LOG.warn("Plugin update check failed", e);
+				if (manual) {
+					SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+							MainWindow.this,
+							NLS.str("msg.update_check_failed"),
+							NLS.str("menu.check_plugin_updates"),
+							JOptionPane.WARNING_MESSAGE));
+				}
+			}
+		}, "Jadx plugin update thread");
+		thread.setPriority(Thread.MIN_PRIORITY);
+		thread.start();
+	}
+
+	private void openPluginUpdatesDialog() {
+		if (availablePluginUpdates.isEmpty()) {
+			return;
+		}
+		PluginUpdatesDialog dialog = new PluginUpdatesDialog(this, availablePluginUpdates, () -> {
+			availablePluginUpdates = Collections.emptyList();
+			pluginUpdatesBtn.setVisible(false);
+		});
+		dialog.setVisible(true);
 	}
 
 	public void openFileDialog() {
@@ -1363,6 +1435,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		help.setMnemonic(KeyEvent.VK_H);
 		help.add(showLogAction);
 		help.add(new JadxGuiAction(ActionModel.CHECK_FOR_UPDATES, this::checkForUpdateManually));
+		help.add(new JadxGuiAction(ActionModel.CHECK_PLUGIN_UPDATES, this::checkForPluginUpdatesManually));
 		if (JadxSystemInfo.IS_LINUX) {
 			help.add(new JadxGuiAction(ActionModel.CREATE_DESKTOP_ENTRY, this::createDesktopEntry));
 		}
@@ -1405,6 +1478,10 @@ public class MainWindow extends JFrame implements IMainWindow {
 		updateLink = new Link();
 		updateLink.setVisible(false);
 
+		pluginUpdatesBtn = new JButton();
+		pluginUpdatesBtn.setVisible(false);
+		pluginUpdatesBtn.addActionListener(e -> openPluginUpdatesDialog());
+
 		JToolBar toolbar = new JToolBar();
 		toolbar.setFloatable(false);
 		toolbar.add(openAction);
@@ -1438,6 +1515,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		toolbar.add(prefsAction);
 		toolbar.addSeparator();
 		toolbar.add(Box.createHorizontalGlue());
+		toolbar.add(pluginUpdatesBtn);
 		toolbar.add(updateLink);
 
 		mainPanel.add(toolbar, BorderLayout.NORTH);
