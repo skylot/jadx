@@ -62,6 +62,7 @@ import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.settings.JadxSettingsData;
 import jadx.gui.settings.JadxUpdateChannel;
+import jadx.gui.settings.JadxUpdateInterval;
 import jadx.gui.settings.LineNumbersMode;
 import jadx.gui.settings.XposedCodegenLanguage;
 import jadx.gui.settings.data.SaveOptionEnum;
@@ -152,6 +153,7 @@ public class JadxSettingsWindow extends JDialog {
 		groups.add(new ShortcutsSettingsGroup(this, settings));
 		groups.add(makeProjectGroup());
 		groups.add(new PluginSettings(mainWindow, settings).build());
+		groups.add(makeUpdatesGroup());
 		groups.add(makeOtherGroup());
 
 		tree = new SettingsTree(this);
@@ -707,10 +709,6 @@ public class JadxSettingsWindow extends JDialog {
 		useAltFileDialog.setSelected(settings.isUseAlternativeFileDialog());
 		useAltFileDialog.addItemListener(e -> settings.setUseAlternativeFileDialog(e.getStateChange() == ItemEvent.SELECTED));
 
-		JCheckBox update = new JCheckBox();
-		update.setSelected(settings.isCheckForUpdates());
-		update.addItemListener(e -> settings.setCheckForUpdates(e.getStateChange() == ItemEvent.SELECTED));
-
 		JCheckBox disableTooltipOnHover = new JCheckBox();
 		disableTooltipOnHover.setSelected(settings.isDisableTooltipOnHover());
 		disableTooltipOnHover.addItemListener(e -> settings.setDisableTooltipOnHover(e.getStateChange() == ItemEvent.SELECTED));
@@ -736,13 +734,6 @@ public class JadxSettingsWindow extends JDialog {
 			mainWindow.loadSettings();
 		});
 
-		JComboBox<JadxUpdateChannel> updateChannel = new JComboBox<>(JadxUpdateChannel.values());
-		updateChannel.setSelectedItem(settings.getJadxUpdateChannel());
-		updateChannel.addActionListener(e -> {
-			settings.setJadxUpdateChannel((JadxUpdateChannel) updateChannel.getSelectedItem());
-			mainWindow.loadSettings();
-		});
-
 		SettingsGroup group = new SettingsGroup(NLS.str("preferences.other"));
 		group.addRow(NLS.str("preferences.lineNumbersMode"), lineNumbersMode);
 		group.addRow(NLS.str("preferences.jumpOnDoubleClick"), jumpOnDoubleClick);
@@ -752,7 +743,23 @@ public class JadxSettingsWindow extends JDialog {
 		group.addRow(NLS.str("preferences.cfg"), cfg);
 		group.addRow(NLS.str("preferences.raw_cfg"), rawCfg);
 		group.addRow(NLS.str("preferences.xposed_codegen_language"), xposedCodegenLanguage);
-		group.addRow(NLS.str("preferences.check_for_updates"), update);
+		return group;
+	}
+
+	private SettingsGroup makeUpdatesGroup() {
+		JComboBox<JadxUpdateInterval> updateInterval = new JComboBox<>(JadxUpdateInterval.values());
+		updateInterval.setSelectedItem(settings.getJadxUpdateInterval());
+		updateInterval.addActionListener(e -> settings.setJadxUpdateInterval((JadxUpdateInterval) updateInterval.getSelectedItem()));
+
+		JComboBox<JadxUpdateChannel> updateChannel = new JComboBox<>(JadxUpdateChannel.values());
+		updateChannel.setSelectedItem(settings.getJadxUpdateChannel());
+		updateChannel.addActionListener(e -> {
+			settings.setJadxUpdateChannel((JadxUpdateChannel) updateChannel.getSelectedItem());
+			mainWindow.loadSettings();
+		});
+
+		SettingsGroup group = new SettingsGroup(NLS.str("preferences.updates"));
+		group.addRow(NLS.str("preferences.update_interval"), updateInterval);
 		group.addRow(NLS.str("preferences.update_channel"), updateChannel);
 		return group;
 	}
