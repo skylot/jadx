@@ -6,7 +6,7 @@ checkstyle = "10.26.1"
 flatlaf = "3.8"
 # @pin not compatible version
 j2v8 = "4.6.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 moderndocking = "1.4.9"
 raung = "0.1.1"
 smali = "3.0.10"
@@ -17,11 +17,13 @@ beryx-runtime = "org.beryx.runtime:2.0.1"
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 launch4j = "edu.sc.seis.launch4j:4.0.0"
 shadow = "com.gradleup.shadow:9.6.1"
+spotless = "com.diffplug.spotless:8.12.0"
+version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
 
 [libraries]
 # @pin from 9.3 compiled with Java 17
 aapt2-proto = "com.android.tools.build:aapt2-proto:9.2.1-15009934"
-apksig = "com.android.tools.build:apksig:9.5.1"
+apksig = "com.android.tools.build:apksig:9.5.3"
 asm = "org.ow2.asm:asm:9.11.1"
 #noinspection UnusedVersionCatalogEntry
 assertj = "org.assertj:assertj-core:3.27.7"
@@ -63,7 +65,7 @@ jetbrains-annotations = "org.jetbrains:annotations:26.1.0"
 #noinspection UnusedVersionCatalogEntry
 junit = "org.junit.jupiter:junit-jupiter:5.14.4"
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
-logback-classic = "ch.qos.logback:logback-classic:1.6.7"
+logback-classic = "ch.qos.logback:logback-classic:1.6.8"
 mapping-io = "net.fabricmc:mapping-io:0.9.2"
 mockwebserver = "com.squareup.okhttp3:mockwebserver3:5.5.1"
 moderndocking-single-app = { module = "io.github.andrewauclair:modern-docking-single-app", version.ref = "moderndocking" }
