@@ -175,7 +175,9 @@ import jadx.gui.ui.tab.TabbedPane;
 import jadx.gui.ui.tab.TabsController;
 import jadx.gui.ui.treenodes.SummaryNode;
 import jadx.gui.ui.treenodes.UndisplayedStringsNode;
+import jadx.gui.update.IUpdateResultCallback;
 import jadx.gui.update.JadxUpdate;
+import jadx.gui.update.Release;
 import jadx.gui.utils.CacheObject;
 import jadx.gui.utils.DesktopEntryUtils;
 import jadx.gui.utils.FontUtils;
@@ -340,21 +342,88 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	private void checkForUpdate() {
-		if (!settings.isCheckForUpdates()) {
+		if (!settings.getJadxUpdateInterval().isCheckDue(settings.getLastUpdateCheckTime(), System.currentTimeMillis())) {
 			return;
 		}
-		new JadxUpdate().check(settings.getJadxUpdateChannel(), release -> SwingUtilities.invokeLater(() -> {
-			switch (settings.getJadxUpdateChannel()) {
-				case STABLE:
-					updateLink.setUrl(JadxUpdate.JADX_RELEASES_URL);
-					break;
-				case UNSTABLE:
-					updateLink.setUrl(JadxUpdate.JADX_ARTIFACTS_URL);
-					break;
+		new JadxUpdate().check(settings.getJadxUpdateChannel(), new IUpdateResultCallback() {
+			@Override
+			public void onUpdate(Release release) {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> showUpdateAvailableLink(release));
 			}
-			updateLink.setText(NLS.str("menu.update_label", release.getName()));
-			updateLink.setVisible(true);
-		}));
+
+			@Override
+			public void onNoUpdate() {
+				recordUpdateCheckTime();
+			}
+
+			@Override
+			public void onError(Exception e) {
+				// Keep previous check timestamp so transient network errors can retry next launch
+			}
+		});
+	}
+
+	private void checkForUpdateManually() {
+		if (Jadx.isDevVersion()) {
+			JOptionPane.showMessageDialog(
+					this,
+					NLS.str("msg.update_dev_version"),
+					NLS.str("menu.check_for_updates"),
+					JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		new JadxUpdate().check(settings.getJadxUpdateChannel(), new IUpdateResultCallback() {
+			@Override
+			public void onUpdate(Release release) {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> {
+					showUpdateAvailableLink(release);
+					JOptionPane.showMessageDialog(
+							MainWindow.this,
+							NLS.str("menu.update_label", release.getName()),
+							NLS.str("menu.check_for_updates"),
+							JOptionPane.INFORMATION_MESSAGE);
+				});
+			}
+
+			@Override
+			public void onNoUpdate() {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						MainWindow.this,
+						NLS.str("msg.update_up_to_date", Jadx.getVersion()),
+						NLS.str("menu.check_for_updates"),
+						JOptionPane.INFORMATION_MESSAGE));
+			}
+
+			@Override
+			public void onError(Exception e) {
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						MainWindow.this,
+						NLS.str("msg.update_check_failed"),
+						NLS.str("menu.check_for_updates"),
+						JOptionPane.WARNING_MESSAGE));
+			}
+		});
+	}
+
+	private void recordUpdateCheckTime() {
+		settings.setLastUpdateCheckTime(System.currentTimeMillis());
+		settings.syncVolatile();
+	}
+
+	private void showUpdateAvailableLink(Release release) {
+		switch (settings.getJadxUpdateChannel()) {
+			case STABLE:
+				updateLink.setUrl(JadxUpdate.JADX_RELEASES_URL);
+				break;
+			case UNSTABLE:
+				updateLink.setUrl(JadxUpdate.JADX_ARTIFACTS_URL);
+				break;
+		}
+		updateLink.setText(NLS.str("menu.update_label", release.getName()));
+		updateLink.setVisible(true);
 	}
 
 	public void openFileDialog() {
@@ -1293,6 +1362,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		JMenu help = new JadxMenu(NLS.str("menu.help"), shortcutsController);
 		help.setMnemonic(KeyEvent.VK_H);
 		help.add(showLogAction);
+		help.add(new JadxGuiAction(ActionModel.CHECK_FOR_UPDATES, this::checkForUpdateManually));
 		if (JadxSystemInfo.IS_LINUX) {
 			help.add(new JadxGuiAction(ActionModel.CREATE_DESKTOP_ENTRY, this::createDesktopEntry));
 		}

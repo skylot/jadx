@@ -186,6 +186,13 @@ public class JadxSettings {
 		if (fromVersion <= 22) {
 			fromVersion++;
 		}
+		if (fromVersion <= 23) {
+			if (Boolean.FALSE.equals(settingsData.getLegacyCheckForUpdates())) {
+				settingsData.setJadxUpdateInterval(JadxUpdateInterval.DISABLED);
+			}
+			settingsData.clearLegacyCheckForUpdates();
+			fromVersion++;
+		}
 		if (fromVersion != CURRENT_SETTINGS_VERSION) {
 			LOG.warn("Incorrect settings upgrade. Expected version: {}, got: {}", CURRENT_SETTINGS_VERSION, fromVersion);
 		}
@@ -202,6 +209,12 @@ public class JadxSettings {
 		}
 		if (settingsData.getDeobfuscationMaxLength() < 0) {
 			settingsData.setDeobfuscationMaxLength(0);
+		}
+		if (settingsData.getJadxUpdateInterval() == null) {
+			settingsData.setJadxUpdateInterval(JadxUpdateInterval.DAY);
+		}
+		if (settingsData.getJadxUpdateChannel() == null) {
+			settingsData.setJadxUpdateChannel(JadxUpdateChannel.STABLE);
 		}
 	}
 
@@ -289,12 +302,28 @@ public class JadxSettings {
 	}
 
 	public boolean isCheckForUpdates() {
-		return settingsData.isCheckForUpdates();
+		return getJadxUpdateInterval() != JadxUpdateInterval.DISABLED;
 	}
 
 	public void setCheckForUpdates(boolean checkForUpdates) {
-		settingsData.setCheckForUpdates(checkForUpdates);
+		setJadxUpdateInterval(checkForUpdates ? JadxUpdateInterval.DAY : JadxUpdateInterval.DISABLED);
 		sync();
+	}
+
+	public JadxUpdateInterval getJadxUpdateInterval() {
+		return settingsData.getJadxUpdateInterval();
+	}
+
+	public void setJadxUpdateInterval(JadxUpdateInterval interval) {
+		settingsData.setJadxUpdateInterval(interval);
+	}
+
+	public long getLastUpdateCheckTime() {
+		return volatileSettingsData.getLastUpdateCheckTime();
+	}
+
+	public void setLastUpdateCheckTime(long lastUpdateCheckTime) {
+		volatileSettingsData.setLastUpdateCheckTime(lastUpdateCheckTime);
 	}
 
 	public boolean isDisableTooltipOnHover() {

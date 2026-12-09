@@ -56,6 +56,7 @@ public enum ActionModel {
 	RESET_CACHE(MENU_TOOLBAR, NLS.str("menu.reset_cache"), null, "ui/reset", null),
 	DEOBF(MENU_TOOLBAR, NLS.str("menu.deobfuscation"), null, "ui/helmChartLock", keyboard(KeyEvent.VK_D, ctrlButton() | ALT_DOWN_MASK)),
 	SHOW_LOG(MENU_TOOLBAR, NLS.str("menu.log"), null, "ui/logVerbose", keyboard(KeyEvent.VK_L, ctrlButton() | SHIFT_DOWN_MASK)),
+	CHECK_FOR_UPDATES(MENU_TOOLBAR, NLS.str("menu.check_for_updates"), null, null, null),
 	CREATE_DESKTOP_ENTRY(MENU_TOOLBAR, NLS.str("menu.create_desktop_entry"), null, null, null),
 	BACK(MENU_TOOLBAR, NLS.str("nav.back"), null, "ui/left", keyboard(KeyEvent.VK_ESCAPE)),
 	BACK_V(MENU_TOOLBAR, NLS.str("action.variant", NLS.str("nav.back")), null, "ui/left", null),

@@ -28,6 +28,14 @@ interface IUpdateCallback {
 	fun onUpdate(r: Release)
 }
 
+interface IUpdateResultCallback {
+	fun onUpdate(r: Release)
+
+	fun onNoUpdate()
+
+	fun onError(e: Exception)
+}
+
 class JadxUpdate(private val jadxVersion: String = Jadx.getVersion()) {
 
 	companion object {
@@ -42,6 +50,17 @@ class JadxUpdate(private val jadxVersion: String = Jadx.getVersion()) {
 	}
 
 	fun check(updateChannel: JadxUpdateChannel, callback: IUpdateCallback) {
+		check(
+			updateChannel,
+			object : IUpdateResultCallback {
+				override fun onUpdate(r: Release) = callback.onUpdate(r)
+				override fun onNoUpdate() = Unit
+				override fun onError(e: Exception) = Unit
+			},
+		)
+	}
+
+	fun check(updateChannel: JadxUpdateChannel, callback: IUpdateResultCallback) {
 		if (jadxVersion == Jadx.VERSION_DEV) {
 			LOG.debug { "Ignore update check: development version" }
 			return
@@ -53,9 +72,11 @@ class JadxUpdate(private val jadxVersion: String = Jadx.getVersion()) {
 					callback.onUpdate(release)
 				} else {
 					LOG.info { "No updates found" }
+					callback.onNoUpdate()
 				}
 			} catch (e: Exception) {
 				LOG.warn(e) { "Jadx update error" }
+				callback.onError(e)
 			}
 		}.apply {
 			name = "Jadx update thread"

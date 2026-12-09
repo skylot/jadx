@@ -25,10 +25,12 @@ import jadx.gui.utils.shortcut.Shortcut;
  * {@link JadxVolatileSettingsData}.
  */
 public class JadxSettingsData extends JadxGUIArgs {
-	public static final int CURRENT_SETTINGS_VERSION = 23;
+	public static final int CURRENT_SETTINGS_VERSION = 24;
 
 	private boolean flattenPackage = false;
-	private boolean checkForUpdates = true;
+	@Nullable
+	private Boolean checkForUpdates;
+	private JadxUpdateInterval jadxUpdateInterval = JadxUpdateInterval.DAY;
 	private JadxUpdateChannel jadxUpdateChannel = JadxUpdateChannel.STABLE;
 
 	private float uiZoom = 1.0f;
@@ -138,12 +140,21 @@ public class JadxSettingsData extends JadxGUIArgs {
 		this.cacheDir = cacheDir;
 	}
 
-	public boolean isCheckForUpdates() {
+	@Nullable
+	public Boolean getLegacyCheckForUpdates() {
 		return checkForUpdates;
 	}
 
-	public void setCheckForUpdates(boolean checkForUpdates) {
-		this.checkForUpdates = checkForUpdates;
+	public void clearLegacyCheckForUpdates() {
+		this.checkForUpdates = null;
+	}
+
+	public JadxUpdateInterval getJadxUpdateInterval() {
+		return jadxUpdateInterval;
+	}
+
+	public void setJadxUpdateInterval(JadxUpdateInterval jadxUpdateInterval) {
+		this.jadxUpdateInterval = jadxUpdateInterval;
 	}
 
 	public boolean isCodeAreaLineWrap() {
