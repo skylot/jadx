@@ -65,12 +65,14 @@ public class CachesTable extends JTable {
 	}
 
 	public void reloadData() {
+		// display project name may be duplicated (e.g. several temp caches of the same file),
+		// use unique cache entry project key instead
 		Map<String, String> prevUsageMap = dataModel.getRows().stream()
-				.collect(Collectors.toMap(TableRow::getProject, TableRow::getUsage));
+				.collect(Collectors.toMap(row -> row.getCacheEntry().getProject(), TableRow::getUsage));
 
 		List<TableRow> rows = mainWindow.getCacheManager().getCachesList().stream()
 				.map(TableRow::new)
-				.peek(r -> r.setUsage(Utils.getOrElse(prevUsageMap.get(r.getProject()), "-")))
+				.peek(r -> r.setUsage(Utils.getOrElse(prevUsageMap.get(r.getCacheEntry().getProject()), "-")))
 				.collect(Collectors.toList());
 		updateRows(rows);
 	}
