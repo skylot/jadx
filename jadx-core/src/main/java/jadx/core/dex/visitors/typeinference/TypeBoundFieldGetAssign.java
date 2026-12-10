@@ -43,15 +43,20 @@ public final class TypeBoundFieldGetAssign implements ITypeBoundDynamic {
 	}
 
 	private ArgType getResultType(ArgType instanceType) {
-		ArgType resultGeneric = root.getTypeUtils().replaceClassGenerics(instanceType, initType);
-		if (resultGeneric != null && !resultGeneric.isWildcard()
-				&& !root.getTypeUtils().containsUnknownTypeVar(mth, resultGeneric)) {
-			return resultGeneric;
+		ArgType resultGeneric = root.getTypeUtils().replaceClassGenerics(mth, instanceType, initType);
+		if (resultGeneric != null) {
+			if (!resultGeneric.isWildcard()) {
+				return resultGeneric;
+			}
+			ArgType wildcardType = resultGeneric.getWildcardType();
+			if (wildcardType != null) {
+				return wildcardType;
+			}
+			ArgType fieldType = fieldInfo.getType();
+			ArgType resolvedFieldType = root.getTypeUtils().replaceClassGenerics(mth, instanceType, fieldType);
+			return resolvedFieldType != null && !resolvedFieldType.isWildcard() ? resolvedFieldType : fieldType;
 		}
-		if (!root.getTypeUtils().containsUnknownTypeVar(mth, initType)) {
-			return initType;
-		}
-		return fieldInfo.getType();
+		return initType;
 	}
 
 	private InsnArg getInstanceArg() {
