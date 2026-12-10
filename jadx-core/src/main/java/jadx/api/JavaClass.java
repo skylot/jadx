@@ -22,6 +22,7 @@ import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.nodes.ClassNode;
 import jadx.core.dex.nodes.FieldNode;
 import jadx.core.dex.nodes.MethodNode;
+import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.ListUtils;
 
 public final class JavaClass implements JavaNode {
@@ -323,6 +324,23 @@ public final class JavaClass implements JavaNode {
 
 	public List<ArgType> getInterfaces() {
 		return ArgType.tryToResolveClassAlias(cls.root(), cls.getInterfaces());
+	}
+
+	// Loaded classes which extend or implement this class, directly or through other classes
+	public List<JavaClass> getInheritors() {
+		RootNode root = cls.root();
+		List<String> inheritorNames = root.getClsp().getImplementations(cls.getRawName());
+		if (inheritorNames.isEmpty()) {
+			return Collections.emptyList();
+		}
+		List<JavaClass> list = new ArrayList<>(inheritorNames.size());
+		for (String rawName : inheritorNames) {
+			ClassNode inheritor = root.resolveRawClass(rawName);
+			if (inheritor != null) {
+				list.add(getRootDecompiler().convertClassNode(inheritor));
+			}
+		}
+		return list;
 	}
 
 	public List<JavaClass> getInnerClasses() {
