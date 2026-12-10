@@ -88,7 +88,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 		installPluginBtn.addActionListener(ev -> pluginsSettings.addPlugin());
 
 		JButton updateAllBtn = new JButton(NLS.str("preferences.plugins.update_all"));
-		updateAllBtn.addActionListener(ev -> pluginsSettings.updateAll());
+		updateAllBtn.addActionListener(ev -> mainWindow.checkForPluginUpdatesManually());
 
 		JPanel actionsPanel = new JPanel();
 		actionsPanel.setLayout(new BoxLayout(actionsPanel, BoxLayout.LINE_AXIS));

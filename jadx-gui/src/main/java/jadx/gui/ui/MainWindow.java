@@ -440,12 +440,12 @@ public class MainWindow extends JFrame implements IMainWindow {
 		runPluginUpdateCheck(false);
 	}
 
-	private void checkForPluginUpdatesManually() {
+	public void checkForPluginUpdatesManually() {
 		runPluginUpdateCheck(true);
 	}
 
 	private void runPluginUpdateCheck(boolean manual) {
-		Thread thread = new Thread(() -> {
+		getBackgroundExecutor().execute(NLS.str("menu.check_plugin_updates"), () -> {
 			try {
 				JadxPluginsTools tools = JadxPluginsTools.getInstance();
 				List<JadxPluginUpdate> updates = tools.getInstalled().isEmpty()
@@ -482,9 +482,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 							JOptionPane.WARNING_MESSAGE));
 				}
 			}
-		}, "Jadx plugin update thread");
-		thread.setPriority(Thread.MIN_PRIORITY);
-		thread.start();
+		});
 	}
 
 	private void openPluginUpdatesDialog() {
