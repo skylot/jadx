@@ -107,6 +107,10 @@ public final class JavaClass implements JavaNode {
 		return cls.getDisassembledCode();
 	}
 
+	public synchronized ICodeInfo getSmaliCodeInfo() {
+		return cls.getDisassembledCodeInfo();
+	}
+
 	@Override
 	public boolean isOwnCodeAnnotation(ICodeAnnotation ann) {
 		if (ann.getAnnType() == ICodeAnnotation.AnnType.CLASS) {
