@@ -1127,19 +1127,15 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	public void goToMainActivity() {
-		AndroidManifestParser parser = new AndroidManifestParser(
-				AndroidManifestParser.getAndroidManifest(getWrapper().getResources()),
-				EnumSet.of(AppAttribute.MAIN_ACTIVITY),
-				getWrapper().getArgs().getSecurity());
-		if (!parser.isManifestFound()) {
-			JOptionPane.showMessageDialog(MainWindow.this,
-					NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
-					NLS.str("error_dialog.title"),
-					JOptionPane.ERROR_MESSAGE);
-			return;
-		}
 		try {
-			ApplicationParams results = parser.parse();
+			ApplicationParams results = getWrapper().getDecompiler().getApplicationParams(EnumSet.of(AppAttribute.MAIN_ACTIVITY));
+			if (results == null) {
+				JOptionPane.showMessageDialog(MainWindow.this,
+						NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
+						NLS.str("error_dialog.title"),
+						JOptionPane.ERROR_MESSAGE);
+				return;
+			}
 			if (results.getMainActivity() == null) {
 				throw new JadxRuntimeException("Failed to get main activity name from manifest");
 			}
@@ -1158,19 +1154,15 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	public void goToApplication() {
-		AndroidManifestParser parser = new AndroidManifestParser(
-				AndroidManifestParser.getAndroidManifest(getWrapper().getResources()),
-				EnumSet.of(AppAttribute.APPLICATION),
-				getWrapper().getArgs().getSecurity());
-		if (!parser.isManifestFound()) {
-			JOptionPane.showMessageDialog(MainWindow.this,
-					NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
-					NLS.str("error_dialog.title"),
-					JOptionPane.ERROR_MESSAGE);
-			return;
-		}
 		try {
-			ApplicationParams results = parser.parse();
+			ApplicationParams results = getWrapper().getDecompiler().getApplicationParams(EnumSet.of(AppAttribute.APPLICATION));
+			if (results == null) {
+				JOptionPane.showMessageDialog(MainWindow.this,
+						NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
+						NLS.str("error_dialog.title"),
+						JOptionPane.ERROR_MESSAGE);
+				return;
+			}
 			if (results.getApplication() == null) {
 				throw new JadxRuntimeException("Failed to get application from manifest");
 			}
