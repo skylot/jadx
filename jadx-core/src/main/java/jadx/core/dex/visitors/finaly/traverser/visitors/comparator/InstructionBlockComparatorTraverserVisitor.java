@@ -3,6 +3,8 @@ package jadx.core.dex.visitors.finaly.traverser.visitors.comparator;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.visitors.finaly.CentralityState;
@@ -183,8 +185,27 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 				newState = createStateForUnevenMatch(state, finallyState, candidateState, finallyBlock, candidateBlock, finallyInsnsSize,
 						candidateInsnsSize);
 			}
-		} else if (noneMatched && eitherStateAllowsBlockSkip(finallyState, candidateState)) {
-			newState = createStateForBlockSkip(state, finallyState, candidateState, finallyBlock, candidateBlock);
+		} else if (noneMatched) {
+			// The duplicated finally body can be fused into the same block as the code which
+			// follows the finally clause (e.g. d8 places the duplicated body at the start of a
+			// merge block, with the post-finally code after it in the same block). In this case,
+			// the finally body is located at the start of the candidate block rather than the end,
+			// so the end-anchored comparison above cannot match it. Try matching the finally
+			// instructions against the start of the candidate block instead.
+			List<Pair<InsnNode>> blockStartMatches = matchInsnsAtBlockStart(finallyInsns, candidateInsns);
+			if (blockStartMatches != null) {
+				state.getMatchedInsns().addAll(blockStartMatches);
+				state.registerWithBlockInfo(finallyBlockInfo, blockStartMatches.size());
+				state.registerWithBlockInfo(candidateBlockInfo, blockStartMatches.size());
+				// The finally instructions have been fully matched and the remaining candidate
+				// instructions belong to the code following the finally clause, so both sides can
+				// continue from the predecessors of their current blocks.
+				newState = createStateForPerfectMatch(state, finallyBlock, candidateBlock);
+			} else if (eitherStateAllowsBlockSkip(finallyState, candidateState)) {
+				newState = createStateForBlockSkip(state, finallyState, candidateState, finallyBlock, candidateBlock);
+			} else {
+				newState = createStateForTerminatorState(state);
+			}
 		} else {
 			// If any didn't match, this means that the first instructions of the block don't
 			// match. This therefore means that no future blocks should be marked as duplicate
@@ -193,6 +214,31 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 		}
 
 		return newState;
+	}
+
+	/**
+	 * Attempts to match the finally instructions against the start of the candidate block's
+	 * instructions. This is used when the duplicated finally body has been fused into the same
+	 * block as the code which follows the finally clause, so the finally body is located at the
+	 * start of the block rather than the end.
+	 *
+	 * @return The list of matched instruction pairs, or null if the finally instructions do not
+	 *         match the start of the candidate block.
+	 */
+	private @Nullable List<Pair<InsnNode>> matchInsnsAtBlockStart(List<InsnNode> finallyInsns, List<InsnNode> candidateInsns) {
+		if (finallyInsns.isEmpty() || finallyInsns.size() > candidateInsns.size()) {
+			return null;
+		}
+		List<Pair<InsnNode>> matches = new ArrayList<>(finallyInsns.size());
+		for (int i = 0; i < finallyInsns.size(); i++) {
+			InsnNode finallyInsn = finallyInsns.get(i);
+			InsnNode candidateInsn = candidateInsns.get(i);
+			if (!sameInstructionsStrategy.sameInsns(candidateInsn, finallyInsn)) {
+				return null;
+			}
+			matches.add(new Pair<>(finallyInsn, candidateInsn));
+		}
+		return matches;
 	}
 
 	private boolean eitherStateAllowsBlockSkip(TraverserState finallyState, TraverserState candidateState) {
