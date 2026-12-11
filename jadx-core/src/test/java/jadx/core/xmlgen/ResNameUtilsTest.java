@@ -73,6 +73,13 @@ class ResNameUtilsTest {
 				Arguments.of("ﾞname", "_postfix", true, "_ﾞname_postfix"),
 				Arguments.of("naﾞme", "_postfix", true, "naﾞme"),
 
+				// U+0560 and U+0E86 are XID_Start in newer Unicode versions, but not for aapt2
+				Arguments.of("ՠname", "_postfix", true, "_name_postfix"),
+				Arguments.of("naຆme", "_postfix", true, "na_me_postfix"),
+
+				// aapt2 only knows the Basic Multilingual Plane
+				Arguments.of("na\uD801\uDC00me", "_postfix", true, "na_me_postfix"),
+
 				Arguments.of("", "_postfix", true, "_postfix"),
 
 				Arguments.of("if", "_postfix", true, "if_postfix"),

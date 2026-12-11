@@ -1,7 +1,5 @@
 package jadx.core.xmlgen;
 
-import java.text.Normalizer;
-
 import jadx.core.deobf.NameMapper;
 
 import static jadx.core.deobf.NameMapper.*;
@@ -96,7 +94,7 @@ class ResNameUtils {
 	 * "https://cs.android.com/android/platform/superproject/+/android15-release:frameworks/base/tools/aapt2/text/Unicode.cpp;l=112">aapt2/text/Unicode.cpp#L112</a>
 	 */
 	private static boolean isValidAapt2ResourceNameStart(int codePoint) {
-		return isXidStart(codePoint) || codePoint == '_';
+		return Aapt2Unicode.isXidStart(codePoint) || codePoint == '_';
 	}
 
 	/**
@@ -107,45 +105,6 @@ class ResNameUtils {
 	 * "https://cs.android.com/android/platform/superproject/+/android15-release:frameworks/base/tools/aapt2/text/Unicode.cpp;l=118">aapt2/text/Unicode.cpp#L118</a>
 	 */
 	private static boolean isValidAapt2ResourceNamePart(int codePoint) {
-		return isXidContinue(codePoint) || codePoint == '.' || codePoint == '-';
-	}
-
-	/**
-	 * XID_Start is ID_Start without the characters whose NFKC form is no longer
-	 * an identifier start followed by identifier parts (UAX #31, section 5.1).
-	 */
-	private static boolean isXidStart(int codePoint) {
-		if (!Character.isUnicodeIdentifierStart(codePoint)) {
-			return false;
-		}
-		if (codePoint < 0x80) {
-			return true;
-		}
-		String normalized = nfkc(codePoint);
-		int first = normalized.codePointAt(0);
-		return Character.isUnicodeIdentifierStart(first)
-				&& normalized.codePoints().skip(1).allMatch(ResNameUtils::isIdContinue);
-	}
-
-	/**
-	 * XID_Continue is ID_Continue without the characters whose NFKC form
-	 * contains code points that are not identifier parts (UAX #31, section 5.1).
-	 */
-	private static boolean isXidContinue(int codePoint) {
-		if (!isIdContinue(codePoint)) {
-			return false;
-		}
-		if (codePoint < 0x80) {
-			return true;
-		}
-		return nfkc(codePoint).codePoints().allMatch(ResNameUtils::isIdContinue);
-	}
-
-	private static boolean isIdContinue(int codePoint) {
-		return Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint);
-	}
-
-	private static String nfkc(int codePoint) {
-		return Normalizer.normalize(new String(Character.toChars(codePoint)), Normalizer.Form.NFKC);
+		return Aapt2Unicode.isXidContinue(codePoint) || codePoint == '.' || codePoint == '-';
 	}
 }
