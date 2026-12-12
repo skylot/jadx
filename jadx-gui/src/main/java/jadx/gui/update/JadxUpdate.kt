@@ -11,7 +11,23 @@ import java.net.HttpURLConnection
 import java.net.URI
 import kotlin.reflect.KClass
 
-data class Release(var name: String = "")
+data class ReleaseAsset(
+	var name: String = "",
+	@SerializedName("browser_download_url") var downloadUrl: String = "",
+	var size: Long = 0L,
+	var digest: String? = null,
+)
+
+data class Release(
+	var name: String = "",
+	@SerializedName("html_url") var htmlUrl: String = "",
+	var body: String = "",
+	var assets: List<ReleaseAsset>? = null,
+) {
+	fun findWindowsMsiAsset(): ReleaseAsset? = assets?.firstOrNull {
+		it.name.endsWith(".msi", ignoreCase = true) && it.downloadUrl.isNotBlank()
+	}
+}
 
 data class ArtifactList(var artifacts: List<Artifact>? = null)
 
