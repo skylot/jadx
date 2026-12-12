@@ -229,6 +229,7 @@ options:
   --enable <pluginId>             - enable plugin with pluginId
   --list-all                      - list all plugins including bundled and dropins
   --list-versions <locationId>    - fetch latest versions of plugin from locationId (will download all artefacts, limited to 10)
+  -y, --yes                       - install and update without asking for confirmation
   -h, --help                      - print this help
 ```
 
