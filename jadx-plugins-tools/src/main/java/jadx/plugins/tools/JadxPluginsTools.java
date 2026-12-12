@@ -160,6 +160,37 @@ public class JadxPluginsTools {
 		return list;
 	}
 
+	public List<JadxPluginUpdate> checkUpdates() {
+		JadxInstalledPlugins plugins = loadPluginsJson();
+		List<JadxPluginMetadata> snapshot = new ArrayList<>(plugins.getInstalled());
+		List<JadxPluginUpdate> updates = new ArrayList<>();
+		for (JadxPluginMetadata plugin : snapshot) {
+			try {
+				JadxPluginMetadata newVersion = resolveAvailableUpdate(plugin);
+				if (newVersion != null) {
+					updates.add(new JadxPluginUpdate(plugin, newVersion));
+				}
+			} catch (Exception e) {
+				LOG.warn("Failed to check update for plugin: {}", plugin.getPluginId(), e);
+			}
+		}
+		return updates;
+	}
+
+	public Optional<JadxPluginUpdate> checkUpdate(String pluginId) {
+		JadxInstalledPlugins plugins = loadPluginsJson();
+		JadxPluginMetadata plugin = plugins.getInstalled().stream()
+				.filter(p -> p.getPluginId().equals(pluginId))
+				.findFirst()
+				.orElseThrow(() -> new RuntimeException("Plugin not found: " + pluginId));
+
+		JadxPluginMetadata newVersion = resolveAvailableUpdate(plugin);
+		if (newVersion == null) {
+			return Optional.empty();
+		}
+		return Optional.of(new JadxPluginUpdate(plugin, newVersion));
+	}
+
 	public List<JadxPluginUpdate> updateAll() {
 		JadxInstalledPlugins plugins = loadPluginsJson();
 		List<JadxPluginMetadata> snapshot = new ArrayList<>(plugins.getInstalled());
@@ -322,8 +353,12 @@ public class JadxPluginsTools {
 		}
 	}
 
-	private @Nullable JadxPluginMetadata update(JadxPluginMetadata plugin) {
-		IJadxPluginResolver resolver = ResolversRegistry.getResolver(plugin.getLocationId());
+	protected IJadxPluginResolver getResolver(String locationId) {
+		return ResolversRegistry.getResolver(locationId);
+	}
+
+	private @Nullable JadxPluginMetadata resolveAvailableUpdate(JadxPluginMetadata plugin) {
+		IJadxPluginResolver resolver = getResolver(plugin.getLocationId());
 		if (!resolver.isUpdateSupported()) {
 			return null;
 		}
@@ -333,6 +368,20 @@ public class JadxPluginsTools {
 		}
 		JadxPluginMetadata update = updateOpt.get();
 		if (Objects.equals(update.getVersion(), plugin.getVersion())) {
+			return null;
+		}
+		if (update.getPluginId() == null) {
+			update.setPluginId(plugin.getPluginId());
+		}
+		if (update.getName() == null) {
+			update.setName(plugin.getName());
+		}
+		return update;
+	}
+
+	private @Nullable JadxPluginMetadata update(JadxPluginMetadata plugin) {
+		JadxPluginMetadata update = resolveAvailableUpdate(plugin);
+		if (update == null) {
 			return null;
 		}
 		fillMetadata(update);

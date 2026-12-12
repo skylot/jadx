@@ -5,8 +5,8 @@ import nl.littlerobots.vcu.plugin.resolver.VersionSelectors
 import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
 plugins {
-	id("nl.littlerobots.version-catalog-update") version "1.1.1"
-	id("com.diffplug.spotless") version "8.9.0"
+	alias(libs.plugins.version.catalog.update)
+	alias(libs.plugins.spotless)
 }
 
 val jadxEnv = loadEnv(file("$rootDir/.env"))
