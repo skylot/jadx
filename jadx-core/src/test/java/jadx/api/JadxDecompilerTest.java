@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.util.EnumSet;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import jadx.core.dex.nodes.PackageNode;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.utils.android.AppAttribute;
+import jadx.core.utils.android.ApplicationParams;
 import jadx.core.xmlgen.ResContainer;
 import jadx.plugins.input.dex.DexInputPlugin;
 
@@ -170,6 +173,44 @@ public class JadxDecompilerTest {
 				assertThat(field.getShortId()).isNotEmpty();
 				assertThat(rIdClass.searchFieldByShortId(field.getShortId())).isEqualTo(field);
 			}
+		}
+	}
+
+	@Test
+	public void testApplicationParams() {
+		JadxArgs args = new JadxArgs();
+		args.getInputFiles().add(getFileFromSampleDir("app-with-fake-dex.apk"));
+
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			jadx.load();
+			ApplicationParams appParams = jadx.getApplicationParams(EnumSet.allOf(AppAttribute.class));
+			assertThat(appParams).isNotNull();
+			assertThat(appParams.getApplicationLabel()).isEqualTo("Simple");
+			assertThat(appParams.getVersionCode()).isEqualTo(1);
+			assertThat(appParams.getVersionName()).isEqualTo("1.0");
+			assertThat(appParams.getMinSdkVersion()).isEqualTo(15);
+			assertThat(appParams.getTargetSdkVersion()).isEqualTo(29);
+			assertThat(appParams.getCompileSdkVersion()).isEqualTo(29);
+			assertThat(appParams.getMainActivity()).isEqualTo("com.github.skylot.simple.MainActivity");
+			assertThat(appParams.getMainActivityJavaClass(jadx)).isNotNull();
+			assertThat(appParams.getApplication()).isNull();
+
+			ApplicationParams mainActivityOnly = jadx.getApplicationParams(EnumSet.of(AppAttribute.MAIN_ACTIVITY));
+			assertThat(mainActivityOnly).isNotNull();
+			assertThat(mainActivityOnly.getMainActivity()).isEqualTo("com.github.skylot.simple.MainActivity");
+			assertThat(mainActivityOnly.getApplicationLabel()).isNull();
+			assertThat(mainActivityOnly.getVersionCode()).isNull();
+		}
+	}
+
+	@Test
+	public void testApplicationParamsWithoutManifest() {
+		JadxArgs args = new JadxArgs();
+		args.getInputFiles().add(getFileFromSampleDir("hello.dex"));
+
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			jadx.load();
+			assertThat(jadx.getApplicationParams(EnumSet.allOf(AppAttribute.class))).isNull();
 		}
 	}
 }

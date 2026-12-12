@@ -15,7 +15,6 @@ import jadx.api.JavaClass;
 import jadx.core.deobf.NameMapper;
 import jadx.core.dex.info.ClassInfo;
 import jadx.core.dex.nodes.ClassNode;
-import jadx.core.utils.android.AndroidManifestParser;
 import jadx.core.utils.android.AppAttribute;
 import jadx.core.utils.android.ApplicationParams;
 import jadx.gui.device.debugger.smali.Smali;
@@ -172,15 +171,11 @@ public class DbgUtils {
 			UiUtils.errorMessage(mw, NLS.str("error_dialog.not_found", "App package"));
 			return null;
 		}
-		AndroidManifestParser parser = new AndroidManifestParser(
-				AndroidManifestParser.getAndroidManifest(decompiler.getResources()),
-				EnumSet.of(AppAttribute.MAIN_ACTIVITY),
-				decompiler.getArgs().getSecurity());
-		if (!parser.isManifestFound()) {
+		ApplicationParams results = decompiler.getApplicationParams(EnumSet.of(AppAttribute.MAIN_ACTIVITY));
+		if (results == null) {
 			UiUtils.errorMessage(mw, NLS.str("error_dialog.not_found", "AndroidManifest.xml"));
 			return null;
 		}
-		ApplicationParams results = parser.parse();
 		String mainActivityName = results.getMainActivity();
 		if (mainActivityName == null) {
 			// still possible to attach to already running process
