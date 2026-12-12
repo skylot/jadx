@@ -13,6 +13,8 @@ import java.security.MessageDigest
 object JadxMsiUpdater {
 	private const val SHA256_PREFIX = "sha256:"
 	private const val MSI_BUNDLE_TYPE = "msi"
+	private const val CONNECT_TIMEOUT_MS = 15_000
+	private const val READ_TIMEOUT_MS = 30_000
 
 	@JvmStatic
 	fun isAutoUpdateSupported(): Boolean = isAutoUpdateSupported(JadxSystemInfo.IS_WINDOWS, JadxBuildInfo.getJadxBundleType())
@@ -47,6 +49,8 @@ object JadxMsiUpdater {
 
 		val con = URI(asset.downloadUrl).toURL().openConnection() as? HttpURLConnection
 			?: throw IOException("Unsupported download URL: ${asset.downloadUrl}")
+		con.connectTimeout = CONNECT_TIMEOUT_MS
+		con.readTimeout = READ_TIMEOUT_MS
 		con.instanceFollowRedirects = true
 		val status = con.responseCode
 		if (status != HttpURLConnection.HTTP_OK) {
