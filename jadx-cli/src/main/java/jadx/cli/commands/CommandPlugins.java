@@ -3,6 +3,7 @@ package jadx.cli.commands;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import com.beust.jcommander.JCommander;
@@ -59,6 +60,16 @@ public class CommandPlugins implements ICommand {
 	@Parameter(names = { "-h", "--help" }, description = "print this help", help = true)
 	protected boolean printHelp = false;
 
+	private final Supplier<JadxPluginsTools> pluginsTools;
+
+	public CommandPlugins() {
+		this(JadxPluginsTools::getInstance);
+	}
+
+	CommandPlugins(Supplier<JadxPluginsTools> pluginsTools) {
+		this.pluginsTools = pluginsTools;
+	}
+
 	@Override
 	public String name() {
 		return "plugins";
@@ -88,12 +99,12 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (uninstall != null) {
-			boolean uninstalled = JadxPluginsTools.getInstance().uninstall(uninstall);
+			boolean uninstalled = pluginsTools.get().uninstall(uninstall);
 			System.out.println(uninstalled ? "Uninstalled" : "Plugin not found");
 			return;
 		}
 		if (update) {
-			List<JadxPluginUpdate> updates = JadxPluginsTools.getInstance().updateAll();
+			List<JadxPluginUpdate> updates = pluginsTools.get().updateAll();
 			if (updates.isEmpty()) {
 				System.out.println("No updates");
 			} else {
@@ -105,7 +116,7 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (list) {
-			printPlugins(JadxPluginsTools.getInstance().getInstalled());
+			printPlugins(pluginsTools.get().getInstalled());
 			return;
 		}
 		if (listAll) {
@@ -127,7 +138,7 @@ public class CommandPlugins implements ICommand {
 		}
 
 		if (disable != null) {
-			if (JadxPluginsTools.getInstance().changeDisabledStatus(disable, true)) {
+			if (pluginsTools.get().changeDisabledStatus(disable, true)) {
 				System.out.println("Plugin '" + disable + "' disabled.");
 			} else {
 				System.out.println("Plugin '" + disable + "' already disabled.");
@@ -135,7 +146,7 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (enable != null) {
-			if (JadxPluginsTools.getInstance().changeDisabledStatus(enable, false)) {
+			if (pluginsTools.get().changeDisabledStatus(enable, false)) {
 				System.out.println("Plugin '" + enable + "' enabled.");
 			} else {
 				System.out.println("Plugin '" + enable + "' already enabled.");
@@ -164,7 +175,7 @@ public class CommandPlugins implements ICommand {
 
 	private void printVersions(String locationId, int limit) {
 		System.out.println("Loading ...");
-		List<JadxPluginMetadata> versions = JadxPluginsTools.getInstance().getVersionsByLocation(locationId, 1, limit);
+		List<JadxPluginMetadata> versions = pluginsTools.get().getVersionsByLocation(locationId, 1, limit);
 		if (versions.isEmpty()) {
 			System.out.println("No versions found");
 			return;
@@ -182,12 +193,12 @@ public class CommandPlugins implements ICommand {
 		}
 	}
 
-	private static void printAllPlugins() {
-		List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().getInstalled();
+	private void printAllPlugins() {
+		List<JadxPluginMetadata> installed = pluginsTools.get().getInstalled();
 		printPlugins(installed);
 		Set<String> installedSet = installed.stream().map(JadxPluginMetadata::getPluginId).collect(Collectors.toSet());
 
-		List<JadxPluginInfo> plugins = JadxPluginsTools.getInstance().getAllPluginsInfo();
+		List<JadxPluginInfo> plugins = pluginsTools.get().getAllPluginsInfo();
 		System.out.println("Other plugins: " + plugins.size());
 		for (JadxPluginInfo plugin : plugins) {
 			if (!installedSet.contains(plugin.getPluginId())) {
@@ -212,7 +223,7 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void installPlugin(String locationId) {
-		List<JadxPluginMetadata> plugins = JadxPluginsTools.getInstance().installPlugins(locationId);
+		List<JadxPluginMetadata> plugins = pluginsTools.get().installPlugins(locationId);
 		for (JadxPluginMetadata plugin : plugins) {
 			System.out.println("Plugin installed: " + plugin.getPluginId() + ":" + plugin.getVersion());
 		}
