@@ -758,9 +758,15 @@ public class JadxSettingsWindow extends JDialog {
 			mainWindow.loadSettings();
 		});
 
+		JComboBox<JadxUpdateInterval> pluginUpdateInterval = new JComboBox<>(JadxUpdateInterval.values());
+		pluginUpdateInterval.setSelectedItem(settings.getPluginUpdateInterval());
+		pluginUpdateInterval.addActionListener(
+				e -> settings.setPluginUpdateInterval((JadxUpdateInterval) pluginUpdateInterval.getSelectedItem()));
+
 		SettingsGroup group = new SettingsGroup(NLS.str("preferences.updates"));
 		group.addRow(NLS.str("preferences.update_interval"), updateInterval);
 		group.addRow(NLS.str("preferences.update_channel"), updateChannel);
+		group.addRow(NLS.str("preferences.plugin_update_interval"), pluginUpdateInterval);
 		return group;
 	}
 

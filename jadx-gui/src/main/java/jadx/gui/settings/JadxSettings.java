@@ -213,6 +213,9 @@ public class JadxSettings {
 		if (settingsData.getJadxUpdateInterval() == null) {
 			settingsData.setJadxUpdateInterval(JadxUpdateInterval.DAY);
 		}
+		if (settingsData.getPluginUpdateInterval() == null) {
+			settingsData.setPluginUpdateInterval(JadxUpdateInterval.WEEK);
+		}
 		if (settingsData.getJadxUpdateChannel() == null) {
 			settingsData.setJadxUpdateChannel(JadxUpdateChannel.STABLE);
 		}
@@ -318,12 +321,28 @@ public class JadxSettings {
 		settingsData.setJadxUpdateInterval(interval);
 	}
 
+	public JadxUpdateInterval getPluginUpdateInterval() {
+		return settingsData.getPluginUpdateInterval();
+	}
+
+	public void setPluginUpdateInterval(JadxUpdateInterval interval) {
+		settingsData.setPluginUpdateInterval(interval);
+	}
+
 	public long getLastUpdateCheckTime() {
 		return volatileSettingsData.getLastUpdateCheckTime();
 	}
 
 	public void setLastUpdateCheckTime(long lastUpdateCheckTime) {
 		volatileSettingsData.setLastUpdateCheckTime(lastUpdateCheckTime);
+	}
+
+	public long getLastPluginUpdateCheckTime() {
+		return volatileSettingsData.getLastPluginUpdateCheckTime();
+	}
+
+	public void setLastPluginUpdateCheckTime(long lastPluginUpdateCheckTime) {
+		volatileSettingsData.setLastPluginUpdateCheckTime(lastPluginUpdateCheckTime);
 	}
 
 	public boolean isDisableTooltipOnHover() {
