@@ -1,10 +1,18 @@
 package jadx.cli.commands;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import org.jetbrains.annotations.Nullable;
 
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
@@ -57,17 +65,22 @@ public class CommandPlugins implements ICommand {
 	)
 	protected String listVersions;
 
+	@Parameter(names = { "-y", "--yes" }, description = "install and update without asking for confirmation")
+	protected boolean yes;
+
 	@Parameter(names = { "-h", "--help" }, description = "print this help", help = true)
 	protected boolean printHelp = false;
 
 	private final Supplier<JadxPluginsTools> pluginsTools;
+	private final InputStream input;
 
 	public CommandPlugins() {
-		this(JadxPluginsTools::getInstance);
+		this(JadxPluginsTools::getInstance, System.in);
 	}
 
-	CommandPlugins(Supplier<JadxPluginsTools> pluginsTools) {
+	CommandPlugins(Supplier<JadxPluginsTools> pluginsTools, InputStream input) {
 		this.pluginsTools = pluginsTools;
+		this.input = input;
 	}
 
 	@Override
@@ -223,9 +236,44 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void installPlugin(String locationId) {
+		if (!confirm("Install plugin from " + locationId + '?')) {
+			return;
+		}
 		List<JadxPluginMetadata> plugins = pluginsTools.get().installPlugins(locationId);
 		for (JadxPluginMetadata plugin : plugins) {
 			System.out.println("Plugin installed: " + plugin.getPluginId() + ":" + plugin.getVersion());
+		}
+	}
+
+	private boolean confirm(String question) {
+		System.out.println("Warning: plugins can run any code on your computer with the same rights as jadx.");
+		System.out.println("Only install plugins you trust. Missing plugins they depend on are installed too.");
+		if (yes) {
+			return true;
+		}
+		System.out.print(question + " [y/N] ");
+		System.out.flush();
+		String answer = readAnswer();
+		if (answer == null) {
+			System.out.println();
+			System.out.println("No answer, canceled. Add '--yes' to install without this question.");
+			return false;
+		}
+		String normalized = answer.trim().toLowerCase(Locale.ROOT);
+		if (normalized.equals("y") || normalized.equals("yes")) {
+			return true;
+		}
+		System.out.println("Canceled");
+		return false;
+	}
+
+	private @Nullable String readAnswer() {
+		try {
+			// don't close: it would close System.in
+			BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+			return reader.readLine();
+		} catch (IOException e) {
+			return null;
 		}
 	}
 }
