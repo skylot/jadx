@@ -79,14 +79,22 @@ class JadxUpdateIntervalTest {
 		settings.loadSettingsData(new JadxSettingsData());
 
 		long checkTime = 1_700_000_123_456L;
+		long pluginCheckTime = 1_700_000_654_321L;
 		settings.setLastUpdateCheckTime(checkTime);
+		settings.setLastPluginUpdateCheckTime(pluginCheckTime);
 		settings.syncAll();
 
-		assertThat(Files.readString(baseConfig)).doesNotContain("lastUpdateCheckTime");
-		assertThat(Files.readString(volatileConfig)).contains("1700000123456");
+		assertThat(Files.readString(baseConfig))
+				.doesNotContain("lastUpdateCheckTime")
+				.doesNotContain("lastPluginUpdateCheckTime");
+		assertThat(Files.readString(volatileConfig))
+				.contains("1700000123456")
+				.contains("1700000654321");
 
 		JadxSettings reloaded = new JadxSettings(baseAdapter, volatileAdapter);
 		reloaded.loadSettingsData(baseAdapter.load());
 		assertThat(reloaded.getLastUpdateCheckTime()).isEqualTo(checkTime);
+		assertThat(reloaded.getLastPluginUpdateCheckTime()).isEqualTo(pluginCheckTime);
+		assertThat(reloaded.getPluginUpdateInterval()).isEqualTo(JadxUpdateInterval.WEEK);
 	}
 }

@@ -31,6 +31,7 @@ public class JadxSettingsData extends JadxGUIArgs {
 	@Nullable
 	private Boolean checkForUpdates;
 	private JadxUpdateInterval jadxUpdateInterval = JadxUpdateInterval.DAY;
+	private JadxUpdateInterval pluginUpdateInterval = JadxUpdateInterval.WEEK;
 	private JadxUpdateChannel jadxUpdateChannel = JadxUpdateChannel.STABLE;
 
 	private float uiZoom = 1.0f;
@@ -155,6 +156,14 @@ public class JadxSettingsData extends JadxGUIArgs {
 
 	public void setJadxUpdateInterval(JadxUpdateInterval jadxUpdateInterval) {
 		this.jadxUpdateInterval = jadxUpdateInterval;
+	}
+
+	public JadxUpdateInterval getPluginUpdateInterval() {
+		return pluginUpdateInterval;
+	}
+
+	public void setPluginUpdateInterval(JadxUpdateInterval pluginUpdateInterval) {
+		this.pluginUpdateInterval = pluginUpdateInterval;
 	}
 
 	public boolean isCodeAreaLineWrap() {

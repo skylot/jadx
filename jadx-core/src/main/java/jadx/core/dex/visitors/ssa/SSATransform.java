@@ -12,6 +12,7 @@ import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.PhiListAttr;
 import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.PhiInsn;
+import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.instructions.args.SSAVar;
@@ -447,7 +448,8 @@ public class SSATransform extends AbstractVisitor {
 				useArg.getSVar().removeUse(useArg);
 				inlineArg.getSVar().use(useArg);
 			} else {
-				if (!useInsn.replaceArg(useArg, inlineArg)) {
+				// use a new arg instance for every use: same RegisterArg can't be shared between instructions
+				if (!useInsn.replaceArg(useArg, duplicateForUse(inlineArg, useArg))) {
 					return false;
 				}
 			}
@@ -461,6 +463,19 @@ public class SSATransform extends AbstractVisitor {
 		}
 		InsnRemover.unbindInsn(mth, phi);
 		return true;
+	}
+
+	/**
+	 * Make new arg instance for replace usage.
+	 * Keep init type from usage if inlined arg type not resolved (like wide const used as double),
+	 * otherwise type info will be lost.
+	 */
+	private static RegisterArg duplicateForUse(RegisterArg inlineArg, RegisterArg useArg) {
+		ArgType initType = inlineArg.getInitType();
+		if (!initType.isTypeKnown() && useArg.getInitType().isTypeKnown()) {
+			return inlineArg.duplicate(useArg.getInitType());
+		}
+		return inlineArg.duplicate();
 	}
 
 	private static void markThisArgs(RegisterArg thisArg) {
