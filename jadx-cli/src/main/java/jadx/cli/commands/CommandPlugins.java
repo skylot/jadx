@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +14,8 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
@@ -30,6 +33,7 @@ import jadx.plugins.tools.data.JadxPluginUpdate;
 
 @Parameters(commandDescription = "manage jadx plugins")
 public class CommandPlugins implements ICommand {
+	private static final Logger LOG = LoggerFactory.getLogger(CommandPlugins.class);
 
 	@Parameter(names = { "-i", "--install" }, description = "install plugin with locationId", defaultValueDescription = "<locationId>")
 	protected String install;
@@ -117,15 +121,7 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (update) {
-			List<JadxPluginUpdate> updates = pluginsTools.get().updateAll();
-			if (updates.isEmpty()) {
-				System.out.println("No updates");
-			} else {
-				System.out.println("Installed updates: " + updates.size());
-				for (JadxPluginUpdate update : updates) {
-					System.out.println("  " + update.getPluginId() + ": " + update.getOldVersion() + " -> " + update.getNewVersion());
-				}
-			}
+			updatePlugins();
 			return;
 		}
 		if (list) {
@@ -242,6 +238,36 @@ public class CommandPlugins implements ICommand {
 		List<JadxPluginMetadata> plugins = pluginsTools.get().installPlugins(locationId);
 		for (JadxPluginMetadata plugin : plugins) {
 			System.out.println("Plugin installed: " + plugin.getPluginId() + ":" + plugin.getVersion());
+		}
+	}
+
+	private void updatePlugins() {
+		JadxPluginsTools tools = pluginsTools.get();
+		List<JadxPluginUpdate> available = tools.checkUpdates();
+		if (available.isEmpty()) {
+			System.out.println("No updates");
+			return;
+		}
+		System.out.println("Available updates: " + available.size());
+		printUpdates(available);
+		if (!confirm("Install these updates?")) {
+			return;
+		}
+		List<JadxPluginUpdate> installed = new ArrayList<>(available.size());
+		for (JadxPluginUpdate update : available) {
+			try {
+				tools.update(update.getPluginId()).ifPresent(installed::add);
+			} catch (Exception e) {
+				LOG.warn("Failed to update plugin: {}", update.getPluginId(), e);
+			}
+		}
+		System.out.println("Installed updates: " + installed.size());
+		printUpdates(installed);
+	}
+
+	private static void printUpdates(List<JadxPluginUpdate> updates) {
+		for (JadxPluginUpdate update : updates) {
+			System.out.println("  " + update.getPluginId() + ": " + update.getOldVersion() + " -> " + update.getNewVersion());
 		}
 	}
 
