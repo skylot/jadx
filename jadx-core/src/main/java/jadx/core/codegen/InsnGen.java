@@ -88,6 +88,10 @@ public class InsnGen {
 		this.fallback = fallback;
 	}
 
+	protected void addGotoLabel(ICodeWriter code, String label) {
+		code.add(label);
+	}
+
 	private boolean isFallback() {
 		return fallback;
 	}
@@ -549,12 +553,12 @@ public class InsnGen {
 				code.add(' ');
 				code.add(ifInsn.getOp().getSymbol()).add(' ');
 				addArg(code, insn.getArg(1));
-				code.add(") goto ").add(MethodGen.getLabelName(ifInsn));
+				addGotoLabel(code.add(") goto "), MethodGen.getLabelName(ifInsn));
 				break;
 
 			case GOTO:
 				fallbackOnlyInsn(insn);
-				code.add("goto ").add(MethodGen.getLabelName(((GotoNode) insn).getTarget()));
+				addGotoLabel(code.add("goto "), MethodGen.getLabelName(((GotoNode) insn).getTarget()));
 				break;
 
 			case MOVE_EXCEPTION:
@@ -575,18 +579,22 @@ public class InsnGen {
 				if (targetBlocks != null) {
 					for (int i = 0; i < size; i++) {
 						code.startLine("case ").add(Integer.toString(keys[i])).add(": goto ");
-						code.add(MethodGen.getLabelName(targetBlocks[i])).add(';');
+						addGotoLabel(code, MethodGen.getLabelName(targetBlocks[i]));
+						code.add(';');
 					}
 					code.startLine("default: goto ");
-					code.add(MethodGen.getLabelName(sw.getDefTargetBlock())).add(';');
+					addGotoLabel(code, MethodGen.getLabelName(sw.getDefTargetBlock()));
+					code.add(';');
 				} else {
 					int[] targets = sw.getTargets();
 					for (int i = 0; i < size; i++) {
 						code.startLine("case ").add(Integer.toString(keys[i])).add(": goto ");
-						code.add(MethodGen.getLabelName(targets[i])).add(';');
+						addGotoLabel(code, MethodGen.getLabelName(targets[i]));
+						code.add(';');
 					}
 					code.startLine("default: goto ");
-					code.add(MethodGen.getLabelName(sw.getDefaultCaseOffset())).add(';');
+					addGotoLabel(code, MethodGen.getLabelName(sw.getDefaultCaseOffset()));
+					code.add(';');
 				}
 				code.decIndent();
 				code.startLine('}');
