@@ -264,7 +264,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private final List<ILoadListener> loadListeners = new ArrayList<>();
 	private final List<Consumer<JRoot>> treeUpdateListener = new ArrayList<>();
 	private volatile boolean loaded;
-	private boolean settingsOpen = false;
+	private transient @Nullable JadxSettingsWindow settingsWindow;
 	private boolean showUndisplayedCharsDialog;
 
 	private final ShortcutsController shortcutsController;
@@ -1764,23 +1764,32 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	private void openSettings(@Nullable String navigateTo) {
-		settingsOpen = true;
-
-		JadxSettingsWindow settingsWindow = new JadxSettingsWindow(MainWindow.this, settings);
-		settingsWindow.addWindowListener(new WindowAdapter() {
+		JadxSettingsWindow window = new JadxSettingsWindow(MainWindow.this, settings);
+		settingsWindow = window;
+		window.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosed(WindowEvent e) {
-				settingsOpen = false;
+				settingsWindow = null;
 			}
 		});
 		if (navigateTo != null) {
-			settingsWindow.activatePage(navigateTo);
+			window.activatePage(navigateTo);
 		}
-		settingsWindow.setVisible(true);
+		window.setVisible(true);
 	}
 
 	public boolean isSettingsOpen() {
-		return settingsOpen;
+		return settingsWindow != null;
+	}
+
+	/**
+	 * Close settings window without saving changes
+	 */
+	public void closeSettings() {
+		JadxSettingsWindow window = settingsWindow;
+		if (window != null) {
+			window.cancel();
+		}
 	}
 
 	public void loadSettings() {
