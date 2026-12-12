@@ -13,6 +13,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.table.AbstractTableModel;
@@ -20,6 +21,7 @@ import javax.swing.table.AbstractTableModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.gui.plugins.review.PluginInstaller;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
@@ -52,9 +54,15 @@ public class PluginUpdatesDialog extends JDialog {
 		JTable table = new JTable(tableModel);
 		table.setFillsViewportHeight(true);
 		table.getColumnModel().getColumn(0).setMaxWidth(45);
+		table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		JScrollPane scrollPane = new JScrollPane(table);
 		scrollPane.setPreferredSize(new Dimension(620, 260));
 		root.add(scrollPane, BorderLayout.CENTER);
+
+		JButton reviewBtn = new JButton(NLS.str("plugin_updates.review"));
+		reviewBtn.setEnabled(false);
+		reviewBtn.addActionListener(e -> reviewUpdate(table.getSelectedRow()));
+		table.getSelectionModel().addListSelectionListener(e -> reviewBtn.setEnabled(table.getSelectedRow() != -1));
 
 		JButton updateBtn = new JButton(NLS.str("plugin_updates.update_selected"));
 		updateBtn.addActionListener(e -> applySelectedUpdates(updateBtn));
@@ -63,6 +71,7 @@ public class PluginUpdatesDialog extends JDialog {
 		closeBtn.addActionListener(e -> dispose());
 
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+		buttons.add(reviewBtn);
 		buttons.add(updateBtn);
 		buttons.add(closeBtn);
 		root.add(buttons, BorderLayout.SOUTH);
@@ -72,6 +81,16 @@ public class PluginUpdatesDialog extends JDialog {
 		UiUtils.addEscapeShortCutToDispose(this);
 		pack();
 		setLocationRelativeTo(mainWindow);
+	}
+
+	private void reviewUpdate(int row) {
+		if (row == -1) {
+			return;
+		}
+		JadxPluginUpdate update = tableModel.getUpdate(row);
+		String title = tableModel.getPluginTitle(update) + ' ' + update.getOldVersion() + " -> " + update.getNewVersion();
+		dispose();
+		UiUtils.uiRun(() -> new PluginInstaller(mainWindow).review(update.getNew(), title));
 	}
 
 	private void applySelectedUpdates(JButton updateBtn) {
@@ -120,6 +139,15 @@ public class PluginUpdatesDialog extends JDialog {
 			for (int i = 0; i < selected.length; i++) {
 				selected[i] = true;
 			}
+		}
+
+		public JadxPluginUpdate getUpdate(int row) {
+			return updates.get(row);
+		}
+
+		public String getPluginTitle(JadxPluginUpdate item) {
+			String name = item.getOld().getName();
+			return (name != null && !name.isBlank()) ? name + " (" + item.getPluginId() + ")" : item.getPluginId();
 		}
 
 		public List<JadxPluginUpdate> getSelectedUpdates() {
@@ -174,10 +202,8 @@ public class PluginUpdatesDialog extends JDialog {
 			switch (columnIndex) {
 				case 0:
 					return selected[rowIndex];
-				case 1: {
-					String name = item.getOld().getName();
-					return (name != null && !name.isBlank()) ? name + " (" + item.getPluginId() + ")" : item.getPluginId();
-				}
+				case 1:
+					return getPluginTitle(item);
 				case 2:
 					return item.getOldVersion() + " -> " + item.getNewVersion();
 				case 3:
