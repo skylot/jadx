@@ -146,21 +146,24 @@ public class UpdateReleaseDialog extends JDialog {
 				JOptionPane.YES_NO_OPTION,
 				JOptionPane.QUESTION_MESSAGE);
 		if (choice == JOptionPane.YES_OPTION) {
-			try {
-				JadxMsiUpdater.launchInstaller(msiFile);
+			// launch the installer only after the application exits,
+			// otherwise the running application may lock files required by the upgrade
+			if (mainWindow.closeWindow(() -> launchInstallerQuietly(msiFile))) {
 				dispose();
-				mainWindow.closeWindow();
-			} catch (Exception e) {
-				LOG.error("Failed to launch MSI installer: {}", msiFile, e);
-				JOptionPane.showMessageDialog(
-						this,
-						NLS.str("update_dialog.launch_failed", e.getMessage()),
-						NLS.str("update_dialog.title"),
-						JOptionPane.ERROR_MESSAGE);
+			} else {
+				// close aborted, e.g. user cancelled the project save prompt
 				installBtn.setEnabled(true);
 			}
 		} else {
 			installBtn.setEnabled(true);
+		}
+	}
+
+	private void launchInstallerQuietly(Path msiFile) {
+		try {
+			JadxMsiUpdater.launchInstaller(msiFile);
+		} catch (Exception e) {
+			LOG.error("Failed to launch MSI installer: {}", msiFile, e);
 		}
 	}
 }

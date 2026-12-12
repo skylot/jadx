@@ -89,7 +89,14 @@ object JadxMsiUpdater {
 		}
 	}
 
+	// delay the installer launch so the JVM can exit and release file locks
+	// before the upgrade starts
+	private const val INSTALLER_LAUNCH_DELAY_SECONDS = 5
+
 	@JvmStatic
 	@Throws(IOException::class)
-	fun launchInstaller(msiPath: Path): Process = ProcessBuilder("msiexec", "/i", msiPath.toAbsolutePath().toString()).start()
+	fun launchInstaller(msiPath: Path): Process = ProcessBuilder(
+		"cmd", "/c", "timeout", "/t", INSTALLER_LAUNCH_DELAY_SECONDS.toString(), "/nobreak", ">nul", "&",
+		"msiexec", "/i", msiPath.toAbsolutePath().toString(),
+	).start()
 }

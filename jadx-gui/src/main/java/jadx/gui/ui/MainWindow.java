@@ -1308,7 +1308,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		initHexViewMenu();
 
 		JadxGuiAction prefsAction = new JadxGuiAction(ActionModel.PREFS, () -> openSettings());
-		JadxGuiAction exitAction = new JadxGuiAction(ActionModel.EXIT, this::closeWindow);
+		JadxGuiAction exitAction = new JadxGuiAction(ActionModel.EXIT, () -> closeWindow());
 
 		isFlattenPackage = settings.isFlattenPackage();
 		flatPkgMenuItem = new JCheckBoxMenuItem(NLS.str("menu.flatten"), Icons.FLAT_PKG);
@@ -1829,11 +1829,24 @@ public class MainWindow extends JFrame implements IMainWindow {
 		}
 	}
 
+	/**
+	 * @return false if close was aborted (e.g. user cancelled project save prompt),
+	 *         true if application close was initiated
+	 */
+	public boolean closeWindow() {
+		return closeWindow(null);
+	}
+
+	/**
+	 * @param onClosed callback invoked after all close handlers complete, right before JVM exit
+	 * @return false if close was aborted (e.g. user cancelled project save prompt),
+	 *         true if application close was initiated
+	 */
 	@SuppressWarnings("finally")
-	public void closeWindow() {
+	public boolean closeWindow(Runnable onClosed) {
 		saveAll();
 		if (!ensureProjectIsSaved()) {
-			return;
+			return false;
 		}
 		UiUtils.bgRun(() -> {
 			try {
@@ -1859,12 +1872,16 @@ public class MainWindow extends JFrame implements IMainWindow {
 						dispose();
 					}
 				});
+				if (onClosed != null) {
+					onClosed.run();
+				}
 			} catch (Exception e) {
 				LOG.error("Close window error", e);
 			} finally {
 				System.exit(0);
 			}
 		});
+		return true;
 	}
 
 	private void saveOpenTabs() {
