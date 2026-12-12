@@ -243,7 +243,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 				return null;
 			case INSTALL: {
 				JButton installBtn = new JButton(NLS.str("preferences.plugins.install_btn"));
-				installBtn.addActionListener(ev -> pluginsSettings.install(node.getLocationId()));
+				installBtn.addActionListener(ev -> pluginsSettings.install(node.getLocationId(), node.getTitle()));
 				return installBtn;
 			}
 			case UNINSTALL: {
