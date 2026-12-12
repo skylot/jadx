@@ -307,6 +307,12 @@ public final class TypeInferenceVisitor extends AbstractVisitor {
 			// ignore
 			return null;
 		}
+		if (insn.getType() == InsnType.IPUT && insn.getArg(0) == regArg) {
+			ArgType initType = regArg.getInitType();
+			if (initType.containsTypeVariable()) {
+				return new TypeBoundFieldPutUse(root, (IndexInsnNode) insn, regArg, initType);
+			}
+		}
 		return new TypeBoundConst(BoundEnum.USE, regArg.getInitType(), regArg);
 	}
 

@@ -39,6 +39,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
@@ -149,7 +150,9 @@ import jadx.gui.ui.dialog.ADBDialog;
 import jadx.gui.ui.dialog.AboutDialog;
 import jadx.gui.ui.dialog.CharsetDialog;
 import jadx.gui.ui.dialog.GotoAddressDialog;
+import jadx.gui.ui.dialog.PluginUpdatesDialog;
 import jadx.gui.ui.dialog.SearchDialog;
+import jadx.gui.ui.dialog.UpdateReleaseDialog;
 import jadx.gui.ui.dock.DockingManager;
 import jadx.gui.ui.dock.DockingManager.Panel;
 import jadx.gui.ui.dock.PluginDock;
@@ -175,7 +178,10 @@ import jadx.gui.ui.tab.TabbedPane;
 import jadx.gui.ui.tab.TabsController;
 import jadx.gui.ui.treenodes.SummaryNode;
 import jadx.gui.ui.treenodes.UndisplayedStringsNode;
+import jadx.gui.update.IUpdateResultCallback;
+import jadx.gui.update.JadxMsiUpdater;
 import jadx.gui.update.JadxUpdate;
+import jadx.gui.update.Release;
 import jadx.gui.utils.CacheObject;
 import jadx.gui.utils.DesktopEntryUtils;
 import jadx.gui.utils.FontUtils;
@@ -193,6 +199,8 @@ import jadx.gui.utils.shortcut.ShortcutsController;
 import jadx.gui.utils.ui.ActionHandler;
 import jadx.gui.utils.ui.FileOpenerHelper;
 import jadx.gui.utils.ui.NodeLabel;
+import jadx.plugins.tools.JadxPluginsTools;
+import jadx.plugins.tools.data.JadxPluginUpdate;
 
 public class MainWindow extends JFrame implements IMainWindow {
 	private static final Logger LOG = LoggerFactory.getLogger(MainWindow.class);
@@ -241,6 +249,10 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private final LiveReloadWorker liveReloadWorker;
 
 	private transient Link updateLink;
+	private transient JButton updateDetailsBtn;
+	private transient Release availableRelease;
+	private transient JButton pluginUpdatesBtn;
+	private transient List<JadxPluginUpdate> availablePluginUpdates = Collections.emptyList();
 	private transient ProgressPanel progressPane;
 
 	private transient IssuesPanel issuesPanel;
@@ -298,6 +310,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 		update();
 		checkForUpdate();
+		checkForPluginUpdates();
 	}
 
 	public void init() {
@@ -340,21 +353,159 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	private void checkForUpdate() {
-		if (!settings.isCheckForUpdates()) {
+		if (!settings.getJadxUpdateInterval().isCheckDue(settings.getLastUpdateCheckTime(), System.currentTimeMillis())) {
 			return;
 		}
-		new JadxUpdate().check(settings.getJadxUpdateChannel(), release -> SwingUtilities.invokeLater(() -> {
-			switch (settings.getJadxUpdateChannel()) {
-				case STABLE:
-					updateLink.setUrl(JadxUpdate.JADX_RELEASES_URL);
-					break;
-				case UNSTABLE:
-					updateLink.setUrl(JadxUpdate.JADX_ARTIFACTS_URL);
-					break;
+		new JadxUpdate().check(settings.getJadxUpdateChannel(), new IUpdateResultCallback() {
+			@Override
+			public void onUpdate(Release release) {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> showUpdateAvailableLink(release));
 			}
-			updateLink.setText(NLS.str("menu.update_label", release.getName()));
-			updateLink.setVisible(true);
-		}));
+
+			@Override
+			public void onNoUpdate() {
+				recordUpdateCheckTime();
+			}
+
+			@Override
+			public void onError(Exception e) {
+				// Keep previous check timestamp so transient network errors can retry next launch
+			}
+		});
+	}
+
+	private void checkForUpdateManually() {
+		if (Jadx.isDevVersion()) {
+			JOptionPane.showMessageDialog(
+					this,
+					NLS.str("msg.update_dev_version"),
+					NLS.str("menu.check_for_updates"),
+					JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		new JadxUpdate().check(settings.getJadxUpdateChannel(), new IUpdateResultCallback() {
+			@Override
+			public void onUpdate(Release release) {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> {
+					showUpdateAvailableLink(release);
+					JOptionPane.showMessageDialog(
+							MainWindow.this,
+							NLS.str("menu.update_label", release.getName()),
+							NLS.str("menu.check_for_updates"),
+							JOptionPane.INFORMATION_MESSAGE);
+				});
+			}
+
+			@Override
+			public void onNoUpdate() {
+				recordUpdateCheckTime();
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						MainWindow.this,
+						NLS.str("msg.update_up_to_date", Jadx.getVersion()),
+						NLS.str("menu.check_for_updates"),
+						JOptionPane.INFORMATION_MESSAGE));
+			}
+
+			@Override
+			public void onError(Exception e) {
+				SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+						MainWindow.this,
+						NLS.str("msg.update_check_failed"),
+						NLS.str("menu.check_for_updates"),
+						JOptionPane.WARNING_MESSAGE));
+			}
+		});
+	}
+
+	private void recordUpdateCheckTime() {
+		settings.setLastUpdateCheckTime(System.currentTimeMillis());
+		settings.syncVolatile();
+	}
+
+	private void showUpdateAvailableLink(Release release) {
+		switch (settings.getJadxUpdateChannel()) {
+			case STABLE:
+				availableRelease = release;
+				if (JadxMsiUpdater.isAutoUpdateSupported() && release.findWindowsMsiAsset() != null) {
+					updateDetailsBtn.setText(NLS.str("menu.update_label", release.getName()));
+					updateDetailsBtn.setVisible(true);
+					updateLink.setVisible(false);
+					return;
+				}
+				updateLink.setUrl(JadxUpdate.JADX_RELEASES_URL);
+				break;
+			case UNSTABLE:
+				updateLink.setUrl(JadxUpdate.JADX_ARTIFACTS_URL);
+				break;
+		}
+		updateDetailsBtn.setVisible(false);
+		updateLink.setText(NLS.str("menu.update_label", release.getName()));
+		updateLink.setVisible(true);
+	}
+
+	private void checkForPluginUpdates() {
+		if (!settings.getPluginUpdateInterval().isCheckDue(settings.getLastPluginUpdateCheckTime(), System.currentTimeMillis())) {
+			return;
+		}
+		runPluginUpdateCheck(false);
+	}
+
+	public void checkForPluginUpdatesManually() {
+		runPluginUpdateCheck(true);
+	}
+
+	private void runPluginUpdateCheck(boolean manual) {
+		getBackgroundExecutor().execute(NLS.str("menu.check_plugin_updates"), () -> {
+			try {
+				JadxPluginsTools tools = JadxPluginsTools.getInstance();
+				List<JadxPluginUpdate> updates = tools.getInstalled().isEmpty()
+						? Collections.emptyList()
+						: tools.checkUpdates();
+				settings.setLastPluginUpdateCheckTime(System.currentTimeMillis());
+				settings.syncVolatile();
+				SwingUtilities.invokeLater(() -> {
+					availablePluginUpdates = updates;
+					if (!updates.isEmpty()) {
+						pluginUpdatesBtn.setText(NLS.str("menu.plugin_updates_label", updates.size()));
+						pluginUpdatesBtn.setVisible(true);
+						if (manual) {
+							openPluginUpdatesDialog();
+						}
+					} else {
+						pluginUpdatesBtn.setVisible(false);
+						if (manual) {
+							JOptionPane.showMessageDialog(
+									MainWindow.this,
+									NLS.str("msg.plugin_updates_up_to_date"),
+									NLS.str("menu.check_plugin_updates"),
+									JOptionPane.INFORMATION_MESSAGE);
+						}
+					}
+				});
+			} catch (Exception e) {
+				LOG.warn("Plugin update check failed", e);
+				if (manual) {
+					SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
+							MainWindow.this,
+							NLS.str("msg.update_check_failed"),
+							NLS.str("menu.check_plugin_updates"),
+							JOptionPane.WARNING_MESSAGE));
+				}
+			}
+		});
+	}
+
+	private void openPluginUpdatesDialog() {
+		if (availablePluginUpdates.isEmpty()) {
+			return;
+		}
+		PluginUpdatesDialog dialog = new PluginUpdatesDialog(this, availablePluginUpdates, () -> {
+			availablePluginUpdates = Collections.emptyList();
+			pluginUpdatesBtn.setVisible(false);
+		});
+		dialog.setVisible(true);
 	}
 
 	public void openFileDialog() {
@@ -1058,19 +1209,15 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	public void goToMainActivity() {
-		AndroidManifestParser parser = new AndroidManifestParser(
-				AndroidManifestParser.getAndroidManifest(getWrapper().getResources()),
-				EnumSet.of(AppAttribute.MAIN_ACTIVITY),
-				getWrapper().getArgs().getSecurity());
-		if (!parser.isManifestFound()) {
-			JOptionPane.showMessageDialog(MainWindow.this,
-					NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
-					NLS.str("error_dialog.title"),
-					JOptionPane.ERROR_MESSAGE);
-			return;
-		}
 		try {
-			ApplicationParams results = parser.parse();
+			ApplicationParams results = getWrapper().getDecompiler().getApplicationParams(EnumSet.of(AppAttribute.MAIN_ACTIVITY));
+			if (results == null) {
+				JOptionPane.showMessageDialog(MainWindow.this,
+						NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
+						NLS.str("error_dialog.title"),
+						JOptionPane.ERROR_MESSAGE);
+				return;
+			}
 			if (results.getMainActivity() == null) {
 				throw new JadxRuntimeException("Failed to get main activity name from manifest");
 			}
@@ -1089,19 +1236,15 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	public void goToApplication() {
-		AndroidManifestParser parser = new AndroidManifestParser(
-				AndroidManifestParser.getAndroidManifest(getWrapper().getResources()),
-				EnumSet.of(AppAttribute.APPLICATION),
-				getWrapper().getArgs().getSecurity());
-		if (!parser.isManifestFound()) {
-			JOptionPane.showMessageDialog(MainWindow.this,
-					NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
-					NLS.str("error_dialog.title"),
-					JOptionPane.ERROR_MESSAGE);
-			return;
-		}
 		try {
-			ApplicationParams results = parser.parse();
+			ApplicationParams results = getWrapper().getDecompiler().getApplicationParams(EnumSet.of(AppAttribute.APPLICATION));
+			if (results == null) {
+				JOptionPane.showMessageDialog(MainWindow.this,
+						NLS.str("error_dialog.not_found", "AndroidManifest.xml"),
+						NLS.str("error_dialog.title"),
+						JOptionPane.ERROR_MESSAGE);
+				return;
+			}
 			if (results.getApplication() == null) {
 				throw new JadxRuntimeException("Failed to get application from manifest");
 			}
@@ -1157,7 +1300,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		initHexViewMenu();
 
 		JadxGuiAction prefsAction = new JadxGuiAction(ActionModel.PREFS, () -> openSettings());
-		JadxGuiAction exitAction = new JadxGuiAction(ActionModel.EXIT, this::closeWindow);
+		JadxGuiAction exitAction = new JadxGuiAction(ActionModel.EXIT, () -> closeWindow());
 
 		isFlattenPackage = settings.isFlattenPackage();
 		flatPkgMenuItem = new JCheckBoxMenuItem(NLS.str("menu.flatten"), Icons.FLAT_PKG);
@@ -1293,6 +1436,8 @@ public class MainWindow extends JFrame implements IMainWindow {
 		JMenu help = new JadxMenu(NLS.str("menu.help"), shortcutsController);
 		help.setMnemonic(KeyEvent.VK_H);
 		help.add(showLogAction);
+		help.add(new JadxGuiAction(ActionModel.CHECK_FOR_UPDATES, this::checkForUpdateManually));
+		help.add(new JadxGuiAction(ActionModel.CHECK_PLUGIN_UPDATES, this::checkForPluginUpdatesManually));
 		if (JadxSystemInfo.IS_LINUX) {
 			help.add(new JadxGuiAction(ActionModel.CREATE_DESKTOP_ENTRY, this::createDesktopEntry));
 		}
@@ -1335,6 +1480,18 @@ public class MainWindow extends JFrame implements IMainWindow {
 		updateLink = new Link();
 		updateLink.setVisible(false);
 
+		pluginUpdatesBtn = new JButton();
+		pluginUpdatesBtn.setVisible(false);
+		pluginUpdatesBtn.addActionListener(e -> openPluginUpdatesDialog());
+
+		updateDetailsBtn = new JButton();
+		updateDetailsBtn.setVisible(false);
+		updateDetailsBtn.addActionListener(e -> {
+			if (availableRelease != null) {
+				new UpdateReleaseDialog(this, availableRelease).setVisible(true);
+			}
+		});
+
 		JToolBar toolbar = new JToolBar();
 		toolbar.setFloatable(false);
 		toolbar.add(openAction);
@@ -1368,6 +1525,8 @@ public class MainWindow extends JFrame implements IMainWindow {
 		toolbar.add(prefsAction);
 		toolbar.addSeparator();
 		toolbar.add(Box.createHorizontalGlue());
+		toolbar.add(pluginUpdatesBtn);
+		toolbar.add(updateDetailsBtn);
 		toolbar.add(updateLink);
 
 		mainPanel.add(toolbar, BorderLayout.NORTH);
@@ -1662,11 +1821,24 @@ public class MainWindow extends JFrame implements IMainWindow {
 		}
 	}
 
+	/**
+	 * @return false if close was aborted (e.g. user cancelled project save prompt),
+	 *         true if application close was initiated
+	 */
+	public boolean closeWindow() {
+		return closeWindow(null);
+	}
+
+	/**
+	 * @param onClosed callback invoked after all close handlers complete, right before JVM exit
+	 * @return false if close was aborted (e.g. user cancelled project save prompt),
+	 *         true if application close was initiated
+	 */
 	@SuppressWarnings("finally")
-	private void closeWindow() {
+	public boolean closeWindow(Runnable onClosed) {
 		saveAll();
 		if (!ensureProjectIsSaved()) {
-			return;
+			return false;
 		}
 		UiUtils.bgRun(() -> {
 			try {
@@ -1692,12 +1864,16 @@ public class MainWindow extends JFrame implements IMainWindow {
 						dispose();
 					}
 				});
+				if (onClosed != null) {
+					onClosed.run();
+				}
 			} catch (Exception e) {
 				LOG.error("Close window error", e);
 			} finally {
 				System.exit(0);
 			}
 		});
+		return true;
 	}
 
 	private void saveOpenTabs() {
