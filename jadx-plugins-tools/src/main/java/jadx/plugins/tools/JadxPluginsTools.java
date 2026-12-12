@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -164,6 +165,22 @@ public class JadxPluginsTools {
 			return resolver.resolve(locationId).map(Collections::singletonList).orElse(Collections.emptyList());
 		}
 		return resolver.resolveVersions(locationId, page, perPage);
+	}
+
+	/**
+	 * Download plugin file into directory without loading it.
+	 * Local plugin file returned as is.
+	 */
+	public Path download(JadxPluginMetadata pluginMetadata, Path dir) {
+		String path = pluginMetadata.getPath();
+		if (!needDownload(path)) {
+			return Paths.get(path);
+		}
+		String urlPath = URI.create(path).getPath();
+		Path file = dir.resolve(urlPath.substring(urlPath.lastIndexOf('/') + 1));
+		FileUtils.makeDirs(dir);
+		PluginUtils.downloadFile(path, file);
+		return file;
 	}
 
 	public List<JadxPluginMetadata> getVersionsByLocation(String locationId, int page, int perPage) {
