@@ -94,7 +94,7 @@ class ResNameUtils {
 	 * "https://cs.android.com/android/platform/superproject/+/android15-release:frameworks/base/tools/aapt2/text/Unicode.cpp;l=112">aapt2/text/Unicode.cpp#L112</a>
 	 */
 	private static boolean isValidAapt2ResourceNameStart(int codePoint) {
-		return isXidStart(codePoint) || codePoint == '_';
+		return Aapt2Unicode.isXidStart(codePoint) || codePoint == '_';
 	}
 
 	/**
@@ -105,17 +105,6 @@ class ResNameUtils {
 	 * "https://cs.android.com/android/platform/superproject/+/android15-release:frameworks/base/tools/aapt2/text/Unicode.cpp;l=118">aapt2/text/Unicode.cpp#L118</a>
 	 */
 	private static boolean isValidAapt2ResourceNamePart(int codePoint) {
-		return isXidContinue(codePoint) || codePoint == '.' || codePoint == '-';
-	}
-
-	private static boolean isXidStart(int codePoint) {
-		// TODO: Need to implement a full check if the code point is XID_Start.
-		return codePoint < 0x0370 && Character.isUnicodeIdentifierStart(codePoint);
-	}
-
-	private static boolean isXidContinue(int codePoint) {
-		// TODO: Need to implement a full check if the code point is XID_Continue.
-		return codePoint < 0x0370
-				&& (Character.isUnicodeIdentifierPart(codePoint) && !Character.isIdentifierIgnorable(codePoint));
+		return Aapt2Unicode.isXidContinue(codePoint) || codePoint == '.' || codePoint == '-';
 	}
 }
