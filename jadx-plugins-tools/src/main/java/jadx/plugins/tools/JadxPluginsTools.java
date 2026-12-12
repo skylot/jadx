@@ -151,6 +151,21 @@ public class JadxPluginsTools {
 		return pluginMetadata;
 	}
 
+	/**
+	 * Fetch plugin versions without download, so only version and path are set.
+	 * For location with a specified version, return only that version.
+	 */
+	public List<JadxPluginMetadata> fetchVersions(String locationId, int page, int perPage) {
+		IJadxPluginResolver resolver = getResolver(locationId);
+		if (resolver.hasVersion(locationId)) {
+			if (page > 1) {
+				return Collections.emptyList();
+			}
+			return resolver.resolve(locationId).map(Collections::singletonList).orElse(Collections.emptyList());
+		}
+		return resolver.resolveVersions(locationId, page, perPage);
+	}
+
 	public List<JadxPluginMetadata> getVersionsByLocation(String locationId, int page, int perPage) {
 		IJadxPluginResolver resolver = ResolversRegistry.getResolver(locationId);
 		List<JadxPluginMetadata> list = resolver.resolveVersions(locationId, page, perPage);
