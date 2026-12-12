@@ -183,6 +183,23 @@ public class JadxPluginsTools {
 		return file;
 	}
 
+	/**
+	 * Install plugin from local file without search for other versions.
+	 * Location id and version are saved for later updates.
+	 *
+	 * @return list of installed or re-enabled plugins (dependencies first, requested plugin last)
+	 */
+	public List<JadxPluginMetadata> installFile(Path file, String locationId, @Nullable String version) {
+		JadxPluginMetadata metadata = new JadxPluginMetadata();
+		metadata.setLocationId(locationId);
+		metadata.setVersion(version);
+		metadata.setPath(file.toAbsolutePath().toString());
+		fillMetadata(metadata);
+		InstallSession session = new InstallSession();
+		installMetadata(metadata, session, locationId);
+		return session.installedPlugins;
+	}
+
 	public List<JadxPluginMetadata> getVersionsByLocation(String locationId, int page, int perPage) {
 		IJadxPluginResolver resolver = ResolversRegistry.getResolver(locationId);
 		List<JadxPluginMetadata> list = resolver.resolveVersions(locationId, page, perPage);
