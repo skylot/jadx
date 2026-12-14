@@ -2,20 +2,26 @@ package jadx.core.dex.info;
 
 import java.util.Objects;
 
+import org.jetbrains.annotations.Nullable;
+
 import jadx.api.plugins.input.data.IFieldRef;
 import jadx.core.codegen.TypeGen;
 import jadx.core.dex.instructions.args.ArgType;
+import jadx.core.dex.nodes.FieldNode;
 import jadx.core.dex.nodes.IFieldInfoRef;
 import jadx.core.dex.nodes.RootNode;
 
 public final class FieldInfo implements IFieldInfoRef {
 
+	private final RootNode root;
 	private final ClassInfo declClass;
 	private final String name;
 	private final ArgType type;
 	private String alias;
+	private volatile FieldNode resolvedField;
 
-	private FieldInfo(ClassInfo declClass, String name, ArgType type) {
+	private FieldInfo(RootNode root, ClassInfo declClass, String name, ArgType type) {
+		this.root = root;
 		this.declClass = declClass;
 		this.name = name;
 		this.type = type;
@@ -23,14 +29,39 @@ public final class FieldInfo implements IFieldInfoRef {
 	}
 
 	public static FieldInfo from(RootNode root, ClassInfo declClass, String name, ArgType type) {
-		FieldInfo field = new FieldInfo(declClass, name, type);
+		FieldInfo field = new FieldInfo(root, declClass, name, type);
 		return root.getInfoStorage().getField(field);
 	}
 
 	public static FieldInfo fromRef(RootNode root, IFieldRef fieldRef) {
 		ClassInfo declClass = ClassInfo.fromName(root, fieldRef.getParentClassType());
-		FieldInfo field = new FieldInfo(declClass, fieldRef.getName(), ArgType.parse(fieldRef.getType()));
+		FieldInfo field = new FieldInfo(root, declClass, fieldRef.getName(), ArgType.parse(fieldRef.getType()));
 		return root.getInfoStorage().getField(field);
+	}
+
+	/**
+	 * Resolves the field node lazily and caches the result.
+	 *
+	 * @return resolved {@link FieldNode}, or null if the field can't be resolved.
+	 */
+	public @Nullable FieldNode getFieldNode() {
+		FieldNode fieldNode = resolvedField;
+		if (fieldNode == null) {
+			fieldNode = root.resolveField(this);
+			if (fieldNode != null) {
+				resolvedField = fieldNode;
+			}
+		}
+		return fieldNode;
+	}
+
+	/**
+	 * @return true if the field is declared {@code final}; resolved lazily and cached.
+	 *         Returns false if the field can't be resolved (conservative).
+	 */
+	public boolean isFinal() {
+		FieldNode fieldNode = getFieldNode();
+		return fieldNode != null && fieldNode.getAccessFlags().isFinal();
 	}
 
 	public String getName() {
