@@ -50,6 +50,24 @@ public class AndroidManifestParser {
 				.orElse(null);
 	}
 
+	public static @Nullable ResContainer getAppStrings(List<ResourceFile> resources) {
+		ResourceFile arscFile = resources.stream()
+				.filter(resourceFile -> resourceFile.getType() == ResourceType.ARSC)
+				.findFirst()
+				.orElse(null);
+		if (arscFile == null) {
+			return null;
+		}
+		List<ResContainer> resContainers = arscFile.loadContent().getSubFiles();
+		return resContainers.stream()
+				.filter(resContainer -> resContainer.getName().contains("values/strings.xml"))
+				.findFirst()
+				.orElseGet(() -> resContainers.stream()
+						.filter(resContainer -> resContainer.getName().contains("strings.xml"))
+						.findFirst()
+						.orElse(null));
+	}
+
 	public ApplicationParams parse() {
 		if (!isManifestFound()) {
 			throw new JadxRuntimeException("AndroidManifest.xml is missing");

@@ -83,6 +83,8 @@
         <attr name="colorError" format="reference|color" />
         <!-- Default background dim amount when a menu, dialog, or something similar pops up. -->
         <attr name="backgroundDimAmount" format="float" />
+        <!-- Default background dim color when a menu, dialog, or something similar pops up. -->
+        <attr name="backgroundDimColor" format="color" />
         <!-- Control whether dimming behind the window is enabled.  The default
              theme does not set this value, meaning it is based on whether the
              window is floating. -->
@@ -912,6 +914,8 @@
         <attr name="actionModeSelectAllDrawable" format="reference" />
         <!-- Drawable to use for the Share action button in WebView selection action modes. -->
         <attr name="actionModeShareDrawable" format="reference" />
+        <!-- Drawable to use for the Look Up action button in Contextual Action Bar. -->
+        <attr name="actionModeLookUpDrawable" format="reference" />
         <!-- Drawable to use for the Find action button in WebView selection action modes. -->
         <attr name="actionModeFindDrawable" format="reference" />
         <!-- Drawable to use for the Web Search action button in WebView selection action modes. -->
@@ -1341,6 +1345,12 @@
              {@link android.view.inputmethod.TextAttribute}.  Corresponds to
              {@link android.text.InputType#TYPE_TEXT_FLAG_ENABLE_TEXT_CONVERSION_SUGGESTIONS}. -->
         <flag name="textEnableTextConversionSuggestions" value="0x00100001" />
+        <!-- Can be combined with <var>text</var> and its variations to
+             indicate that if there is extra information, the IME should provide
+             {@link android.view.inputmethod.TextAttribute} with text suggestion selected
+             information. Corresponds to
+             {@link android.text.InputType#TYPE_TEXT_FLAG_ENABLE_TEXT_SUGGESTION_SELECTED}. -->
+        <flag name="textEnableTextSuggestionSelected" value="0x00200000" />
         <!-- Text that will be used as a URI.  Corresponds to
              {@link android.text.InputType#TYPE_CLASS_TEXT} |
              {@link android.text.InputType#TYPE_TEXT_VARIATION_URI}. -->
@@ -2026,6 +2036,30 @@
         <enum name="KEYCODE_MACRO_4" value="316" />
         <enum name="KEYCODE_EMOJI_PICKER" value="317" />
         <enum name="KEYCODE_SCREENSHOT" value="318" />
+        <enum name="KEYCODE_DICTATE" value="319" />
+        <enum name="KEYCODE_NEW" value="320" />
+        <enum name="KEYCODE_CLOSE" value="321" />
+        <enum name="KEYCODE_DO_NOT_DISTURB" value="322" />
+        <enum name="KEYCODE_PRINT" value="323" />
+        <enum name="KEYCODE_LOCK" value="324" />
+        <enum name="KEYCODE_FULLSCREEN" value="325" />
+        <enum name="KEYCODE_F13" value="326" />
+        <enum name="KEYCODE_F14" value="327" />
+        <enum name="KEYCODE_F15" value="328" />
+        <enum name="KEYCODE_F16" value="329" />
+        <enum name="KEYCODE_F17" value="330" />
+        <enum name="KEYCODE_F18" value="331" />
+        <enum name="KEYCODE_F19" value="332" />
+        <enum name="KEYCODE_F20" value="333" />
+        <enum name="KEYCODE_F21" value="334" />
+        <enum name="KEYCODE_F22" value="335" />
+        <enum name="KEYCODE_F23" value="336" />
+        <enum name="KEYCODE_F24" value="337" />
+        <enum name="KEYCODE_ACCESSIBILITY" value="338" />
+        <enum name="KEYCODE_CONTEXTUAL_SEARCH" value="339" />
+        <enum name="KEYCODE_CONTEXTUAL_INSERT" value="340" />
+        <enum name="KEYCODE_CONTEXTUAL_QUERY" value="341" />
+        <enum name="KEYCODE_STEM_CROWN" value="342" />
     </attr>
 
     <!-- @hide same as keycode enum defined above, but to be used to define keycode output.
@@ -2350,6 +2384,30 @@
         <enum name="KEYCODE_MACRO_4" value="316" />
         <enum name="KEYCODE_EMOJI_PICKER" value="317" />
         <enum name="KEYCODE_SCREENSHOT" value="318" />
+        <enum name="KEYCODE_DICTATE" value="319" />
+        <enum name="KEYCODE_NEW" value="320" />
+        <enum name="KEYCODE_CLOSE" value="321" />
+        <enum name="KEYCODE_DO_NOT_DISTURB" value="322" />
+        <enum name="KEYCODE_PRINT" value="323" />
+        <enum name="KEYCODE_LOCK" value="324" />
+        <enum name="KEYCODE_FULLSCREEN" value="325" />
+        <enum name="KEYCODE_F13" value="326" />
+        <enum name="KEYCODE_F14" value="327" />
+        <enum name="KEYCODE_F15" value="328" />
+        <enum name="KEYCODE_F16" value="329" />
+        <enum name="KEYCODE_F17" value="330" />
+        <enum name="KEYCODE_F18" value="331" />
+        <enum name="KEYCODE_F19" value="332" />
+        <enum name="KEYCODE_F20" value="333" />
+        <enum name="KEYCODE_F21" value="334" />
+        <enum name="KEYCODE_F22" value="335" />
+        <enum name="KEYCODE_F23" value="336" />
+        <enum name="KEYCODE_F24" value="337" />
+        <enum name="KEYCODE_ACCESSIBILITY" value="338" />
+        <enum name="KEYCODE_CONTEXTUAL_SEARCH" value="339" />
+        <enum name="KEYCODE_CONTEXTUAL_INSERT" value="340" />
+        <enum name="KEYCODE_CONTEXTUAL_QUERY" value="341" />
+        <enum name="KEYCODE_STEM_CROWN" value="342" />
     </attr>
 
     <!-- ***************************************************************** -->
@@ -2381,6 +2439,7 @@
         <attr name="textColor" />
         <attr name="backgroundDimEnabled" />
         <attr name="backgroundDimAmount" />
+        <attr name="backgroundDimColor" />
         <attr name="windowBlurBehindEnabled" />
         <attr name="windowBlurBehindRadius" />
         <attr name="windowActionBar" />
@@ -2622,7 +2681,7 @@
              Note that even if no splashscreen content is set on the theme, the system may still
              show a splash screen using the other attributes on the theme, like the
              {@link android.R.attr#windowBackground}.
-             {@deprecated Use windowSplashscreenAnimatedIcon instead.}
+             @deprecated Use windowSplashscreenAnimatedIcon instead.
              -->
         <attr name="windowSplashscreenContent" format="reference" />
 
@@ -2761,7 +2820,11 @@
              belongs to an app targeting {@link android.os.Build.VERSION_CODES#BAKLAVA BAKLAVA} or
              above, this attribute is ignored and the enforcement is applied regardless.
 
-             <p>This is false by default. -->
+             <p>This is false by default.
+             @deprecated Change the app's layout so it
+             <a href="{@docRoot}develop/ui/views/layout/edge-to-edge">display content edge-to-edge</a>.
+             @FlaggedApi(com.android.window.flags.Flags.FLAG_DEPRECATE_WINDOW_OPT_OUT_EDGE_TO_EDGE_ENFORCEMENT)
+             -->
         <attr name="windowOptOutEdgeToEdgeEnforcement" format="boolean"/>
     </declare-styleable>
 
@@ -3072,7 +3135,8 @@
         </attr>
 
         <!-- Boolean that hints the Android System that the view is credential and associated with
-             CredentialManager -->
+             CredentialManager.
+              @deprecated The isCredential attr is no longer needed. -->
         <attr name="isCredential" format="boolean" />
 
         <!-- Hints the Android System whether the this View should be considered a scroll capture target. -->
@@ -3318,13 +3382,13 @@
         <!-- Sets the id of a view that screen readers are requested to visit after this view.
              Requests that a screen-reader visits the content of this view before the content of the
              one it precedes. This does nothing if either view is not important for accessibility.
-             {@see android.view.View#setAccessibilityTraversalBefore(int)} -->
+             @see android.view.View#setAccessibilityTraversalBefore(int) -->
         <attr name="accessibilityTraversalBefore" format="integer" />
 
         <!-- Sets the id of a view that screen readers are requested to visit before this view.
              Requests that a screen-reader visits the content of the other view before the content
              of this one. This does nothing if either view is not important for accessibility.
-             {@see android.view.View#setAccessibilityTraversalAfter(int)} -->
+             @see android.view.View#setAccessibilityTraversalAfter(int) -->
         <attr name="accessibilityTraversalAfter" format="integer" />
 
         <!-- Name of the method in this View's context to invoke when the view is
@@ -3333,10 +3397,10 @@
              <code>android:onClick="sayHello"</code>, you must declare a
              <code>public void sayHello(View v)</code> method of your context
              (typically, your Activity).
-             {@deprecated View actually traverses the Context
+             @deprecated View actually traverses the Context
              hierarchy looking for the relevant method, which is fragile (an intermediate
              ContextWrapper adding a same-named method would change behavior) and restricts
-             bytecode optimizers such as R8. Instead, use View.setOnClickListener.}-->
+             bytecode optimizers such as R8. Instead, use View.setOnClickListener. -->
         <attr name="onClick" format="string" />
 
         <!-- Defines over-scrolling behavior. This property is used only if the
@@ -4138,7 +4202,6 @@
         <attr name="settingsActivity" format="string" />
         <!-- Component name of an activity that allows the user to modify
              on-screen keyboards variants (e.g. different language or layout) for this service. -->
-        <!-- @FlaggedApi("android.view.inputmethod.ime_switcher_revamp_api") -->
         <attr name="languageSettingsActivity" format="string"/>
         <!-- Set to true in all of the configurations for which this input
              method should be considered an option as the default. -->
@@ -4245,6 +4308,13 @@
              {@link android.view.inputmethod.InputMethodSubtype#getLayoutDisplayName} returns the
              value specified in this attribute. -->
         <attr name="layoutLabel" format="reference" />
+        <!-- The short label of the subtype. This is a non-localized string used to represent the
+             subtype in compact UI elements where the full display name is too long. It may be used
+             in place of an icon in some UI surfaces if a subtype icon is not specified. It is
+             recommended that the short label is visually compact, around the size of two or three
+             Latin letters to avoid visual truncation in limited-space UI surfaces. Examples
+             include an abbreviation, a locale code, a symbol, or an emoji. -->
+        <attr name="shortLabel" format="string" />
         <!-- The icon of the subtype. -->
         <attr name="icon" />
         <!-- The locale of the subtype. This string should be a locale (for example en_US and fr_FR)
@@ -4404,6 +4474,8 @@
             <flag name="typeContextClicked" value="0x00800000" />
             <!-- Receives {@link android.view.accessibility.AccessibilityEvent#TYPE_ASSIST_READING_CONTEXT} events. -->
             <flag name="typeAssistReadingContext" value="0x01000000" />
+            <!-- Receives {@link android.view.accessibility.AccessibilityEvent#TYPE_SPEECH_STATE_CHANGE} events. -->
+            <flag name="typeSpeechStateChange" value="0x02000000" />
             <!-- Receives {@link android.view.accessibility.AccessibilityEvent#TYPES_ALL_MASK} i.e. all events. -->
             <flag name="typeAllMask" value="0xffffffff" />
         </attr>
@@ -4487,7 +4559,9 @@
             <flag name="flagRequestMultiFingerGestures" value="0x00001000" />
             <flag name="flagSendMotionEvents" value="0x0004000" />
             <!-- Has flag {@link android.accessibilityservice.AccessibilityServiceInfo#FLAG_INPUT_METHOD_EDITOR}. -->
-            <flag name="flagInputMethodEditor" value="0x0008000" />
+            <flag name="flagInputMethodEditor" value="0x00008000" />
+            <!-- Has flag {@link android.accessibilityservice.AccessibilityServiceInfo#FLAG_REQUIRE_SHORTCUT}. -->
+            <flag name="flagRequireShortcut" value="0x00020000" />
         </attr>
         <!-- Fully qualified class name of an activity that allows the user to modify the settings
              for this service. This setting cannot be changed at runtime. -->
@@ -4516,7 +4590,7 @@
         <attr name="canRequestTouchExplorationMode" format="boolean" />
         <!-- Attribute whether the accessibility service wants to be able to request enhanced
              web accessibility enhancements.
-             {@deprecated Not used by the framework}
+             @deprecated Not used by the framework
          -->
         <attr name="canRequestEnhancedWebAccessibility" format="boolean" />
         <!-- Attribute whether the accessibility service wants to be able to request to
@@ -4639,7 +4713,7 @@
         <!-- Whether this service should share the same AID routing priority as the role
              owner. This package and the role owner must have the same signature, and the
              role owner must opt into this behavior by using the property named by
-             {@link android.nfc.cardemulation.CardEmulation.PROPERTY_ALLOW_SHARED_ROLE_PRIORITY }
+             {@link android.nfc.cardemulation.CardEmulation#PROPERTY_ALLOW_SHARED_ROLE_PRIORITY }
              in the <code>&lt;application&rt;</code> tag. -->
         <attr name="wantsRoleHolderPriority" format="boolean"/>
     </declare-styleable>
@@ -4820,6 +4894,9 @@
              will use only the number of items in the adapter and the number of items visible
              on screen to determine the scrollbar's properties. -->
         <attr name="smoothScrollbar" format="boolean" />
+        <!-- Defines whether the ListView should consume scroll-to-top events or not. -->
+        <!-- @FlaggedApi(android.view.flags.Flags.FLAG_SCROLL_TO_TOP) -->
+        <attr name="isScrollToTopEnabled" format="boolean" />
         <!-- Defines the choice behavior for the view. By default, lists do not have
              any choice behavior. By setting the choiceMode to singleChoice, the list
              allows up to one item to be in a chosen state. By setting the choiceMode to
@@ -5412,7 +5489,7 @@
              does not implement android.graphics.drawable.Animatable.-->
         <attr name="interpolator" format="reference" />
         <!-- Timeout between frames of animation in milliseconds.
-             {@deprecated Not used by the framework}. -->
+             @deprecated Not used by the framework. -->
         <attr name="animationResolution" format="integer" />
         <!-- Defines if the associated drawables need to be mirrored when in RTL mode.
              Default is false. -->
@@ -5669,7 +5746,7 @@
         <!-- Specifies the {@link android.os.LocaleList} for the text.
              May be a string value, which is a comma-separated language tag list, such as "ja-JP,zh-CN".
              When not specified or an empty string is given, it will fallback to the default one.
-             {@see android.os.LocaleList#forLanguageTags(String)} -->
+             @see android.os.LocaleList#forLanguageTags(String) -->
         <attr name="textLocale" format="string" />
         <!-- Color of the text selection highlight. -->
         <attr name="textColorHighlight" />
@@ -5787,8 +5864,8 @@
              If not given, the system default will be used.
              May be a string value, which is a comma-separated language tag list, such as "ja-JP,zh-CN".
              When not specified or an empty string is given, it will fallback to the default one.
-             {@see android.os.LocaleList#forLanguageTags(String)}
-             {@see android.widget.TextView#setTextLocales(android.os.LocaleList)} -->
+             @see android.os.LocaleList#forLanguageTags(String)
+             @see android.widget.TextView#setTextLocales(android.os.LocaleList) -->
         <attr name="textLocale" format="string" />
         <!-- Text color for links. -->
         <attr name="textColorLink" />
@@ -5836,7 +5913,7 @@
         <attr name="scrollHorizontally" format="boolean" />
         <!-- Whether the characters of the field are displayed as
              password dots instead of themselves.
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="password" format="boolean" />
         <!-- Constrains the text to a single horizontally scrolling line
              instead of letting it wrap onto multiple lines, and advances
@@ -5846,10 +5923,10 @@
              The default value is false (multi-line wrapped text mode) for non-editable text, but if
              you specify any value for inputType, the default is true (single-line input field mode).
 
-             {@deprecated This attribute is deprecated. Use <code>maxLines</code> instead to change
+             @deprecated This attribute is deprecated. Use <code>maxLines</code> instead to change
              the layout of a static text, and use the <code>textMultiLine</code> flag in the
              inputType attribute instead for editable text views (if both singleLine and inputType
-             are supplied, the inputType flags will override the value of singleLine). } -->
+             are supplied, the inputType flags will override the value of singleLine). -->
         <attr name="singleLine" format="boolean" />
         <!-- Specifies whether the widget is enabled. The interpretation of the enabled state varies by subclass.
              For example, a non-enabled EditText prevents the user from editing the contained text, and
@@ -5885,7 +5962,7 @@
         <attr name="linksClickable" format="boolean" />
         <!-- If set, specifies that this TextView has a numeric input method.
              The default is false.
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="numeric">
             <!-- Input is numeric. -->
             <flag name="integer" value="0x01" />
@@ -5902,16 +5979,16 @@
         <attr name="digits" format="string" />
         <!-- If set, specifies that this TextView has a phone number input
              method. The default is false.
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="phoneNumber" format="boolean" />
         <!-- If set, specifies that this TextView should use the specified
              input method (specified by fully-qualified class name).
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="inputMethod" format="string" />
         <!-- If set, specifies that this TextView has a textual input method
              and should automatically capitalize what the user types.
              The default is "none".
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="capitalize">
             <!-- Don't automatically capitalize anything. -->
             <enum name="none" value="0" />
@@ -5925,13 +6002,13 @@
         <!-- If set, specifies that this TextView has a textual input method
              and automatically corrects some common spelling errors.
              The default is "false".
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="autoText" format="boolean" />
         <!-- If set, specifies that this TextView has an input method.
              It will be a textual one unless it has otherwise been specified.
              For TextView, this is false by default.  For EditText, it is
              true by default.
-             {@deprecated Use inputType instead.} -->
+             @deprecated Use inputType instead. -->
         <attr name="editable" format="boolean" />
         <!-- If set, the text view will include its current complete text
              inside of its frozen icicle in addition to meta-data such as
@@ -6320,6 +6397,9 @@
     <declare-styleable name="ScrollView">
         <!-- Defines whether the scrollview should stretch its content to fill the viewport. -->
         <attr name="fillViewport" format="boolean" />
+        <!-- Defines whether the ScrollView should consume scroll-to-top events or not. -->
+        <!-- @FlaggedApi(android.view.flags.Flags.FLAG_SCROLLS_TO_TOP) -->
+        <attr name="isScrollToTopEnabled" format="boolean" />
     </declare-styleable>
     <declare-styleable name="HorizontalScrollView">
         <!-- Defines whether the scrollview should stretch its content to fill the viewport. -->
@@ -6384,7 +6464,7 @@
         <attr name="headerBackground" />
 
         <!-- The list year's text appearance in the list.
-             {@deprecated Use yearListTextColor. }-->
+             @deprecated Use yearListTextColor. -->
         <attr name="yearListItemTextAppearance" format="reference" />
         <!-- @hide The list year's text appearance in the list when activated. -->
         <attr name="yearListItemActivatedTextAppearance" format="reference" />
@@ -6402,28 +6482,28 @@
         </attr>
 
         <!-- The first year (inclusive), for example "1940".
-             {@deprecated Use minDate instead.} -->
+             @deprecated Use minDate instead. -->
         <attr name="startYear" format="integer" />
         <!-- The last year (inclusive), for example "2010".
-             {@deprecated Use maxDate instead.} -->
+             @deprecated Use maxDate instead. -->
         <attr name="endYear" format="integer" />
         <!-- The text appearance for the month (ex. May) in the selected date header.
-             {@deprecated Use headerTextColor instead.} -->
+             @deprecated Use headerTextColor instead. -->
         <attr name="headerMonthTextAppearance" format="reference" />
         <!-- The text appearance for the day of month (ex. 28) in the selected date header.
-             {@deprecated Use headerTextColor instead.} -->
+             @deprecated Use headerTextColor instead. -->
         <attr name="headerDayOfMonthTextAppearance" format="reference" />
         <!-- The text appearance for the year (ex. 2014) in the selected date header.
-             {@deprecated Use headerTextColor instead.} -->
+             @deprecated Use headerTextColor instead. -->
         <attr name="headerYearTextAppearance" format="reference" />
         <!-- The background color for the header's day of week.
-             {@deprecated No longer displayed.} -->
+             @deprecated No longer displayed. -->
         <attr name="dayOfWeekBackground" format="color" />
         <!-- The text color for the header's day of week.
-             {@deprecated No longer displayed.} -->
+             @deprecated No longer displayed. -->
         <attr name="dayOfWeekTextAppearance" format="reference" />
         <!-- The list year's selected circle color in the list.
-             {@deprecated No longer displayed.} -->
+             @deprecated No longer displayed. -->
         <attr name="yearListSelectorColor" format="color" />
 
         <!-- @hide Whether this time picker is being displayed within a dialog,
@@ -6753,10 +6833,10 @@
              @deprecated Use headerTextColor instead. -->
         <attr name="headerTimeTextAppearance" format="reference" />
         <!-- The color for the AM/PM selectors.
-             {@deprecated Use headerTextColor instead.}-->
+             @deprecated Use headerTextColor instead.-->
         <attr name="amPmTextColor" format="color" />
         <!-- The background color state list for the AM/PM selectors.
-             {@deprecated Use headerBackground instead.}-->
+             @deprecated Use headerBackground instead.-->
         <attr name="amPmBackgroundColor" format="color" />
 
         <!-- @hide Whether this time picker is being displayed within a dialog,
@@ -8285,8 +8365,8 @@
         <attr name="hint" />
         <!-- If supplied, this string will be displayed as the text of the "Search" button.
           <i>Optional attribute.</i>
-          {@deprecated This will create a non-standard UI appearance, because the search bar UI is
-                       changing to use only icons for its buttons.}-->
+          @deprecated This will create a non-standard UI appearance, because the search bar UI is
+                      changing to use only icons for its buttons. -->
         <attr name="searchButtonText" format="string" />
         <attr name="inputType" />
         <attr name="imeOptions" />
@@ -8617,10 +8697,10 @@
 
         <!-- Name of a method on the Context used to inflate the menu that will be
              called when the item is clicked.
-             {@deprecated Menu actually traverses the Context hierarchy looking for the
+             @deprecated Menu actually traverses the Context hierarchy looking for the
              relevant method, which is fragile (an intermediate ContextWrapper adding a
              same-named method would change behavior) and restricts bytecode optimizers
-             such as R8. Instead, use MenuItem.setOnMenuItemClickListener.} -->
+             such as R8. Instead, use MenuItem.setOnMenuItemClickListener. -->
         <attr name="onClick" />
 
         <!-- How this item should display in the Action Bar, if present. -->
@@ -8879,143 +8959,143 @@
     <declare-styleable name="VoiceInteractionSession">
     </declare-styleable>
 
-    <!-- {@deprecated Copy this definition into your own application project.} -->
+    <!-- @deprecated Copy this definition into your own application project. -->
     <declare-styleable name="KeyboardView">
         <!-- Default KeyboardView style.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyboardViewStyle" format="reference" />
 
         <!-- Image for the key. This image needs to be a StateListDrawable, with the following
              possible states: normal, pressed, checkable, checkable+pressed, checkable+checked,
              checkable+checked+pressed.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyBackground" format="reference" />
 
         <!-- Size of the text for character keys.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyTextSize" format="dimension" />
 
         <!-- Size of the text for custom keys with some text and no icon.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="labelTextSize" format="dimension" />
 
         <!-- Color to use for the label in a key.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyTextColor" format="color" />
 
         <!-- Layout resource for key press feedback.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyPreviewLayout" format="reference" />
 
         <!-- Vertical offset of the key press feedback from the key.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyPreviewOffset" format="dimension" />
 
         <!-- Height of the key press feedback popup.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyPreviewHeight" format="dimension" />
 
         <!-- Amount to offset the touch Y coordinate by, for bias correction.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="verticalCorrection" format="dimension" />
 
         <!-- Layout resource for popup keyboards.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="popupLayout" format="reference" />
 
-        <!-- {@deprecated Copy this definition into your own application project.} -->
+        <!-- @deprecated Copy this definition into your own application project. -->
         <attr name="shadowColor" />
-        <!-- {@deprecated Copy this definition into your own application project.} -->
+        <!-- @deprecated Copy this definition into your own application project. -->
         <attr name="shadowRadius" />
     </declare-styleable>
 
-    <!-- {@deprecated Copy this definition into your own application project.} -->
+    <!-- @deprecated Copy this definition into your own application project. -->
     <declare-styleable name="KeyboardViewPreviewState">
         <!-- State for {@link android.inputmethodservice.KeyboardView KeyboardView}
                 key preview background.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="state_long_pressable" format="boolean" />
     </declare-styleable>
 
-    <!-- {@deprecated Copy this definition into your own application project.} -->
+    <!-- @deprecated Copy this definition into your own application project. -->
     <declare-styleable name="Keyboard">
         <!-- Default width of a key, in pixels or percentage of display width.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyWidth" format="dimension|fraction" />
         <!-- Default height of a key, in pixels or percentage of display width.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyHeight" format="dimension|fraction" />
         <!-- Default horizontal gap between keys.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="horizontalGap" format="dimension|fraction" />
         <!-- Default vertical gap between rows of keys.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="verticalGap" format="dimension|fraction" />
     </declare-styleable>
 
-    <!-- {@deprecated Copy this definition into your own application project.} -->
+    <!-- @deprecated Copy this definition into your own application project. -->
     <declare-styleable name="Keyboard_Row">
         <!-- Row edge flags.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="rowEdgeFlags">
             <!-- Row is anchored to the top of the keyboard.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
             <flag name="top" value="4" />
             <!-- Row is anchored to the bottom of the keyboard.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
             <flag name="bottom" value="8" />
         </attr>
         <!-- Mode of the keyboard. If the mode doesn't match the
              requested keyboard mode, the row will be skipped.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyboardMode" format="reference" />
     </declare-styleable>
 
-    <!-- {@deprecated Copy this definition into your own application project.} -->
+    <!-- @deprecated Copy this definition into your own application project. -->
     <declare-styleable name="Keyboard_Key">
         <!-- The unicode value or comma-separated values that this key outputs.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="codes" format="integer|string" />
         <!-- The XML keyboard layout of any popup keyboard.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="popupKeyboard" format="reference" />
         <!-- The characters to display in the popup keyboard.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="popupCharacters" format="string" />
         <!-- Key edge flags.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyEdgeFlags">
             <!-- Key is anchored to the left of the keyboard.
-                 {@deprecated Copy this definition into your own application project.} -->
+                 @deprecated Copy this definition into your own application project. -->
             <flag name="left" value="1" />
             <!-- Key is anchored to the right of the keyboard.
-                 {@deprecated Copy this definition into your own application project.} -->
+                 @deprecated Copy this definition into your own application project. -->
             <flag name="right" value="2" />
         </attr>
         <!-- Whether this is a modifier key such as Alt or Shift.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="isModifier" format="boolean" />
         <!-- Whether this is a toggle key.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="isSticky" format="boolean" />
         <!-- Whether long-pressing on this key will make it repeat.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="isRepeatable" format="boolean" />
         <!-- The icon to show in the popup preview.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="iconPreview" format="reference" />
         <!-- The string of characters to output when this key is pressed.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyOutputText" format="string" />
         <!-- The label to display on the key.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyLabel" format="string" />
         <!-- The icon to display on the key instead of the label.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyIcon" format="reference" />
         <!-- Mode of the keyboard. If the mode doesn't match the
              requested keyboard mode, the key will be skipped.
-             {@deprecated Copy this definition into your own application project.} -->
+             @deprecated Copy this definition into your own application project. -->
         <attr name="keyboardMode" />
     </declare-styleable>
 
@@ -9290,8 +9370,9 @@
         <attr name="settingsActivity" />
         <!-- A preview, in a drawable resource id, of what the Dream will look like. -->
         <attr name="previewImage" format="reference" />
-        <!-- Whether to show clock and other complications such as weather in the overlay. Default
-             to true. Note that the overlay on dreams is currently only supported on tablets. -->
+        <!-- Whether to show clock and other complications such as weather in the overlay. Defaults
+             to false. Note that the home button complication ignores this value and is always
+             shown. The overlay on dreams is currently only supported on tablets. -->
         <attr name="showClockAndComplications" format="boolean" />
 
         <!-- Dream Category to determine the type of dream. Default to default.
@@ -9301,6 +9382,10 @@
             <flag name="low_light" value="0x1" />
             <flag name="home_panel" value="0x2" />
         </attr>
+
+        <!-- Whether the dream is user selectable. Default to true.
+        @hide @SystemApi -->
+        <attr name="userSelectable" format="boolean" />
     </declare-styleable>
 
     <!--  Use <code>trust-agent</code> as the root tag of the XML resource that
@@ -9518,11 +9603,11 @@
     <eat-comment />
     <declare-styleable name="GlowPadView">
         <!-- Reference to an array resource that be used as description for the targets around the circle.
-             {@deprecated Removed.} -->
+             @deprecated Removed. -->
         <attr name="targetDescriptions" format="reference" />
 
         <!-- Reference to an array resource that be used to announce the directions with targets around the circle.
-             {@deprecated Removed.} -->
+             @deprecated Removed. -->
         <attr name="directionDescriptions" format="reference" />
     </declare-styleable>
 
@@ -9642,6 +9727,15 @@
         <!-- The service that provides {@link android.service.voice.VisualQueryDetectionService}.
              Expect a component name to be provided. @hide @SystemApi -->
         <attr name="visualQueryDetectionService" format="string" />
+        <!-- Flag indicating whether this voice interaction service uses assist data when
+             available. By default, this value is false. -->
+        <attr name="usesAssistData" format="boolean" />
+        <!-- Flag indicating whether this voice interaction service uses assist screenshots
+             when available. By default, this value is false. -->
+        <attr name="usesAssistScreenshots" format="boolean" />
+        <!-- Flag indicating whether this voice interaction service uses the assist
+             structure screen content when available. By default, this value is false. -->
+        <attr name="usesAssistStructureScreenContent" format="boolean" />
 
     </declare-styleable>
 
@@ -10097,12 +10191,13 @@
     <declare-styleable name="KeyGlyph">
         <attr name="keycode" />
         <attr name="glyphDrawable" format="reference" />
+        <attr name="displayName" format="string" />
     </declare-styleable>
 
     <!-- @hide -->
     <declare-styleable name="ModifierGlyph">
         <!-- The values are taken from public constants for modifier state defined in
-             {@see KeyEvent.java}. Here we explicitly allow only one modifier bit as value, since
+             {@link KeyEvent.java}. Here we explicitly allow only one modifier bit as value, since
              this represents the modifier key -->
         <attr name="modifier">
             <enum name="META" value="0x10000" />
@@ -10135,7 +10230,7 @@
     <declare-styleable name="HardwareDefinedShortcut">
         <attr name="keycode" />
         <!-- The values are taken from public constants for modifier state defined in
-             {@see KeyEvent.java}. Here we allow multiple modifier flags as value, since this
+             {@link KeyEvent.java}. Here we allow multiple modifier flags as value, since this
              represents the modifier state -->
         <attr name="modifierState" />
         <attr name="outKeycode" />
@@ -10308,8 +10403,8 @@
         <attr name="setupActivity" format="string" />
         <!-- Component name of an activity that allows the user to modify the settings for this
              service.
-             {@deprecated This value is deprecated and not used by the framework starting from API
-                         level 26. Use setupActivity instead.} -->
+             @deprecated This value is deprecated and not used by the framework starting from API
+                         level 26. Use setupActivity instead. -->
         <attr name="settingsActivity" />
         <!-- Attribute whether the TV input service can record programs. This value can be changed
              at runtime by calling
@@ -10402,32 +10497,6 @@
 
     <declare-styleable name="DateTimeView">
         <attr name="showRelative" format="boolean" />
-        <!-- For relative times, controls what kinds of times get disambiguation text.
-
-             The default value is "future".
-
-             Does nothing if showRelative=false.
-             -->
-        <attr name="relativeTimeDisambiguationText">
-            <!-- Times in the past will have extra clarifying text indicating that the time is in
-                 the past. For example, 1 minute ago is represented as "1m ago". If this flag is not
-                 set, times in the past are represented as just "1m". -->
-            <flag name="past" value="0x01" />
-            <!-- Times in the future will have extra clarifying text indicating that the time is in
-                 the future. For example, 1 minute in the future is represented as "in 1m". If this
-                 flag is not set, times in the future are represented as just "1m". -->
-            <flag name="future" value="0x02" />
-        </attr>
-        <!-- For relative times, sets the length of the time unit displayed (minutes, hours, etc.).
-
-             Does nothing if showRelative=false.
-             -->
-        <attr name="relativeTimeUnitDisplayLength">
-            <!-- The time unit will be shown as a short as possible (1 character if possible). -->
-            <enum name="shortest" value="0" />
-            <!-- The time unit will be shortened to a medium length (2-3 characters in general). -->
-            <enum name="medium" value="1" />
-        </attr>
     </declare-styleable>
 
     <declare-styleable name="ResolverDrawerLayout_LayoutParams">
@@ -10586,22 +10655,22 @@
     </declare-styleable>
 
     <!-- Attributes that are read when parsing a &lt;fontfamily&gt; tag.
-         {@deprecated Use Jetpack Core library instead.}
+         @deprecated Use Jetpack Core library instead.
      -->
     <declare-styleable name="FontFamily">
         <!-- The authority of the Font Provider to be used for the request.
-             {@deprecated Use app:fontProviderAuthority with Jetpack Core library instead for
-              consistent behavior across all devices.}
+             @deprecated Use app:fontProviderAuthority with Jetpack Core library instead for
+             consistent behavior across all devices.
          -->
         <attr name="fontProviderAuthority" format="string" />
         <!-- The package for the Font Provider to be used for the request. This is used to verify
         the identity of the provider.
-             {@deprecated Use app:fontProviderPackage with Jetpack Core library instead.}
+             @deprecated Use app:fontProviderPackage with Jetpack Core library instead.
          -->
         <attr name="fontProviderPackage" format="string" />
         <!-- The query to be sent over to the provider. Refer to your font provider's documentation
         on the format of this string.
-             {@deprecated Use app:fontProviderQuery with Jetpack Core library instead.}
+             @deprecated Use app:fontProviderQuery with Jetpack Core library instead.
          -->
         <attr name="fontProviderQuery" format="string" />
         <!-- The sets of hashes for the certificates the provider should be signed with. This is
@@ -10609,7 +10678,7 @@
         part of the system image. This value may point to one list or a list of lists, where each
         individual list represents one collection of signature hashes. Refer to your font provider's
         documentation for these values.
-             {@deprecated Use app:fontProviderCerts with Jetpack Core library instead.}
+             @deprecated Use app:fontProviderCerts with Jetpack Core library instead.
          -->
         <attr name="fontProviderCerts" format="reference" />
         <!-- Provides the system font family name to check before downloading the font. For example
@@ -10638,21 +10707,9 @@
         <attr name="spanCount" format="integer"/>
         <attr name="reverseLayout" format="boolean" />
         <attr name="stackFromEnd" format="boolean" />
-    </declare-styleable>
-
-    <!-- @hide -->
-    <declare-styleable name="NotificationTheme">
-        <attr name="notificationHeaderStyle" format="reference" />
-        <attr name="notificationHeaderTextAppearance" format="reference" />
-        <attr name="notificationHeaderIconSize" format="dimension" />
-        <attr name="notificationHeaderAppNameVisibility" format="enum">
-            <!-- Visible on screen; the default value. -->
-            <enum name="visible" value="0" />
-            <!-- Not displayed, but taken into account during layout (space is left for it). -->
-            <enum name="invisible" value="1" />
-            <!-- Completely hidden, as if the view had not been added. -->
-            <enum name="gone" value="2" />
-        </attr>
+        <!-- Defines whether the RecyclerView should consume scroll-to-top events or not. -->
+        <!-- @FlaggedApi(android.view.flags.Flags.FLAG_SCROLL_TO_TOP) -->
+        <attr name="isScrollToTopEnabled" format="boolean" />
     </declare-styleable>
 
     <attr name="lockPatternStyle" format="reference" />
@@ -10722,4 +10779,35 @@
         <!-- An individual capability declared by the provider. -->
         <attr name="capability" format="string" />
     </declare-styleable>
-    </resources>
+
+    <!-- =================================== -->
+    <!-- Personal Context attributes         -->
+    <!-- =================================== -->
+    <eat-comment />
+
+    <!-- Top-level theme for personal context related styles. -->
+    <declare-styleable name="PersonalContextTheme">
+        <!-- Reference to a theme for a view to be embedded in a client app. @hide @SystemApi -->
+        <attr name="embeddedViewTheme" format="reference" />
+    </declare-styleable>
+
+    <!-- Styleable resource for an embedded view in PersonalContextTheme. -->
+    <declare-styleable name="PersonalContextEmbedded">
+        <!-- Reference to a theme for an inline suggestion. @hide @SystemApi -->
+        <attr name="inlineSuggestion" format="reference" />
+    </declare-styleable>
+
+    <!-- Styleable resource for an inline suggestion embedded view. @hide @SystemApi -->
+    <declare-styleable name="InlineSuggestion">
+        <!-- Color used for strokes and outlines. @hide @SystemApi -->
+        <attr name="strokeColor" />
+        <!-- Color used for text. @hide @SystemApi -->
+        <attr name="textColor" />
+        <!-- Color used for icons. @hide @SystemApi -->
+        <attr name="iconColor" format="reference|color" />
+        <!-- Suggestion background color. @hide @SystemApi -->
+        <attr name="suggestionBackgroundColor" format="reference|color" />
+        <!-- Suggestion corner radius. @hide @SystemApi -->
+        <attr name="suggestionCornerRadius" format="dimension" />
+    </declare-styleable>
+</resources>

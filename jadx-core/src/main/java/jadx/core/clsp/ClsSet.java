@@ -44,7 +44,7 @@ public class ClsSet {
 	private static final String CLST_PATH = "/clst/" + CLST_FILENAME;
 
 	private static final String JADX_CLS_SET_HEADER = "jadx-cst";
-	private static final int VERSION = 5;
+	private static final int VERSION = 6;
 
 	private static final String STRING_CHARSET = "US-ASCII";
 
@@ -54,6 +54,7 @@ public class ClsSet {
 	private final RootNode root;
 
 	private int androidApiLevel;
+	private int androidFullApiLevel;
 
 	public ClsSet(RootNode root) {
 		this.root = root;
@@ -82,8 +83,8 @@ public class ClsSet {
 		if (LOG.isDebugEnabled()) {
 			long time = System.currentTimeMillis() - startTime;
 			int methodsCount = Stream.of(classes).mapToInt(clspClass -> clspClass.getMethodsMap().size()).sum();
-			LOG.debug("Clst file loaded in {}ms, android api: {}, classes: {}, methods: {}",
-					time, androidApiLevel, classes.length, methodsCount);
+			LOG.debug("Clst file loaded in {}ms, android api: {} ({}), classes: {}, methods: {}",
+					time, androidApiLevel, androidFullApiLevel, classes.length, methodsCount);
 		}
 	}
 
@@ -202,6 +203,7 @@ public class ClsSet {
 		out.writeBytes(JADX_CLS_SET_HEADER);
 		out.writeByte(VERSION);
 		out.writeInt(androidApiLevel);
+		out.writeInt(androidFullApiLevel);
 
 		Map<String, ClspClass> names = new HashMap<>(classes.length);
 		out.writeInt(classes.length);
@@ -317,6 +319,7 @@ public class ClsSet {
 				throw new DecodeException("Wrong jadx class set version, got: " + version + ", expect: " + VERSION);
 			}
 			androidApiLevel = in.readInt();
+			androidFullApiLevel = in.readInt();
 			int clsCount = in.readInt();
 			classes = new ClspClass[clsCount];
 			for (int i = 0; i < clsCount; i++) {
@@ -504,5 +507,13 @@ public class ClsSet {
 
 	public void setAndroidApiLevel(int androidApiLevel) {
 		this.androidApiLevel = androidApiLevel;
+	}
+
+	public int getAndroidFullApiLevel() {
+		return androidFullApiLevel;
+	}
+
+	public void setAndroidFullApiLevel(int androidFullApiLevel) {
+		this.androidFullApiLevel = androidFullApiLevel;
 	}
 }

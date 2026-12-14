@@ -78,9 +78,7 @@ public class JadxProject {
 
 	public void fillJadxArgs(JadxArgs jadxArgs) {
 		jadxArgs.setInputFiles(FileUtils.toFiles(getFilePaths()));
-		if (jadxArgs.getUserRenamesMappingsPath() == null) {
-			jadxArgs.setUserRenamesMappingsPath(getMappingsPath());
-		}
+		jadxArgs.setUserRenamesMappingsPath(getMappingsPath());
 		jadxArgs.setCodeData(getCodeData());
 		jadxArgs.getPluginOptions().putAll(data.getPluginOptions());
 	}
@@ -200,8 +198,10 @@ public class JadxProject {
 	}
 
 	public void setMappingsPath(Path mappingsPath) {
-		data.setMappingsPath(mappingsPath);
-		changed();
+		if (!Objects.equals(data.getMappingsPath(), mappingsPath)) {
+			data.setMappingsPath(mappingsPath);
+			changed();
+		}
 	}
 
 	/**
@@ -289,6 +289,11 @@ public class JadxProject {
 	}
 
 	private void changed() {
+		if (mainWindow == null) {
+			saved = false;
+			initial = false;
+			return;
+		}
 		JadxSettings settings = mainWindow.getSettings();
 		if (settings != null && settings.getSaveOption() == SaveOptionEnum.ALWAYS) {
 			save();

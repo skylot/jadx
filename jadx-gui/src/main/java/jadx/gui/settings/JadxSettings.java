@@ -186,6 +186,13 @@ public class JadxSettings {
 		if (fromVersion <= 22) {
 			fromVersion++;
 		}
+		if (fromVersion <= 23) {
+			if (Boolean.FALSE.equals(settingsData.getLegacyCheckForUpdates())) {
+				settingsData.setJadxUpdateInterval(JadxUpdateInterval.DISABLED);
+			}
+			settingsData.clearLegacyCheckForUpdates();
+			fromVersion++;
+		}
 		if (fromVersion != CURRENT_SETTINGS_VERSION) {
 			LOG.warn("Incorrect settings upgrade. Expected version: {}, got: {}", CURRENT_SETTINGS_VERSION, fromVersion);
 		}
@@ -202,6 +209,15 @@ public class JadxSettings {
 		}
 		if (settingsData.getDeobfuscationMaxLength() < 0) {
 			settingsData.setDeobfuscationMaxLength(0);
+		}
+		if (settingsData.getJadxUpdateInterval() == null) {
+			settingsData.setJadxUpdateInterval(JadxUpdateInterval.DAY);
+		}
+		if (settingsData.getPluginUpdateInterval() == null) {
+			settingsData.setPluginUpdateInterval(JadxUpdateInterval.WEEK);
+		}
+		if (settingsData.getJadxUpdateChannel() == null) {
+			settingsData.setJadxUpdateChannel(JadxUpdateChannel.STABLE);
 		}
 	}
 
@@ -289,12 +305,44 @@ public class JadxSettings {
 	}
 
 	public boolean isCheckForUpdates() {
-		return settingsData.isCheckForUpdates();
+		return getJadxUpdateInterval() != JadxUpdateInterval.DISABLED;
 	}
 
 	public void setCheckForUpdates(boolean checkForUpdates) {
-		settingsData.setCheckForUpdates(checkForUpdates);
+		setJadxUpdateInterval(checkForUpdates ? JadxUpdateInterval.DAY : JadxUpdateInterval.DISABLED);
 		sync();
+	}
+
+	public JadxUpdateInterval getJadxUpdateInterval() {
+		return settingsData.getJadxUpdateInterval();
+	}
+
+	public void setJadxUpdateInterval(JadxUpdateInterval interval) {
+		settingsData.setJadxUpdateInterval(interval);
+	}
+
+	public JadxUpdateInterval getPluginUpdateInterval() {
+		return settingsData.getPluginUpdateInterval();
+	}
+
+	public void setPluginUpdateInterval(JadxUpdateInterval interval) {
+		settingsData.setPluginUpdateInterval(interval);
+	}
+
+	public long getLastUpdateCheckTime() {
+		return volatileSettingsData.getLastUpdateCheckTime();
+	}
+
+	public void setLastUpdateCheckTime(long lastUpdateCheckTime) {
+		volatileSettingsData.setLastUpdateCheckTime(lastUpdateCheckTime);
+	}
+
+	public long getLastPluginUpdateCheckTime() {
+		return volatileSettingsData.getLastPluginUpdateCheckTime();
+	}
+
+	public void setLastPluginUpdateCheckTime(long lastPluginUpdateCheckTime) {
+		volatileSettingsData.setLastPluginUpdateCheckTime(lastPluginUpdateCheckTime);
 	}
 
 	public boolean isDisableTooltipOnHover() {
@@ -881,6 +929,10 @@ public class JadxSettings {
 		} else {
 			settingsData.getRenameFlags().remove(flag);
 		}
+	}
+
+	public Path getUserRenamesMappingsPath() {
+		return settingsData.getUserRenamesMappingsPath();
 	}
 
 	public void setUserRenamesMappingsPath(Path userRenamesMappingsPath) {

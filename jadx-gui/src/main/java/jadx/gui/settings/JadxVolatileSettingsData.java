@@ -26,6 +26,8 @@ public class JadxVolatileSettingsData implements IJadxConfig {
 
 	private Map<String, WindowLocation> windowPos = new HashMap<>();
 	private int mainWindowExtendedState = JFrame.NORMAL;
+	private long lastUpdateCheckTime = 0L;
+	private long lastPluginUpdateCheckTime = 0L;
 
 	public Path getLastSaveProjectPath() {
 		return lastSaveProjectPath;
@@ -73,5 +75,21 @@ public class JadxVolatileSettingsData implements IJadxConfig {
 
 	public void setMainWindowExtendedState(int mainWindowExtendedState) {
 		this.mainWindowExtendedState = mainWindowExtendedState;
+	}
+
+	public long getLastUpdateCheckTime() {
+		return lastUpdateCheckTime;
+	}
+
+	public void setLastUpdateCheckTime(long lastUpdateCheckTime) {
+		this.lastUpdateCheckTime = lastUpdateCheckTime;
+	}
+
+	public long getLastPluginUpdateCheckTime() {
+		return lastPluginUpdateCheckTime;
+	}
+
+	public void setLastPluginUpdateCheckTime(long lastPluginUpdateCheckTime) {
+		this.lastPluginUpdateCheckTime = lastPluginUpdateCheckTime;
 	}
 }

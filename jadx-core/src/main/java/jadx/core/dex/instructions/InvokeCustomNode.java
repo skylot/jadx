@@ -115,6 +115,15 @@ public class InvokeCustomNode extends InvokeNode {
 		return 0;
 	}
 
+	/**
+	 * Lambda or method reference can't be used as a statement,
+	 * so keep result variable even if it is unused.
+	 */
+	@Override
+	public boolean canRemoveResult() {
+		return false;
+	}
+
 	@Override
 	public String toString() {
 		StringBuilder sb = new StringBuilder();

@@ -228,7 +228,8 @@ public class ApplyVariableNames extends AbstractVisitor {
 
 	private String makeNameFromInvoke(SSAVar ssaVar, InvokeNode inv) {
 		MethodInfo callMth = inv.getCallMth();
-		String name = callMth.getAlias();
+		MethodNode callMthNode = root.getMethodUtils().resolveMethod(inv);
+		String name = callMthNode != null ? callMthNode.getAlias() : callMth.getAlias();
 		ClassInfo declClass = callMth.getDeclClass();
 		if ("getInstance".equals(name)) {
 			// e.g. Cipher.getInstance

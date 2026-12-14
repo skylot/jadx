@@ -117,14 +117,22 @@ public final class ImmutableList<E> implements List<E>, RandomAccess {
 	@NotNull
 	@Override
 	public Object[] toArray() {
-		return Arrays.copyOf(arr, arr.length);
+		return Arrays.copyOf(arr, arr.length, Object[].class);
 	}
 
 	@NotNull
 	@Override
 	@SuppressWarnings("unchecked")
 	public <T> T[] toArray(@NotNull T[] a) {
-		return (T[]) Arrays.copyOf(arr, arr.length);
+		int len = arr.length;
+		if (a.length < len) {
+			return (T[]) Arrays.copyOf(arr, len, a.getClass());
+		}
+		System.arraycopy(arr, 0, a, 0, len);
+		if (a.length > len) {
+			a[len] = null;
+		}
+		return a;
 	}
 
 	@Override

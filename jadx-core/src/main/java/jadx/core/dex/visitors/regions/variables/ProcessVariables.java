@@ -14,6 +14,7 @@ import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.DeclareVariablesAttr;
 import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.InvokeCustomNode;
 import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.CodeVar;
 import jadx.core.dex.instructions.args.RegisterArg;
@@ -74,6 +75,7 @@ public class ProcessVariables extends AbstractVisitor {
 				for (InsnNode insn : container.getInstructions()) {
 					RegisterArg resultArg = insn.getResult();
 					if (resultArg == null) {
+						addLambdaResult(mth, insn);
 						continue;
 					}
 					SSAVar ssaVar = resultArg.getSVar();
@@ -96,6 +98,17 @@ public class ProcessVariables extends AbstractVisitor {
 							}
 						}
 					}
+				}
+			}
+
+			/**
+			 * Lambda or method reference can't be used as a statement,
+			 * add a fake result variable to make correct java code
+			 */
+			private void addLambdaResult(MethodNode mth, InsnNode insn) {
+				if (insn instanceof InvokeCustomNode && !insn.contains(AFlag.DONT_GENERATE)) {
+					ArgType lambdaType = ((InvokeCustomNode) insn).getCallMth().getReturnType();
+					insn.setResult(mth.makeSyntheticRegArg(lambdaType));
 				}
 			}
 

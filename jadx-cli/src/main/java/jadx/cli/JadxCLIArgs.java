@@ -150,6 +150,7 @@ public class JadxCLIArgs implements IJadxConfig {
 	@Parameter(names = { "--respect-bytecode-access-modifiers" }, description = "don't change original access modifiers")
 	protected boolean respectBytecodeAccessModifiers = false;
 
+	@JadxConfigExclude
 	@Parameter(
 			names = { "--mappings-path" },
 			description = "deobfuscation mappings file or directory. Allowed formats: Tiny and Tiny v2 (both '.tiny'), Enigma (.mapping) or Enigma directory"
