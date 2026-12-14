@@ -61,8 +61,9 @@ object KotlinUtils {
 		}
 		val insnList = possibleMthList.filter {
 			it.exitBlock.run {
-				iDom != null && iDom.instructions.firstOrNull()?.type == InsnType.RETURN
-				iDom.iDom != null
+				iDom != null &&
+					iDom.instructions.firstOrNull()?.type == InsnType.RETURN &&
+					iDom.iDom != null
 			} &&
 				it.exitBlock.iDom.iDom.run {
 					instructions.firstOrNull() is InvokeNode
