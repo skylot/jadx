@@ -217,6 +217,11 @@ public final class SwitchRegionMaker {
 			out = block.getIPostDom();
 		}
 		if (out != null && regionMaker.isProcessed(out)) {
+			LoopInfo loop = mth.getLoopForBlock(block);
+			if (loop != null && loop.getStart() == out) {
+				// cases go back to loop start ('continue'), keep all code inside switch
+				return mth.getExitBlock();
+			}
 			// 'out' block already processed, prevent endless loop
 			// in this case it might be that 'out' is the LOOP_START of a loop and occurs before 'block'
 			// just try the immediate post dominator as a fallback
