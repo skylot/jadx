@@ -96,9 +96,6 @@ public class JadxPluginsTools {
 		return installPlugins(locationId, IDependencyConfirm.ALWAYS);
 	}
 
-	/**
-	 * Same as {@link #installPlugins(String)}, but ask before missing dependency plugins are installed
-	 */
 	public List<JadxPluginMetadata> installPlugins(String locationId, IDependencyConfirm dependencyConfirm) {
 		InstallSession session = new InstallSession(dependencyConfirm);
 		installLocation(locationId, session);
@@ -193,8 +190,6 @@ public class JadxPluginsTools {
 	/**
 	 * Install plugin from local file without search for other versions.
 	 * Location id and version are saved for later updates.
-	 *
-	 * @return list of installed or re-enabled plugins (dependencies first, requested plugin last)
 	 */
 	public List<JadxPluginMetadata> installFile(Path file, String locationId, @Nullable String version,
 			IDependencyConfirm dependencyConfirm) {
