@@ -26,6 +26,7 @@ import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
 import jadx.plugins.tools.JadxPluginsTools;
+import jadx.plugins.tools.PluginInstallCanceledException;
 import jadx.plugins.tools.data.JadxPluginUpdate;
 
 public class PluginUpdatesDialog extends JDialog {
@@ -102,12 +103,15 @@ public class PluginUpdatesDialog extends JDialog {
 		dispose();
 		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.updating"), () -> {
 			JadxPluginsTools tools = JadxPluginsTools.getInstance();
+			PluginInstaller installer = new PluginInstaller(mainWindow);
 			List<String> updatedIds = new ArrayList<>();
 			for (JadxPluginUpdate item : selected) {
 				try {
-					if (tools.update(item.getPluginId()).isPresent()) {
+					if (tools.update(item.getPluginId(), installer::confirmDependency).isPresent()) {
 						updatedIds.add(item.getPluginId());
 					}
+				} catch (PluginInstallCanceledException e) {
+					LOG.info("Plugin update canceled: {}", e.getMessage());
 				} catch (Exception e) {
 					LOG.warn("Failed to update plugin: {}", item.getPluginId(), e);
 				}

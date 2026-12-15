@@ -5,7 +5,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.swing.JOptionPane;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -15,13 +18,14 @@ import ch.qos.logback.classic.Level;
 
 import jadx.api.plugins.events.types.ReloadProject;
 import jadx.commons.app.JadxCommonFiles;
+import jadx.core.utils.Utils;
 import jadx.core.utils.files.FileUtils;
 import jadx.gui.logs.LogOptions;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
-import jadx.plugins.tools.IDependencyConfirm;
 import jadx.plugins.tools.JadxPluginsTools;
+import jadx.plugins.tools.PluginInstallCanceledException;
 import jadx.plugins.tools.data.JadxPluginMetadata;
 
 public class PluginInstaller {
@@ -39,7 +43,7 @@ public class PluginInstaller {
 	 * Install latest compatible version
 	 */
 	public void install(String locationId) {
-		runInstall(() -> JadxPluginsTools.getInstance().installPlugins(locationId), null);
+		runInstall(() -> JadxPluginsTools.getInstance().installPlugins(locationId, this::confirmDependency), null);
 	}
 
 	/**
@@ -51,7 +55,7 @@ public class PluginInstaller {
 			try {
 				JadxPluginsTools tools = JadxPluginsTools.getInstance();
 				Path file = tools.download(version, dir);
-				return tools.installFile(file, version.getLocationId(), version.getVersion(), IDependencyConfirm.ALWAYS);
+				return tools.installFile(file, version.getLocationId(), version.getVersion(), this::confirmDependency);
 			} finally {
 				FileUtils.deleteDirIfExists(dir);
 			}
@@ -60,7 +64,7 @@ public class PluginInstaller {
 
 	public void install(PluginReview review, Runnable onInstall) {
 		runInstall(() -> JadxPluginsTools.getInstance().installFile(
-				review.getFile(), review.getLocationId(), review.getVersion(), IDependencyConfirm.ALWAYS), onInstall);
+				review.getFile(), review.getLocationId(), review.getVersion(), this::confirmDependency), onInstall);
 	}
 
 	/**
@@ -87,6 +91,23 @@ public class PluginInstaller {
 				});
 	}
 
+	/**
+	 * Ask before missing dependency plugin download, can be called from background thread
+	 */
+	public boolean confirmDependency(JadxPluginMetadata plugin, String dependency, String location) {
+		String pluginName = Utils.getOrElse(plugin.getName(), plugin.getPluginId());
+		AtomicBoolean confirmed = new AtomicBoolean(false);
+		UiUtils.uiRunAndWait(() -> {
+			int answer = JOptionPane.showConfirmDialog(mainWindow,
+					NLS.str("plugin_install.dependency", pluginName, dependency, location),
+					NLS.str("plugin_install.title"),
+					JOptionPane.YES_NO_OPTION,
+					JOptionPane.WARNING_MESSAGE);
+			confirmed.set(answer == JOptionPane.YES_OPTION);
+		});
+		return confirmed.get();
+	}
+
 	private void runInstall(Callable<List<JadxPluginMetadata>> installTask, @Nullable Runnable onInstall) {
 		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.installing"), () -> {
 			try {
@@ -100,6 +121,8 @@ public class PluginInstaller {
 					UiUtils.uiRunAndWait(onInstall);
 				}
 				mainWindow.events().send(ReloadProject.EVENT);
+			} catch (PluginInstallCanceledException e) {
+				LOG.info("Plugin install canceled: {}", e.getMessage());
 			} catch (Exception e) {
 				LOG.error("Plugin install failed", e);
 				mainWindow.showLogViewer(LogOptions.forLevel(Level.ERROR));
