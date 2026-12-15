@@ -9,6 +9,8 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -138,6 +140,44 @@ class PluginApiScanTest {
 			JavaClass cls = jadx.searchJavaClassByOrigFullName("evil.EvilPlugin");
 			assertThat(cls.getCode()).doesNotContain("Dangerous API");
 		}
+	}
+
+	@Test
+	void scanPluginZip() throws Exception {
+		try (JadxDecompiler jadx = new JadxDecompiler(buildZipArgs("evil-plugin.jar"))) {
+			PluginApiScan.register(jadx);
+			jadx.load();
+
+			ApiScanResult result = ApiScanNode.getScanResult(jadx);
+			assertThat(result).isNotNull();
+			assertThat(result.getUsages())
+					.extracting(ApiUsage::getApi)
+					.contains("java.lang.Runtime.exec", "java.lang.System.exit");
+		}
+	}
+
+	@Test
+	void skipJarInZipDir() throws Exception {
+		// plugin loader uses only jars from zip root
+		try (JadxDecompiler jadx = new JadxDecompiler(buildZipArgs("lib/evil-plugin.jar"))) {
+			PluginApiScan.register(jadx);
+			jadx.load();
+
+			assertThat(ApiScanNode.getScanResult(jadx)).isNull();
+		}
+	}
+
+	private JadxArgs buildZipArgs(String jarEntryName) throws Exception {
+		Path jar = buildJar(PLUGIN_SRC, true);
+		Path zip = tempDir.resolve("evil-plugin.zip");
+		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+			out.putNextEntry(new ZipEntry(jarEntryName));
+			out.write(Files.readAllBytes(jar));
+			out.closeEntry();
+		}
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(zip.toFile());
+		return args;
 	}
 
 	private JadxArgs buildArgs(List<String> src, boolean addServiceFile) throws Exception {
