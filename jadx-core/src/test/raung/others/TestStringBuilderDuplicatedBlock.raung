@@ -1,0 +1,33 @@
+.version 52  # Java 8
+.class public super others/TestStringBuilderDuplicatedBlock
+
+.method public static f(ZZLjava/lang/String;)Ljava/lang/String;
+    .max stack 2
+    .max locals 4
+
+    iload 0
+    ifne :L0
+    aload 2
+    astore 3
+    iload 1
+    ifeq :L1
+  :L0
+    new java/lang/StringBuilder
+    dup
+    invokespecial java/lang/StringBuilder <init> ()V
+    astore 3
+    aload 3
+    aload 2
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    pop
+    aload 3
+    ldc ".mp4"
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    pop
+    aload 3
+    invokevirtual java/lang/StringBuilder toString ()Ljava/lang/String;
+    astore 3
+  :L1
+    aload 3
+    areturn
+.end method
