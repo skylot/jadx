@@ -35,6 +35,8 @@ import jadx.plugins.tools.data.JadxPluginUpdate;
 public class CommandPlugins implements ICommand {
 	private static final Logger LOG = LoggerFactory.getLogger(CommandPlugins.class);
 
+	private static final String INSTALL_WARNING = "Only install plugins you trust. Missing plugins they depend on are installed too.";
+
 	@Parameter(names = { "-i", "--install" }, description = "install plugin with locationId", defaultValueDescription = "<locationId>")
 	protected String install;
 
@@ -232,7 +234,7 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void installPlugin(String locationId) {
-		if (!confirm("Install plugin from " + locationId + '?')) {
+		if (!confirm(INSTALL_WARNING, "Install plugin from " + locationId + '?')) {
 			return;
 		}
 		List<JadxPluginMetadata> plugins = pluginsTools.get().installPlugins(locationId);
@@ -250,7 +252,7 @@ public class CommandPlugins implements ICommand {
 		}
 		System.out.println("Available updates: " + available.size());
 		printUpdates(available);
-		if (!confirm("Install these updates?")) {
+		if (!confirm(INSTALL_WARNING, "Install these updates?")) {
 			return;
 		}
 		List<JadxPluginUpdate> installed = new ArrayList<>(available.size());
@@ -271,9 +273,9 @@ public class CommandPlugins implements ICommand {
 		}
 	}
 
-	private boolean confirm(String question) {
+	private boolean confirm(String details, String question) {
 		System.out.println("Warning: plugins can run any code on your computer with the same rights as jadx.");
-		System.out.println("Only install plugins you trust. Missing plugins they depend on are installed too.");
+		System.out.println(details);
 		if (yes) {
 			return true;
 		}
@@ -282,7 +284,7 @@ public class CommandPlugins implements ICommand {
 		String answer = readAnswer();
 		if (answer == null) {
 			System.out.println();
-			System.out.println("No answer, canceled. Add '--yes' to install without this question.");
+			System.out.println("No answer, canceled. Add '--yes' to skip this question.");
 			return false;
 		}
 		String normalized = answer.trim().toLowerCase(Locale.ROOT);
