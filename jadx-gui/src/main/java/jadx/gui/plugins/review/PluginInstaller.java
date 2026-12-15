@@ -26,6 +26,7 @@ import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
 import jadx.plugins.tools.JadxPluginsTools;
 import jadx.plugins.tools.PluginInstallCanceledException;
+import jadx.plugins.tools.PluginNotCompatibleException;
 import jadx.plugins.tools.data.JadxPluginMetadata;
 
 public class PluginInstaller {
@@ -123,6 +124,12 @@ public class PluginInstaller {
 				mainWindow.events().send(ReloadProject.EVENT);
 			} catch (PluginInstallCanceledException e) {
 				LOG.info("Plugin install canceled: {}", e.getMessage());
+			} catch (PluginNotCompatibleException e) {
+				LOG.warn("Plugin install failed: {}", e.getMessage());
+				UiUtils.uiRun(() -> JOptionPane.showMessageDialog(mainWindow,
+						NLS.str("plugin_install.not_compatible", e.getRequiredVersion(), e.getJadxVersion()),
+						NLS.str("plugin_install.title"),
+						JOptionPane.WARNING_MESSAGE));
 			} catch (Exception e) {
 				LOG.error("Plugin install failed", e);
 				mainWindow.showLogViewer(LogOptions.forLevel(Level.ERROR));
