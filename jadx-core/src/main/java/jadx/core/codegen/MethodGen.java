@@ -1,6 +1,8 @@
 package jadx.core.codegen;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -11,6 +13,7 @@ import jadx.api.DecompilationMode;
 import jadx.api.ICodeWriter;
 import jadx.api.JadxArgs;
 import jadx.api.args.IntegerFormat;
+import jadx.api.metadata.annotations.CodeLabelRef;
 import jadx.api.metadata.annotations.InsnCodeOffset;
 import jadx.api.metadata.annotations.VarNode;
 import jadx.api.plugins.input.data.AccessFlags;
@@ -325,14 +328,29 @@ public class MethodGen {
 	private void generateSimpleCode(ICodeWriter code) throws CodegenException {
 		SimpleModeHelper helper = new SimpleModeHelper(mth);
 		List<BlockNode> blocks = helper.prepareBlocks();
-		InsnGen insnGen = new InsnGen(this, true);
+		Map<String, Integer> labels = new HashMap<>();
+		Map<Integer, String> references = new HashMap<>();
+		InsnGen insnGen = new InsnGen(this, true) {
+			@Override
+			protected void addGotoLabel(ICodeWriter writer, String label) {
+				if (writer.isMetadataSupported()) {
+					references.put(writer.getLength(), label);
+				}
+				super.addGotoLabel(writer, label);
+			}
+		};
 		for (BlockNode block : blocks) {
 			if (block.contains(AFlag.DONT_GENERATE)) {
 				continue;
 			}
 			if (helper.isNeedStartLabel(block)) {
 				code.decIndent();
-				code.startLine(getLabelName(block)).add(':');
+				String label = getLabelName(block);
+				code.startLine();
+				if (code.isMetadataSupported()) {
+					labels.put(label, code.getLength());
+				}
+				code.add(label).add(':');
 				code.incIndent();
 			}
 			for (InsnNode insn : block.getInstructions()) {
@@ -351,9 +369,15 @@ public class MethodGen {
 				}
 			}
 			if (helper.isNeedEndGoto(block)) {
-				code.startLine("goto ").add(getLabelName(block.getSuccessors().get(0)));
+				insnGen.addGotoLabel(code.startLine("goto "), getLabelName(block.getSuccessors().get(0)));
 			}
 		}
+		references.forEach((source, label) -> {
+			Integer target = labels.get(label);
+			if (target != null) {
+				code.attachAnnotation(new CodeLabelRef(target - source), source);
+			}
+		});
 	}
 
 	public void dumpInstructions(ICodeWriter code) {
