@@ -29,6 +29,17 @@ class StringUtilsTest {
 		checkStringUnescape("\\", "\\\\");
 		checkStringUnescape("\"", "\\\"");
 		checkStringUnescape("\u1234", "\\u1234");
+		// supplementary code points don't fit in one unicode escape, use a surrogate pair
+		checkStringUnescape("\uD83D\uDE00", "\\ud83d\\ude00");
+	}
+
+	@Test
+	@SuppressWarnings("AvoidEscapedUnicodeCharacters")
+	public void testNotPrintableSupplementaryUnescape() {
+		stringUtils = new StringUtils(new JadxArgs());
+
+		// tag characters (U+E0062) are not printable and escaped even without 'escape unicode' option
+		checkStringUnescape("\uDB40\uDC62", "\\udb40\\udc62");
 	}
 
 	private void checkStringUnescape(String input, String result) {
