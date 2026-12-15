@@ -77,6 +77,21 @@ class CommandPluginsTest {
 	}
 
 	@Test
+	void listVersionsCanceledOnNo() throws Exception {
+		Path jar = buildPluginJar("v1");
+		run("n\n", "--list-versions", "file:" + jar);
+		assertThat(marker).doesNotExist();
+	}
+
+	@Test
+	void listVersionsOnYes() throws Exception {
+		Path jar = buildPluginJar("v1");
+		run("y\n", "--list-versions", "file:" + jar);
+		assertThat(marker).hasContent("v1");
+		assertThat(tools.getInstalled()).isEmpty();
+	}
+
+	@Test
 	void updateCanceledOnNo() throws Exception {
 		useUpdateResolver(installOldVersion(), buildPluginJar("v2"));
 		run("no\n", "--update");
