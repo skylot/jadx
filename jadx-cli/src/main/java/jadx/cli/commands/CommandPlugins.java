@@ -71,7 +71,7 @@ public class CommandPlugins implements ICommand {
 	)
 	protected String listVersions;
 
-	@Parameter(names = { "-y", "--yes" }, description = "install and update without asking for confirmation")
+	@Parameter(names = { "-y", "--yes" }, description = "answer yes to confirmation questions")
 	protected boolean yes;
 
 	@Parameter(names = { "-h", "--help" }, description = "print this help", help = true)
@@ -185,6 +185,10 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void printVersions(String locationId, int limit) {
+		if (!confirm("Listing versions downloads and loads up to " + limit + " releases of this plugin.",
+				"Load versions of plugin from " + locationId + '?')) {
+			return;
+		}
 		System.out.println("Loading ...");
 		List<JadxPluginMetadata> versions = pluginsTools.get().getVersionsByLocation(locationId, 1, limit);
 		if (versions.isEmpty()) {
