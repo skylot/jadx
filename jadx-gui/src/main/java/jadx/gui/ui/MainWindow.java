@@ -126,6 +126,7 @@ import jadx.gui.plugins.apiscan.ApiScanNode;
 import jadx.gui.plugins.context.TreePopupMenuEntry;
 import jadx.gui.plugins.mappings.RenameMappingsGui;
 import jadx.gui.plugins.quark.QuarkDialog;
+import jadx.gui.plugins.review.PluginInstaller;
 import jadx.gui.plugins.review.PluginReview;
 import jadx.gui.plugins.review.PluginReviewPanel;
 import jadx.gui.report.ExceptionDialog;
@@ -328,6 +329,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 			docking.restoreLayout();
 		}
 		UiUtils.bgRun(guiPluginsManager::load);
+		UiUtils.bgRun(PluginInstaller::deleteReviewFiles);
 		processCommandLineArgs();
 	}
 

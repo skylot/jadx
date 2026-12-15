@@ -110,14 +110,27 @@ public class PluginInstaller {
 		return REVIEW_DIR.resolve(UUID.randomUUID().toString());
 	}
 
+	/**
+	 * Remove review files left from previous runs
+	 */
+	public static void deleteReviewFiles() {
+		deleteReviewFiles(null);
+	}
+
+	/**
+	 * Review file is an input of opened project, so remove only files from previous reviews
+	 */
 	private void deleteOldReviewFiles() {
+		PluginReview current = mainWindow.getProject().getPluginReview();
+		deleteReviewFiles(current != null ? current.getFile().getParent() : null);
+	}
+
+	private static void deleteReviewFiles(@Nullable Path keepDir) {
 		if (!Files.isDirectory(REVIEW_DIR)) {
 			return;
 		}
-		PluginReview current = mainWindow.getProject().getPluginReview();
-		Path currentDir = current != null ? current.getFile().getParent() : null;
 		for (Path dir : FileUtils.listFiles(REVIEW_DIR)) {
-			if (!dir.equals(currentDir)) {
+			if (!dir.equals(keepDir)) {
 				FileUtils.deleteDirIfExists(dir);
 			}
 		}
