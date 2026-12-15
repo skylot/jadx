@@ -20,6 +20,7 @@ import jadx.gui.logs.LogOptions;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
+import jadx.plugins.tools.IDependencyConfirm;
 import jadx.plugins.tools.JadxPluginsTools;
 import jadx.plugins.tools.data.JadxPluginMetadata;
 
@@ -50,7 +51,7 @@ public class PluginInstaller {
 			try {
 				JadxPluginsTools tools = JadxPluginsTools.getInstance();
 				Path file = tools.download(version, dir);
-				return tools.installFile(file, version.getLocationId(), version.getVersion());
+				return tools.installFile(file, version.getLocationId(), version.getVersion(), IDependencyConfirm.ALWAYS);
 			} finally {
 				FileUtils.deleteDirIfExists(dir);
 			}
@@ -59,7 +60,7 @@ public class PluginInstaller {
 
 	public void install(PluginReview review, Runnable onInstall) {
 		runInstall(() -> JadxPluginsTools.getInstance().installFile(
-				review.getFile(), review.getLocationId(), review.getVersion()), onInstall);
+				review.getFile(), review.getLocationId(), review.getVersion(), IDependencyConfirm.ALWAYS), onInstall);
 	}
 
 	/**

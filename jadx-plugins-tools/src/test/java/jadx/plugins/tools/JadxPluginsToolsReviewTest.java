@@ -98,7 +98,7 @@ class JadxPluginsToolsReviewTest {
 		Path jar = buildPluginJar("v1");
 		// resolver will fail on any call
 		JadxPluginsTools tools = tools(null);
-		List<JadxPluginMetadata> installed = tools.installFile(jar, "mock:review-test", "1.0");
+		List<JadxPluginMetadata> installed = tools.installFile(jar, "mock:review-test", "1.0", IDependencyConfirm.ALWAYS);
 
 		assertThat(installed).extracting(JadxPluginMetadata::getPluginId).containsExactly(PLUGIN_ID);
 		JadxPluginMetadata plugin = tools.getInstalled().get(0);
@@ -113,10 +113,10 @@ class JadxPluginsToolsReviewTest {
 	@Test
 	void installFileReplacesInstalledVersion() throws Exception {
 		JadxPluginsTools tools = tools(null);
-		tools.installFile(buildPluginJar("v1"), "mock:review-test", "1.0");
+		tools.installFile(buildPluginJar("v1"), "mock:review-test", "1.0", IDependencyConfirm.ALWAYS);
 		Path oldPath = tools.getInstalledPluginPath(tools.getInstalled().get(0));
 
-		tools.installFile(buildPluginJar("v2"), "mock:review-test", "2.0");
+		tools.installFile(buildPluginJar("v2"), "mock:review-test", "2.0", IDependencyConfirm.ALWAYS);
 		assertThat(tools.getInstalled()).extracting(JadxPluginMetadata::getVersion).containsExactly("2.0");
 		assertThat(oldPath).doesNotExist();
 		assertThat(marker).hasContent("v2");
