@@ -34,7 +34,13 @@ import jadx.core.utils.exceptions.JadxRuntimeException;
 
 public class Utils {
 
-	private static final String JADX_API_PACKAGE = JadxDecompiler.class.getPackage().getName();
+	private static final String JADX_API_PACKAGE = getPackageName(JadxDecompiler.class);
+
+	private static String getPackageName(Class<?> cls) {
+		String className = cls.getName();
+		int lastDot = className.lastIndexOf('.');
+		return lastDot == -1 ? "" : className.substring(0, lastDot);
+	}
 	private static final String STACKTRACE_STOP_CLS_NAME = DepthTraversal.class.getName();
 
 	private Utils() {
