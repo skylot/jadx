@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -92,7 +93,11 @@ public class JadxPluginsTools {
 	 * @return list of installed or re-enabled plugins (dependencies first, requested plugin last)
 	 */
 	public List<JadxPluginMetadata> installPlugins(String locationId) {
-		InstallSession session = new InstallSession();
+		return installPlugins(locationId, IDependencyConfirm.ALWAYS);
+	}
+
+	public List<JadxPluginMetadata> installPlugins(String locationId, IDependencyConfirm dependencyConfirm) {
+		InstallSession session = new InstallSession(dependencyConfirm);
 		installLocation(locationId, session);
 		return session.installedPlugins;
 	}
@@ -149,6 +154,53 @@ public class JadxPluginsTools {
 				.orElseThrow(() -> new RuntimeException("Failed to resolve locationId: " + locationId));
 		fillMetadata(pluginMetadata);
 		return pluginMetadata;
+	}
+
+	/**
+	 * Fetch plugin versions without download, so only version and path are set.
+	 * For location with a specified version, return only that version.
+	 */
+	public List<JadxPluginMetadata> fetchVersions(String locationId, int page, int perPage) {
+		IJadxPluginResolver resolver = getResolver(locationId);
+		if (resolver.hasVersion(locationId)) {
+			if (page > 1) {
+				return Collections.emptyList();
+			}
+			return resolver.resolve(locationId).map(Collections::singletonList).orElse(Collections.emptyList());
+		}
+		return resolver.resolveVersions(locationId, page, perPage);
+	}
+
+	/**
+	 * Download plugin file into directory without loading it.
+	 * Local plugin file returned as is.
+	 */
+	public Path download(JadxPluginMetadata pluginMetadata, Path dir) {
+		String path = pluginMetadata.getPath();
+		if (!needDownload(path)) {
+			return Paths.get(path);
+		}
+		String urlPath = URI.create(path).getPath();
+		Path file = dir.resolve(urlPath.substring(urlPath.lastIndexOf('/') + 1));
+		FileUtils.makeDirs(dir);
+		PluginUtils.downloadFile(path, file);
+		return file;
+	}
+
+	/**
+	 * Install plugin from local file without search for other versions.
+	 * Location id and version are saved for later updates.
+	 */
+	public List<JadxPluginMetadata> installFile(Path file, String locationId, @Nullable String version,
+			IDependencyConfirm dependencyConfirm) {
+		JadxPluginMetadata metadata = new JadxPluginMetadata();
+		metadata.setLocationId(locationId);
+		metadata.setVersion(version);
+		metadata.setPath(file.toAbsolutePath().toString());
+		fillMetadata(metadata);
+		InstallSession session = new InstallSession(dependencyConfirm);
+		installMetadata(metadata, session, locationId);
+		return session.installedPlugins;
 	}
 
 	public List<JadxPluginMetadata> getVersionsByLocation(String locationId, int page, int perPage) {
@@ -210,13 +262,17 @@ public class JadxPluginsTools {
 	}
 
 	public Optional<JadxPluginUpdate> update(String pluginId) {
+		return update(pluginId, IDependencyConfirm.ALWAYS);
+	}
+
+	public Optional<JadxPluginUpdate> update(String pluginId, IDependencyConfirm dependencyConfirm) {
 		JadxInstalledPlugins plugins = loadPluginsJson();
 		JadxPluginMetadata plugin = plugins.getInstalled().stream()
 				.filter(p -> p.getPluginId().equals(pluginId))
 				.findFirst()
 				.orElseThrow(() -> new RuntimeException("Plugin not found: " + pluginId));
 
-		JadxPluginMetadata newVersion = update(plugin);
+		JadxPluginMetadata newVersion = update(plugin, dependencyConfirm);
 		if (newVersion == null) {
 			return Optional.empty();
 		}
@@ -380,20 +436,23 @@ public class JadxPluginsTools {
 	}
 
 	private @Nullable JadxPluginMetadata update(JadxPluginMetadata plugin) {
+		return update(plugin, IDependencyConfirm.ALWAYS);
+	}
+
+	private @Nullable JadxPluginMetadata update(JadxPluginMetadata plugin, IDependencyConfirm dependencyConfirm) {
 		JadxPluginMetadata update = resolveAvailableUpdate(plugin);
 		if (update == null) {
 			return null;
 		}
 		fillMetadata(update);
-		installMetadata(update, new InstallSession(), update.getLocationId());
+		installMetadata(update, new InstallSession(dependencyConfirm), update.getLocationId());
 		return update;
 	}
 
 	private void installMetadata(JadxPluginMetadata metadata, InstallSession session, String activeLocation) {
 		String reqVersionStr = metadata.getRequiredJadxVersion();
 		if (!VerifyRequiredVersion.isJadxCompatible(reqVersionStr)) {
-			throw new JadxRuntimeException("Can't install plugin, required version: \"" + reqVersionStr + '\"'
-					+ " is not compatible with current jadx version: " + Jadx.getVersion());
+			throw new PluginNotCompatibleException(reqVersionStr, Jadx.getVersion());
 		}
 		String pluginId = metadata.getPluginId();
 		if (session.pluginIdStack.contains(pluginId)) {
@@ -456,7 +515,7 @@ public class JadxPluginsTools {
 	private void ensureDependencyInstalled(String dep, JadxPluginMetadata parentMeta, InstallSession session) {
 		boolean isLocationId = dep.indexOf(':') > 0;
 		if (isLocationId) {
-			ensureLocationDependencyInstalled(dep, session);
+			ensureLocationDependencyInstalled(dep, parentMeta, session);
 			return;
 		}
 		String pluginId = parentMeta.getPluginId();
@@ -483,6 +542,7 @@ public class JadxPluginsTools {
 		if (depLocation == null) {
 			throw new JadxRuntimeException("Failed to find dependency plugin '" + dep + "' for plugin '" + pluginId + '\'');
 		}
+		confirmDependency(parentMeta, dep, depLocation, session);
 		LOG.info("Installing dependency plugin '{}' ({}) for '{}'", dep, depLocation, pluginId);
 		JadxPluginMetadata installed = installLocation(depLocation, session);
 		if (!dep.equals(installed.getPluginId())) {
@@ -491,7 +551,7 @@ public class JadxPluginsTools {
 		}
 	}
 
-	private void ensureLocationDependencyInstalled(String depLocationId, InstallSession session) {
+	private void ensureLocationDependencyInstalled(String depLocationId, JadxPluginMetadata parentMeta, InstallSession session) {
 		IJadxPluginResolver resolver = ResolversRegistry.getResolver(depLocationId);
 		if (!resolver.hasVersion(depLocationId)) {
 			JadxPluginMetadata existing = loadPluginsJson().getInstalled().stream()
@@ -503,8 +563,15 @@ public class JadxPluginsTools {
 				return;
 			}
 		}
+		confirmDependency(parentMeta, depLocationId, depLocationId, session);
 		LOG.info("Installing dependency plugin from location '{}'", depLocationId);
 		installLocation(depLocationId, session);
+	}
+
+	private static void confirmDependency(JadxPluginMetadata plugin, String dependency, String location, InstallSession session) {
+		if (!session.dependencyConfirm.confirm(plugin, dependency, location)) {
+			throw new PluginInstallCanceledException("Install canceled, dependency plugin not confirmed: " + dependency);
+		}
 	}
 
 	private void ensureInstalledMetadataSatisfied(JadxPluginMetadata metadata, InstallSession session) {
@@ -756,6 +823,7 @@ public class JadxPluginsTools {
 	}
 
 	private static final class InstallSession {
+		final IDependencyConfirm dependencyConfirm;
 		final List<JadxPluginMetadata> installedPlugins = new ArrayList<>();
 		final List<String> locationStack = new ArrayList<>();
 		final List<String> pluginIdStack = new ArrayList<>();
@@ -764,5 +832,9 @@ public class JadxPluginsTools {
 		Set<String> bundledIds;
 		@Nullable
 		Set<String> dropinIds;
+
+		InstallSession(IDependencyConfirm dependencyConfirm) {
+			this.dependencyConfirm = dependencyConfirm;
+		}
 	}
 }

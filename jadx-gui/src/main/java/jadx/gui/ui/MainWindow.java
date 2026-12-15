@@ -126,6 +126,9 @@ import jadx.gui.plugins.apiscan.ApiScanNode;
 import jadx.gui.plugins.context.TreePopupMenuEntry;
 import jadx.gui.plugins.mappings.RenameMappingsGui;
 import jadx.gui.plugins.quark.QuarkDialog;
+import jadx.gui.plugins.review.PluginInstaller;
+import jadx.gui.plugins.review.PluginReview;
+import jadx.gui.plugins.review.PluginReviewPanel;
 import jadx.gui.report.ExceptionDialog;
 import jadx.gui.report.JadxExceptionHandler;
 import jadx.gui.settings.JadxProject;
@@ -254,6 +257,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private transient JButton pluginUpdatesBtn;
 	private transient List<JadxPluginUpdate> availablePluginUpdates = Collections.emptyList();
 	private transient ProgressPanel progressPane;
+	private transient PluginReviewPanel pluginReviewPanel;
 
 	private transient IssuesPanel issuesPanel;
 	private transient @Nullable LogPanel logPanel;
@@ -264,7 +268,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private final List<ILoadListener> loadListeners = new ArrayList<>();
 	private final List<Consumer<JRoot>> treeUpdateListener = new ArrayList<>();
 	private volatile boolean loaded;
-	private boolean settingsOpen = false;
+	private transient @Nullable JadxSettingsWindow settingsWindow;
 	private boolean showUndisplayedCharsDialog;
 
 	private final ShortcutsController shortcutsController;
@@ -325,6 +329,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 			docking.restoreLayout();
 		}
 		UiUtils.bgRun(guiPluginsManager::load);
+		UiUtils.bgRun(PluginInstaller::deleteReviewFiles);
 		processCommandLineArgs();
 	}
 
@@ -639,6 +644,17 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 	public void open(Path path) {
 		open(Collections.singletonList(path), UiUtils.EMPTY_RUNNABLE);
+	}
+
+	public void openPluginReview(PluginReview review) {
+		saveAll();
+		if (!ensureProjectIsSaved()) {
+			return;
+		}
+		open(Collections.singletonList(review.getFile()), () -> {
+			project.setPluginReview(review);
+			UiUtils.uiRun(pluginReviewPanel::update);
+		});
 	}
 
 	public void open(List<Path> paths) {
@@ -1677,6 +1693,11 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 		progressPane = new ProgressPanel(this, true);
 		issuesPanel = new IssuesPanel(this);
+		pluginReviewPanel = new PluginReviewPanel(this);
+		addLoadListener(loaded -> {
+			pluginReviewPanel.update();
+			return false;
+		});
 
 		treeFilterField = new JTextField();
 		TextStandardActions.attach(treeFilterField);
@@ -1704,6 +1725,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 		JPanel bottomPane = new JPanel(new BorderLayout());
 		bottomPane.add(issuesPanel, BorderLayout.PAGE_START);
+		bottomPane.add(pluginReviewPanel, BorderLayout.CENTER);
 		bottomPane.add(progressPane, BorderLayout.PAGE_END);
 
 		leftPane.add(filterPanel, BorderLayout.PAGE_START);
@@ -1764,23 +1786,32 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	private void openSettings(@Nullable String navigateTo) {
-		settingsOpen = true;
-
-		JadxSettingsWindow settingsWindow = new JadxSettingsWindow(MainWindow.this, settings);
-		settingsWindow.addWindowListener(new WindowAdapter() {
+		JadxSettingsWindow window = new JadxSettingsWindow(MainWindow.this, settings);
+		settingsWindow = window;
+		window.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosed(WindowEvent e) {
-				settingsOpen = false;
+				settingsWindow = null;
 			}
 		});
 		if (navigateTo != null) {
-			settingsWindow.activatePage(navigateTo);
+			window.activatePage(navigateTo);
 		}
-		settingsWindow.setVisible(true);
+		window.setVisible(true);
 	}
 
 	public boolean isSettingsOpen() {
-		return settingsOpen;
+		return settingsWindow != null;
+	}
+
+	/**
+	 * Close settings window without saving changes
+	 */
+	public void closeSettings() {
+		JadxSettingsWindow window = settingsWindow;
+		if (window != null) {
+			window.cancel();
+		}
 	}
 
 	public void loadSettings() {
