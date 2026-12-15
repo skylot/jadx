@@ -141,6 +141,12 @@ class PluginApiScanTest {
 	}
 
 	private JadxArgs buildArgs(List<String> src, boolean addServiceFile) throws Exception {
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(buildJar(src, addServiceFile).toFile());
+		return args;
+	}
+
+	private Path buildJar(List<String> src, boolean addServiceFile) throws Exception {
 		Path srcFile = tempDir.resolve("src/evil/EvilPlugin.java");
 		Files.createDirectories(srcFile.getParent());
 		Files.write(srcFile, src);
@@ -163,8 +169,6 @@ class PluginApiScanTest {
 				out.closeEntry();
 			}
 		}
-		JadxArgs args = new JadxArgs();
-		args.setInputFile(jar.toFile());
-		return args;
+		return jar;
 	}
 }
