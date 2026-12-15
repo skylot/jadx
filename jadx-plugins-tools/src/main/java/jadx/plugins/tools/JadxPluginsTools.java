@@ -457,8 +457,7 @@ public class JadxPluginsTools {
 	private void installMetadata(JadxPluginMetadata metadata, InstallSession session, String activeLocation) {
 		String reqVersionStr = metadata.getRequiredJadxVersion();
 		if (!VerifyRequiredVersion.isJadxCompatible(reqVersionStr)) {
-			throw new JadxRuntimeException("Can't install plugin, required version: \"" + reqVersionStr + '\"'
-					+ " is not compatible with current jadx version: " + Jadx.getVersion());
+			throw new PluginNotCompatibleException(reqVersionStr, Jadx.getVersion());
 		}
 		String pluginId = metadata.getPluginId();
 		if (session.pluginIdStack.contains(pluginId)) {
