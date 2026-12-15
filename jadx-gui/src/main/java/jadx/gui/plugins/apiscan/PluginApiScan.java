@@ -26,6 +26,7 @@ import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
 import jadx.zip.IZipEntry;
 import jadx.zip.ZipContent;
+import jadx.zip.ZipReader;
 
 /**
  * Scan opened jadx plugin for dangerous API usage to help with plugin code review
@@ -49,20 +50,26 @@ public class PluginApiScan implements JadxPlugin {
 	 */
 	private static @Nullable List<String> getPluginEntryClasses(JadxDecompiler decompiler) {
 		List<File> inputFiles = decompiler.getArgs().getInputFiles();
-		if (inputFiles.size() == 1) {
-			File inputFile = inputFiles.get(0);
-			if (inputFile.getName().toLowerCase(Locale.ROOT).endsWith(".jar")) {
-				try (ZipContent jar = decompiler.getZipReader().open(inputFile)) {
-					IZipEntry serviceFile = jar.searchEntry(PLUGIN_SERVICE_FILE);
-					if (serviceFile != null) {
-						return parseServiceFile(serviceFile);
-					}
-				} catch (IOException e) {
-					LOG.warn("Failed to load input jar: {}", inputFile, e);
-				}
+		if (inputFiles.size() != 1) {
+			return null;
+		}
+		File inputFile = inputFiles.get(0);
+		String fileName = inputFile.getName().toLowerCase(Locale.ROOT);
+		try {
+			if (fileName.endsWith(".jar")) {
+				return searchServiceFile(decompiler.getZipReader(), inputFile);
 			}
+		} catch (IOException e) {
+			LOG.warn("Failed to load input file: {}", inputFile, e);
 		}
 		return null;
+	}
+
+	private static @Nullable List<String> searchServiceFile(ZipReader zipReader, File jarFile) throws IOException {
+		try (ZipContent jar = zipReader.open(jarFile)) {
+			IZipEntry serviceFile = jar.searchEntry(PLUGIN_SERVICE_FILE);
+			return serviceFile != null ? parseServiceFile(serviceFile) : null;
+		}
 	}
 
 	private static List<String> parseServiceFile(IZipEntry serviceFile) {
