@@ -222,8 +222,8 @@ public class TabbedPane implements ITabStatesListener, DockingListener {
 			selectTab(panel);
 		}
 		ClassCodeContentPanel codePane = (ClassCodeContentPanel) panel;
-		codePane.showSmaliPane();
-		SmaliArea smaliArea = (SmaliArea) codePane.getSmaliCodeArea();
+		codePane.showBytecodePane();
+		SmaliArea smaliArea = (SmaliArea) codePane.getBytecodeCodeArea();
 		if (debugMode) {
 			smaliArea.scrollToDebugPos(pos);
 		}
