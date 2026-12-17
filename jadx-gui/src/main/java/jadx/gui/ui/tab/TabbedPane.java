@@ -224,6 +224,19 @@ public class TabbedPane implements ITabStatesListener, DockingListener {
 		ClassCodeContentPanel codePane = (ClassCodeContentPanel) panel;
 		codePane.showBytecodePane();
 		SmaliArea smaliArea = (SmaliArea) codePane.getBytecodeCodeArea();
+		if (smaliArea.isLoaded()) {
+			scrollToSmaliPos(smaliArea, pos, debugMode);
+		} else {
+			// new tab: code is still loading, queue after it
+			mainWindow.getBackgroundExecutor().execute(new SilentTask(
+					() -> UiUtils.uiRun(() -> scrollToSmaliPos(smaliArea, pos, debugMode))));
+		}
+	}
+
+	private static void scrollToSmaliPos(SmaliArea smaliArea, int pos, boolean debugMode) {
+		if (smaliArea.isDisposed()) {
+			return;
+		}
 		if (debugMode) {
 			smaliArea.scrollToDebugPos(pos);
 		}
