@@ -7,6 +7,7 @@ import java.util.Set;
 import org.jetbrains.annotations.Nullable;
 
 import jadx.gui.JadxWrapper;
+import jadx.gui.device.debugger.DbgUtils;
 import jadx.gui.ui.dialog.SearchDialog;
 import jadx.gui.utils.pkgs.PackageHelper;
 
@@ -35,6 +36,7 @@ public class CacheObject {
 		lastSearchOptions = new HashMap<>();
 		lastSearchPackage = null;
 		fullDecompilationFinished = false;
+		DbgUtils.resetSmaliCache();
 	}
 
 	@Nullable
