@@ -201,10 +201,12 @@ runtime {
 	addModules(
 		"java.desktop",
 		"java.naming",
+		"java.net.http",
 		"java.xml",
 		// needed for "https" protocol to download plugins and updates
 		"jdk.crypto.cryptoki",
 		"jdk.accessibility",
+		"jdk.httpserver",
 	)
 	jpackage {
 		val os = DefaultNativePlatform.getCurrentOperatingSystem()
