@@ -127,6 +127,11 @@ public class JavaClassData implements IClassData {
 	}
 
 	@Override
+	public @Nullable String getClassVersion() {
+		return getJavaVersion();
+	}
+
+	@Override
 	public String getInputFileName() {
 		return this.clsReader.getFileName();
 	}
