@@ -1,6 +1,7 @@
 package jadx.gui.plugins.context;
 
 import java.awt.Container;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -18,6 +19,8 @@ import org.slf4j.LoggerFactory;
 import jadx.api.JadxDecompiler;
 import jadx.api.JavaClass;
 import jadx.api.JavaNode;
+import jadx.api.data.ICodeComment;
+import jadx.api.data.impl.JadxCodeComment;
 import jadx.api.gui.IMainWindow;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
@@ -39,6 +42,7 @@ import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.codearea.AbstractCodeArea;
 import jadx.gui.ui.codearea.AbstractCodeContentPanel;
 import jadx.gui.ui.codearea.CodeArea;
+import jadx.gui.ui.dialog.CommentDialog;
 import jadx.gui.ui.dialog.UsageDialog;
 import jadx.gui.ui.panel.ContentPanel;
 import jadx.gui.utils.IconsCache;
@@ -286,6 +290,44 @@ public class GuiPluginContext implements JadxGuiContextExt {
 		}
 		IJadxEvents events = commonContext.getMainWindow().events();
 		events.send(new NodeRenamedByUser(nodeRef, "", newName));
+	}
+
+	@Override
+	public void setComment(ICodeComment comment) {
+		Objects.requireNonNull(comment, "comment");
+		String text = comment.getComment();
+		if (text == null || text.trim().isEmpty()) {
+			removeComment(comment);
+			return;
+		}
+		ICodeComment saved = new JadxCodeComment(comment.getNodeRef(), comment.getCodeRef(), text.trim(), comment.getStyle());
+		CommentDialog.updateCommentsData(commonContext.getMainWindow(), list -> {
+			list.removeIf(c -> sameCommentTarget(c, saved));
+			list.add(saved);
+		});
+		refreshActiveCodeArea();
+	}
+
+	@Override
+	public void removeComment(ICodeComment comment) {
+		Objects.requireNonNull(comment, "comment");
+		CommentDialog.updateCommentsData(commonContext.getMainWindow(),
+				list -> list.removeIf(c -> sameCommentTarget(c, comment)));
+		refreshActiveCodeArea();
+	}
+
+	private static boolean sameCommentTarget(ICodeComment first, ICodeComment second) {
+		return Objects.equals(first.getNodeRef(), second.getNodeRef())
+				&& Objects.equals(first.getCodeRef(), second.getCodeRef());
+	}
+
+	private void refreshActiveCodeArea() {
+		UiUtils.uiRun(() -> {
+			CodeArea codeArea = getCodeArea();
+			if (codeArea != null) {
+				codeArea.backgroundRefreshClass();
+			}
+		});
 	}
 
 	private static void verifyGlobalOptions(JadxPluginOptions options) {

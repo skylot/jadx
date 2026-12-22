@@ -4,6 +4,7 @@ import java.util.function.Supplier;
 
 import javax.swing.JComponent;
 
+import jadx.api.data.ICodeComment;
 import jadx.api.gui.IMainWindow;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
@@ -32,4 +33,15 @@ public interface JadxGuiContextExt extends JadxGuiContext {
 	 * @param content panel content, created on first show
 	 */
 	JadxDockable addDockable(DockableOptions options, Supplier<JComponent> content);
+
+	/**
+	 * Add or update a user comment saved in the project.
+	 * Uses the same persistence and refresh path as the GUI comment dialog.
+	 */
+	void setComment(ICodeComment comment);
+
+	/**
+	 * Remove a user comment matching the given comment's node and code references.
+	 */
+	void removeComment(ICodeComment comment);
 }
