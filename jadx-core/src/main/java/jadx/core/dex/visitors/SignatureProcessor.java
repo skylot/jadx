@@ -53,6 +53,7 @@ public class SignatureProcessor extends AbstractVisitor {
 			List<ArgType> interfaces = processInterfaces(cls, sp.consumeTypeList());
 			List<ArgType> resultGenerics = fixTypeParamDeclarations(cls, generics, superClass, interfaces);
 			cls.updateGenericClsData(resultGenerics, superClass, interfaces);
+			root.getTypeUtils().expandTypeParametersBounds(cls);
 		} catch (Exception e) {
 			cls.addWarnComment("Failed to parse class signature: " + sp.getSignature(), e);
 		}
@@ -194,6 +195,7 @@ public class SignatureProcessor extends AbstractVisitor {
 
 			mth.updateTypeParameters(typeParameters); // apply before expand args
 			TypeUtils typeUtils = root.getTypeUtils();
+			typeUtils.expandTypeParametersBounds(mth);
 			ArgType retType = typeUtils.expandTypeVariables(mth, parsedRetType);
 			List<ArgType> argTypes = Utils.collectionMap(parsedArgTypes, t -> typeUtils.expandTypeVariables(mth, t));
 
