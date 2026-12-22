@@ -36,6 +36,7 @@ public class JavaConvertPlugin implements JadxPlugin, JadxCodeInput {
 		dexInput = context.plugins().getById(DexInputPlugin.PLUGIN_ID);
 		loader = new JavaConvertLoader(options, context);
 		context.addCodeInput(this);
+		context.getDecompiler().addCustomResourcesLoader(new AarCustomResourcesLoader(context.getZipReader()));
 	}
 
 	@Override
