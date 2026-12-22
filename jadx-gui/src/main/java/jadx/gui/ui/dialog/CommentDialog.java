@@ -30,6 +30,7 @@ import jadx.api.data.ICodeComment;
 import jadx.api.data.impl.JadxCodeComment;
 import jadx.api.data.impl.JadxCodeData;
 import jadx.gui.settings.JadxProject;
+import jadx.gui.ui.MainWindow;
 import jadx.gui.ui.codearea.CodeArea;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.TextStandardActions;
@@ -44,9 +45,9 @@ public class CommentDialog extends CommonDialog {
 		dialog.setVisible(true);
 	}
 
-	public static void updateCommentsData(CodeArea codeArea, Consumer<List<ICodeComment>> updater) {
+	public static void updateCommentsData(MainWindow mainWindow, Consumer<List<ICodeComment>> updater) {
 		try {
-			JadxProject project = codeArea.getProject();
+			JadxProject project = mainWindow.getProject();
 			JadxCodeData codeData = project.getCodeData();
 			if (codeData == null) {
 				codeData = new JadxCodeData();
@@ -56,10 +57,14 @@ public class CommentDialog extends CommonDialog {
 			Collections.sort(list);
 			codeData.setComments(list);
 			project.setCodeData(codeData);
-			codeArea.getMainWindow().getWrapper().reloadCodeData();
+			mainWindow.getWrapper().reloadCodeData();
 		} catch (Exception e) {
 			LOG.error("Comment action failed", e);
 		}
+	}
+
+	public static void updateCommentsData(CodeArea codeArea, Consumer<List<ICodeComment>> updater) {
+		updateCommentsData(codeArea.getMainWindow(), updater);
 		try {
 			// refresh code in a background thread to avoid blocking the ui
 			codeArea.backgroundRefreshClass();
