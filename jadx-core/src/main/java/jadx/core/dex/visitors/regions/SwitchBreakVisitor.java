@@ -20,6 +20,7 @@ import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.regions.SwitchRegion;
+import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.dex.visitors.JadxVisitor;
 import jadx.core.dex.visitors.regions.maker.SwitchRegionMaker;
@@ -82,6 +83,7 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 					return;
 				}
 			}
+			boolean insideLoop = isInsideLoop(region);
 			List<IContainer> branches = ((IBranchRegion) region).getBranches();
 			boolean removeCommonBreak = true; // all branches contain exit insns, common break is unreachable
 			List<BlockParentContainer> forBreakRemove = new ArrayList<>();
@@ -95,7 +97,7 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 					return;
 				}
 				InsnNode lastInsn = last.getInsn();
-				if (lastInsn.getType() == InsnType.BREAK) {
+				if (lastInsn.getType() == InsnType.BREAK && !insideLoop) {
 					IBlock block = last.getBlock();
 					IContainer parent = RegionUtils.getBlockContainer(branch, block);
 					forBreakRemove.add(new BlockParentContainer(parent, block));
@@ -120,6 +122,20 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 			if (removeCommonBreak && lastParentBlock != null) {
 				removeBreak(lastParentBlock, parentRegion);
 			}
+		}
+
+		/**
+		 * 'break' in a loop nested in current switch belongs to that loop and can't be extracted
+		 */
+		private boolean isInsideLoop(IRegion region) {
+			IRegion parent = region.getParent();
+			while (parent != null && parent != currentSwitch) {
+				if (parent instanceof LoopRegion) {
+					return true;
+				}
+				parent = parent.getParent();
+			}
+			return false;
 		}
 	}
 
