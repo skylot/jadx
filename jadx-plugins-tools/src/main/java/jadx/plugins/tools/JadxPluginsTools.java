@@ -131,6 +131,13 @@ public class JadxPluginsTools {
 			fillMetadata(pluginMetadata);
 			if (verifyRequiredVersion.isCompatible(pluginMetadata.getRequiredJadxVersion())) {
 				installMetadata(pluginMetadata, session, locationId);
+				if (!rejectedVersions.isEmpty()) {
+					String installedVersion = Utils.getOrElse(pluginMetadata.getVersion(), "unknown");
+					LOG.warn("Installed compatible plugin version '{}' for '{}' (current jadx version: {})."
+							+ " Skipped incompatible newer versions:\n{}",
+							installedVersion, pluginMetadata.getPluginId(), verifyRequiredVersion.getJadxVersion(),
+							String.join("\n", rejectedVersions));
+				}
 				return pluginMetadata;
 			}
 			String pluginVersion = Utils.getOrElse(pluginMetadata.getVersion(), "unknown");

@@ -47,6 +47,11 @@ public class InstalledPluginNode extends BasePluginListNode {
 	}
 
 	@Override
+	public @Nullable String getRequiredJadxVersion() {
+		return metadata.getRequiredJadxVersion();
+	}
+
+	@Override
 	public boolean isDisabled() {
 		return metadata.isDisabled();
 	}
