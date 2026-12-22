@@ -37,6 +37,11 @@ public class LoadedPluginNode extends BasePluginListNode {
 	}
 
 	@Override
+	public @Nullable String getRequiredJadxVersion() {
+		return plugin.getPluginInfo().getRequiredJadxVersion();
+	}
+
+	@Override
 	public String toString() {
 		return plugin.getPluginInfo().getName();
 	}
