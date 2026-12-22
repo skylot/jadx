@@ -35,6 +35,7 @@ import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.core.utils.files.FileUtils;
 import jadx.gui.cache.manager.CacheManager;
 import jadx.gui.plugins.context.CommonGuiPluginsContext;
+import jadx.gui.plugins.review.PluginReview;
 import jadx.gui.settings.data.ProjectData;
 import jadx.gui.settings.data.SaveOptionEnum;
 import jadx.gui.settings.data.TabViewState;
@@ -64,6 +65,9 @@ public class JadxProject {
 
 	private transient boolean initial = true;
 	private transient boolean saved;
+
+	// not saved, so a shared project file can't offer a plugin install
+	private transient @Nullable PluginReview pluginReview;
 
 	private final ProjectData data;
 
@@ -318,6 +322,14 @@ public class JadxProject {
 
 	public boolean isInitial() {
 		return initial;
+	}
+
+	public @Nullable PluginReview getPluginReview() {
+		return pluginReview;
+	}
+
+	public void setPluginReview(@Nullable PluginReview pluginReview) {
+		this.pluginReview = pluginReview;
 	}
 
 	public void saveAs(Path path) {
