@@ -182,6 +182,10 @@ public class CodeGenUtils {
 					return;
 				}
 				addJadxComment(code, CommentsLevel.INFO, "loaded from: " + inputFileName);
+				String classVersion = cls.getClsData().getClassVersion();
+				if (classVersion != null) {
+					addJadxComment(code, CommentsLevel.INFO, "class version: " + classVersion);
+				}
 			}
 		}
 	}

@@ -27,4 +27,11 @@ public interface IClassData {
 	List<IJadxAttribute> getAttributes();
 
 	String getDisassembledCode();
+
+	/**
+	 * Optional input class format version string (e.g. "Java 8 (52.0)").
+	 */
+	default @Nullable String getClassVersion() {
+		return null;
+	}
 }
