@@ -1,6 +1,12 @@
 package jadx.gui.plugins.context;
 
 import java.awt.Container;
+import java.util.Collections;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -22,6 +28,7 @@ import jadx.api.gui.IMainWindow;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
 import jadx.api.gui.plugins.JadxGuiContextExt;
+import jadx.api.gui.task.TaskProgress;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.plugins.events.IJadxEvents;
@@ -31,9 +38,15 @@ import jadx.api.plugins.gui.JadxGuiSettings;
 import jadx.api.plugins.options.JadxPluginOptions;
 import jadx.api.plugins.options.OptionDescription;
 import jadx.api.plugins.options.OptionFlag;
+import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.core.plugins.PluginContext;
 import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.exceptions.JadxRuntimeException;
+import jadx.core.utils.tasks.TaskExecutor;
+import jadx.gui.jobs.IBackgroundTask;
+import jadx.gui.jobs.ITaskInfo;
+import jadx.gui.jobs.ITaskProgress;
+import jadx.gui.jobs.TaskStatus;
 import jadx.gui.settings.data.ITabStatePersist;
 import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.codearea.AbstractCodeArea;
@@ -132,6 +145,107 @@ public class GuiPluginContext implements JadxGuiContextExt {
 	@Override
 	public JadxDockable addDockable(DockableOptions options, Supplier<JComponent> content) {
 		return commonContext.addDockable(registry, getPluginId(), options, content);
+	}
+
+	@Override
+	public <T> CompletableFuture<T> runBackgroundTask(String title, Function<TaskProgress, T> task) {
+		Objects.requireNonNull(title, "title");
+		Objects.requireNonNull(task, "task");
+		AtomicBoolean canceled = new AtomicBoolean(false);
+		AtomicLong progressCurrent = new AtomicLong(0);
+		AtomicLong progressTotal = new AtomicLong(1);
+		AtomicReference<T> resultRef = new AtomicReference<>();
+		AtomicReference<Throwable> errorRef = new AtomicReference<>();
+		CompletableFuture<T> future = new CompletableFuture<T>() {
+			@Override
+			public boolean cancel(boolean mayInterruptIfRunning) {
+				canceled.set(true);
+				return super.cancel(mayInterruptIfRunning);
+			}
+		};
+		TaskProgress progress = new TaskProgress() {
+			@Override
+			public boolean isCanceled() {
+				return canceled.get() || Thread.currentThread().isInterrupted();
+			}
+
+			@Override
+			public void setProgress(long current, long total) {
+				progressCurrent.set(Math.max(0, current));
+				progressTotal.set(Math.max(1, total));
+			}
+		};
+		ITaskProgress taskProgress = new ITaskProgress() {
+			@Override
+			public int progress() {
+				return (int) Math.min(Integer.MAX_VALUE, progressCurrent.get());
+			}
+
+			@Override
+			public int total() {
+				return (int) Math.min(Integer.MAX_VALUE, progressTotal.get());
+			}
+		};
+		IBackgroundTask bgTask = new IBackgroundTask() {
+			@Override
+			public String getTitle() {
+				return title;
+			}
+
+			@Override
+			public ITaskExecutor scheduleTasks() {
+				TaskExecutor executor = new TaskExecutor();
+				executor.addParallelTasks(Collections.singletonList(() -> {
+					try {
+						if (!progress.isCanceled()) {
+							resultRef.set(task.apply(progress));
+						}
+					} catch (Throwable t) {
+						errorRef.set(t);
+					}
+				}));
+				return executor;
+			}
+
+			@Override
+			public void onDone(ITaskInfo taskInfo) {
+				Throwable err = errorRef.get();
+				if (err != null) {
+					future.completeExceptionally(err);
+				} else if (canceled.get() || taskInfo.getStatus() != TaskStatus.COMPLETE) {
+					future.cancel(false);
+				} else {
+					future.complete(resultRef.get());
+				}
+			}
+
+			@Override
+			public boolean canBeCanceled() {
+				return true;
+			}
+
+			@Override
+			public boolean checkMemoryUsage() {
+				return true;
+			}
+
+			@Override
+			public boolean isCanceled() {
+				return canceled.get();
+			}
+
+			@Override
+			public void cancel() {
+				canceled.set(true);
+			}
+
+			@Override
+			public ITaskProgress getTaskProgress() {
+				return taskProgress;
+			}
+		};
+		commonContext.getMainWindow().getBackgroundExecutor().execute(bgTask);
+		return future;
 	}
 
 	@Override
