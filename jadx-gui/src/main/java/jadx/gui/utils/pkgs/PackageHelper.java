@@ -58,19 +58,50 @@ public class PackageHelper {
 		Set<String> added = new HashSet<>();
 		do {
 			JPackage jPkg = pkgInfoMap.get(pkgInfo);
-			if (jPkg != null && !jPkg.isSynthetic()) {
-				JavaPackage javaPkg = jPkg.getPkg();
-				if (!javaPkg.isDefault()) {
-					JRenamePackage renamePkg = new JRenamePackage(javaPkg,
-							javaPkg.getRawFullName(), javaPkg.getFullName(), javaPkg.getName());
-					if (added.add(javaPkg.getFullName())) {
-						list.add(renamePkg);
+			if (jPkg != null) {
+				if (jPkg.isSynthetic()) {
+					String fullName = pkgInfo.getFullName();
+					if (!fullName.isEmpty() && added.add(fullName)) {
+						List<JavaPackage> affectedPkgs = collectAffectedPackages(jPkg, fullName);
+						if (!affectedPkgs.isEmpty()) {
+							list.add(new JRenamePackage(jPkg.getPkg(), fullName, fullName, pkgInfo.getName(), affectedPkgs));
+						}
+					}
+				} else {
+					JavaPackage javaPkg = jPkg.getPkg();
+					if (!javaPkg.isDefault()) {
+						JRenamePackage renamePkg = new JRenamePackage(javaPkg,
+								javaPkg.getRawFullName(), javaPkg.getFullName(), javaPkg.getName());
+						if (added.add(javaPkg.getFullName())) {
+							list.add(renamePkg);
+						}
 					}
 				}
 			}
 			pkgInfo = pkgInfo.getParentPkg();
 		} while (pkgInfo != null);
 		return list;
+	}
+
+	private static List<JavaPackage> collectAffectedPackages(JPackage syntheticPkg, String prefix) {
+		List<JavaPackage> result = new ArrayList<>();
+		Set<String> seenRaw = new HashSet<>();
+		collectAffectedPackages(syntheticPkg, prefix, result, seenRaw);
+		return result;
+	}
+
+	private static void collectAffectedPackages(JPackage pkg, String prefix,
+			List<JavaPackage> result, Set<String> seenRaw) {
+		for (JPackage sub : pkg.getSubPackages()) {
+			if (sub.isSynthetic()) {
+				collectAffectedPackages(sub, prefix, result, seenRaw);
+			} else {
+				JavaPackage javaPkg = sub.getPkg();
+				if (isPkgMatch(javaPkg.getFullName(), prefix) && seenRaw.add(javaPkg.getRawFullName())) {
+					result.add(javaPkg);
+				}
+			}
+		}
 	}
 
 	private List<JPackage> prepareFlatPackages() {
