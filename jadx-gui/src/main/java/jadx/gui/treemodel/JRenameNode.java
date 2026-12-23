@@ -27,6 +27,16 @@ public interface JRenameNode {
 
 	ICodeRename buildCodeRename(String newName, Set<ICodeRename> renames);
 
+	default void applyRename(String newName, boolean reset, Set<ICodeRename> renames) {
+		ICodeRename rename = buildCodeRename(newName, renames);
+		renames.remove(rename);
+		if (reset || newName.isEmpty()) {
+			removeAlias();
+		} else {
+			renames.add(rename);
+		}
+	}
+
 	boolean isValidName(String newName);
 
 	void removeAlias();

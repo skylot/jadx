@@ -87,13 +87,7 @@ public class RenameService {
 	}
 
 	private void processRename(JRenameNode node, NodeRenamedByUser event, Set<ICodeRename> renames) {
-		ICodeRename rename = node.buildCodeRename(event.getNewName(), renames);
-		renames.remove(rename);
-		if (event.isResetName() || event.getNewName().isEmpty()) {
-			node.removeAlias();
-		} else {
-			renames.add(rename);
-		}
+		node.applyRename(event.getNewName(), event.isResetName(), renames);
 	}
 
 	private void updateCodeRenames(Consumer<Set<ICodeRename>> updater) {
