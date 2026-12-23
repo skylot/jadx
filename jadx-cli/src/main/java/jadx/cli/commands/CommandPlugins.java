@@ -1,9 +1,21 @@
 package jadx.cli.commands;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.Parameter;
@@ -21,6 +33,9 @@ import jadx.plugins.tools.data.JadxPluginUpdate;
 
 @Parameters(commandDescription = "manage jadx plugins")
 public class CommandPlugins implements ICommand {
+	private static final Logger LOG = LoggerFactory.getLogger(CommandPlugins.class);
+
+	private static final String INSTALL_WARNING = "Only install plugins you trust. Missing plugins they depend on are installed too.";
 
 	@Parameter(names = { "-i", "--install" }, description = "install plugin with locationId", defaultValueDescription = "<locationId>")
 	protected String install;
@@ -56,8 +71,23 @@ public class CommandPlugins implements ICommand {
 	)
 	protected String listVersions;
 
+	@Parameter(names = { "-y", "--yes" }, description = "answer yes to confirmation questions")
+	protected boolean yes;
+
 	@Parameter(names = { "-h", "--help" }, description = "print this help", help = true)
 	protected boolean printHelp = false;
+
+	private final Supplier<JadxPluginsTools> pluginsTools;
+	private final InputStream input;
+
+	public CommandPlugins() {
+		this(JadxPluginsTools::getInstance, System.in);
+	}
+
+	CommandPlugins(Supplier<JadxPluginsTools> pluginsTools, InputStream input) {
+		this.pluginsTools = pluginsTools;
+		this.input = input;
+	}
 
 	@Override
 	public String name() {
@@ -88,24 +118,16 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (uninstall != null) {
-			boolean uninstalled = JadxPluginsTools.getInstance().uninstall(uninstall);
+			boolean uninstalled = pluginsTools.get().uninstall(uninstall);
 			System.out.println(uninstalled ? "Uninstalled" : "Plugin not found");
 			return;
 		}
 		if (update) {
-			List<JadxPluginUpdate> updates = JadxPluginsTools.getInstance().updateAll();
-			if (updates.isEmpty()) {
-				System.out.println("No updates");
-			} else {
-				System.out.println("Installed updates: " + updates.size());
-				for (JadxPluginUpdate update : updates) {
-					System.out.println("  " + update.getPluginId() + ": " + update.getOldVersion() + " -> " + update.getNewVersion());
-				}
-			}
+			updatePlugins();
 			return;
 		}
 		if (list) {
-			printPlugins(JadxPluginsTools.getInstance().getInstalled());
+			printPlugins(pluginsTools.get().getInstalled());
 			return;
 		}
 		if (listAll) {
@@ -127,7 +149,7 @@ public class CommandPlugins implements ICommand {
 		}
 
 		if (disable != null) {
-			if (JadxPluginsTools.getInstance().changeDisabledStatus(disable, true)) {
+			if (pluginsTools.get().changeDisabledStatus(disable, true)) {
 				System.out.println("Plugin '" + disable + "' disabled.");
 			} else {
 				System.out.println("Plugin '" + disable + "' already disabled.");
@@ -135,7 +157,7 @@ public class CommandPlugins implements ICommand {
 			return;
 		}
 		if (enable != null) {
-			if (JadxPluginsTools.getInstance().changeDisabledStatus(enable, false)) {
+			if (pluginsTools.get().changeDisabledStatus(enable, false)) {
 				System.out.println("Plugin '" + enable + "' enabled.");
 			} else {
 				System.out.println("Plugin '" + enable + "' already enabled.");
@@ -163,8 +185,12 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void printVersions(String locationId, int limit) {
+		if (!confirm("Listing versions downloads and loads up to " + limit + " releases of this plugin.",
+				"Load versions of plugin from " + locationId + '?')) {
+			return;
+		}
 		System.out.println("Loading ...");
-		List<JadxPluginMetadata> versions = JadxPluginsTools.getInstance().getVersionsByLocation(locationId, 1, limit);
+		List<JadxPluginMetadata> versions = pluginsTools.get().getVersionsByLocation(locationId, 1, limit);
 		if (versions.isEmpty()) {
 			System.out.println("No versions found");
 			return;
@@ -182,12 +208,12 @@ public class CommandPlugins implements ICommand {
 		}
 	}
 
-	private static void printAllPlugins() {
-		List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().getInstalled();
+	private void printAllPlugins() {
+		List<JadxPluginMetadata> installed = pluginsTools.get().getInstalled();
 		printPlugins(installed);
 		Set<String> installedSet = installed.stream().map(JadxPluginMetadata::getPluginId).collect(Collectors.toSet());
 
-		List<JadxPluginInfo> plugins = JadxPluginsTools.getInstance().getAllPluginsInfo();
+		List<JadxPluginInfo> plugins = pluginsTools.get().getAllPluginsInfo();
 		System.out.println("Other plugins: " + plugins.size());
 		for (JadxPluginInfo plugin : plugins) {
 			if (!installedSet.contains(plugin.getPluginId())) {
@@ -212,9 +238,74 @@ public class CommandPlugins implements ICommand {
 	}
 
 	private void installPlugin(String locationId) {
-		List<JadxPluginMetadata> plugins = JadxPluginsTools.getInstance().installPlugins(locationId);
+		if (!confirm(INSTALL_WARNING, "Install plugin from " + locationId + '?')) {
+			return;
+		}
+		List<JadxPluginMetadata> plugins = pluginsTools.get().installPlugins(locationId);
 		for (JadxPluginMetadata plugin : plugins) {
 			System.out.println("Plugin installed: " + plugin.getPluginId() + ":" + plugin.getVersion());
+		}
+	}
+
+	private void updatePlugins() {
+		JadxPluginsTools tools = pluginsTools.get();
+		List<JadxPluginUpdate> available = tools.checkUpdates();
+		if (available.isEmpty()) {
+			System.out.println("No updates");
+			return;
+		}
+		System.out.println("Available updates: " + available.size());
+		printUpdates(available);
+		if (!confirm(INSTALL_WARNING, "Install these updates?")) {
+			return;
+		}
+		List<JadxPluginUpdate> installed = new ArrayList<>(available.size());
+		for (JadxPluginUpdate update : available) {
+			try {
+				tools.update(update.getPluginId()).ifPresent(installed::add);
+			} catch (Exception e) {
+				LOG.warn("Failed to update plugin: {}", update.getPluginId(), e);
+			}
+		}
+		System.out.println("Installed updates: " + installed.size());
+		printUpdates(installed);
+	}
+
+	private static void printUpdates(List<JadxPluginUpdate> updates) {
+		for (JadxPluginUpdate update : updates) {
+			System.out.println("  " + update.getPluginId() + ": " + update.getOldVersion() + " -> " + update.getNewVersion());
+		}
+	}
+
+	private boolean confirm(String details, String question) {
+		System.out.println("Warning: plugins can run any code on your computer with the same rights as jadx.");
+		System.out.println(details);
+		if (yes) {
+			return true;
+		}
+		System.out.print(question + " [y/N] ");
+		System.out.flush();
+		String answer = readAnswer();
+		if (answer == null) {
+			System.out.println();
+			System.out.println("No answer, canceled. Add '--yes' to skip this question.");
+			return false;
+		}
+		String normalized = answer.trim().toLowerCase(Locale.ROOT);
+		if (normalized.equals("y") || normalized.equals("yes")) {
+			return true;
+		}
+		System.out.println("Canceled");
+		return false;
+	}
+
+	private @Nullable String readAnswer() {
+		try {
+			// don't close: it would close System.in
+			BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+			return reader.readLine();
+		} catch (IOException e) {
+			return null;
 		}
 	}
 }

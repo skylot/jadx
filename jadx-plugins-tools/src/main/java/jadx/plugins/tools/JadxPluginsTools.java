@@ -191,24 +191,6 @@ public class JadxPluginsTools {
 		return Optional.of(new JadxPluginUpdate(plugin, newVersion));
 	}
 
-	public List<JadxPluginUpdate> updateAll() {
-		JadxInstalledPlugins plugins = loadPluginsJson();
-		List<JadxPluginMetadata> snapshot = new ArrayList<>(plugins.getInstalled());
-		List<JadxPluginUpdate> updates = new ArrayList<>(snapshot.size());
-		for (JadxPluginMetadata plugin : snapshot) {
-			JadxPluginMetadata newVersion = null;
-			try {
-				newVersion = update(plugin);
-			} catch (Exception e) {
-				LOG.warn("Failed to update plugin: {}", plugin.getPluginId(), e);
-			}
-			if (newVersion != null) {
-				updates.add(new JadxPluginUpdate(plugin, newVersion));
-			}
-		}
-		return updates;
-	}
-
 	public Optional<JadxPluginUpdate> update(String pluginId) {
 		JadxInstalledPlugins plugins = loadPluginsJson();
 		JadxPluginMetadata plugin = plugins.getInstalled().stream()
