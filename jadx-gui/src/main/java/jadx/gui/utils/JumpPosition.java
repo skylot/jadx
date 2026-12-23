@@ -1,6 +1,7 @@
 package jadx.gui.utils;
 
 import jadx.core.utils.Utils;
+import jadx.gui.treemodel.CodeNode;
 import jadx.gui.treemodel.JNode;
 
 public class JumpPosition {
@@ -9,6 +10,10 @@ public class JumpPosition {
 
 	public JumpPosition(JNode node) {
 		this(node, node.getPos());
+		// A missing member definition uses zero, but a search hit can start at offset zero.
+		if (pos == 0 && this.node != node && !(node instanceof CodeNode)) {
+			pos = this.node.getPos();
+		}
 	}
 
 	public JumpPosition(JNode node, int pos) {

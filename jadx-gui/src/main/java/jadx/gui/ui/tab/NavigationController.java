@@ -39,7 +39,10 @@ public class NavigationController implements ITabStatesListener {
 			// ignore self-initiated jumps
 			return;
 		}
-		jumps.addPosition(prevPos);
+		// A nested editor can have a temporary node with no tab of its own.
+		if (prevPos != null && prevPos.getNode().hasContent()) {
+			jumps.addPosition(prevPos);
+		}
 		jumps.addPosition(newPos);
 	}
 

@@ -3,6 +3,8 @@ package jadx.gui.utils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jadx.gui.treemodel.CodeNode;
+import jadx.gui.treemodel.JClass;
 import jadx.gui.treemodel.TextNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -113,6 +115,26 @@ class JumpManagerTest {
 
 		assertThat(jm.getPrev()).isNull();
 		assertThat(jm.getNext()).isNull();
+	}
+
+	@Test
+	void zeroOffsetAndMissingDefinition() {
+		JClass root = new JClass(null, null, null) {
+			@Override
+			public int getPos() {
+				return 42;
+			}
+		};
+		JClass nested = new JClass(null, root, null) {
+			@Override
+			public int getPos() {
+				return 0;
+			}
+		};
+		CodeNode hit = new CodeNode(root, nested, "package example;", 0);
+		assertThat(new JumpPosition(nested).getPos()).isEqualTo(42);
+		assertThat(new JumpPosition(nested, 0).getPos()).isZero();
+		assertThat(new JumpPosition(hit).getPos()).isZero();
 	}
 
 	private JumpPosition makeJumpPos() {

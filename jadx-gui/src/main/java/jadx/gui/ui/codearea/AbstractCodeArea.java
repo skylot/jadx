@@ -484,11 +484,10 @@ public abstract class AbstractCodeArea extends RSyntaxTextArea {
 	}
 
 	public @Nullable JumpPosition getCurrentPosition() {
-		int pos = getCaretPosition();
-		if (pos == 0) {
+		if (isDisposed() || !isLoaded()) {
 			return null;
 		}
-		return new JumpPosition(node, pos);
+		return new JumpPosition(node, getCaretPosition());
 	}
 
 	public int getLineStartFor(int pos) throws BadLocationException {
