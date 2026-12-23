@@ -39,6 +39,7 @@ public class CodeAnnotationAdapter implements DataAdapter<ICodeAnnotation> {
 		map.put(AnnType.VAR_REF, VarRefAdapter.INSTANCE);
 		map.put(AnnType.OFFSET, InsnCodeOffsetAdapter.INSTANCE);
 		map.put(AnnType.END, new NodeEndAdapter());
+		map.put(AnnType.CODE_LABEL_REF, new CodeLabelRefAdapter());
 		return map;
 	}
 

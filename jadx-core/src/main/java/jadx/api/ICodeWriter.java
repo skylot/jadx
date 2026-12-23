@@ -53,6 +53,13 @@ public interface ICodeWriter {
 
 	void attachAnnotation(ICodeAnnotation obj);
 
+	/**
+	 * Attach an annotation at an earlier position if the writer supports it.
+	 */
+	@ApiStatus.Internal
+	default void attachAnnotation(ICodeAnnotation obj, int position) {
+	}
+
 	void attachLineAnnotation(ICodeAnnotation obj);
 
 	void attachSourceLine(int sourceLine);
