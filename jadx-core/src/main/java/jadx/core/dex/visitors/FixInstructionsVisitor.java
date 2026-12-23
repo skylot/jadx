@@ -1,7 +1,8 @@
 package jadx.core.dex.visitors;
 
+import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.instructions.ArithNode;
 import jadx.core.dex.instructions.ConstStringNode;
-import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.nodes.IBlock;
@@ -39,12 +40,31 @@ public class FixInstructionsVisitor extends AbstractVisitor implements IRegionVi
 	}
 
 	private void fixInsn(InsnNode insn) {
-		if (insn.getType() == InsnType.STR_CONCAT) {
-			// check if we need to insert empty string arg to force '+' to use string concatenation
-			if (forceStringConcat(insn)) {
-				insn.getArgList().add(0, InsnArg.wrapInsnIntoArg(new ConstStringNode("")));
-			}
+		switch (insn.getType()) {
+			case STR_CONCAT:
+				// check if we need to insert empty string arg to force '+' to use string concatenation
+				if (forceStringConcat(insn)) {
+					insn.getArgList().add(0, InsnArg.wrapInsnIntoArg(new ConstStringNode("")));
+				}
+				break;
+
+			case ARITH:
+				if (forceExplicitLong((ArithNode) insn)) {
+					insn.getArg(0).add(AFlag.EXPLICIT_PRIMITIVE_TYPE);
+				}
+				break;
 		}
+	}
+
+	/**
+	 * Without 'L' suffix long constant is an int, so compiler will use an int operation
+	 * if type of the second arg doesn't matter (shift) or the second arg is also a constant.
+	 */
+	private static boolean forceExplicitLong(ArithNode arith) {
+		InsnArg firstArg = arith.getArg(0);
+		return firstArg.isLiteral()
+				&& firstArg.getType() == ArgType.LONG
+				&& (arith.getOp().isShift() || arith.getArg(1).isLiteral());
 	}
 
 	private static boolean forceStringConcat(InsnNode insn) {

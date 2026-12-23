@@ -35,4 +35,15 @@ public enum ArithOp {
 				return false;
 		}
 	}
+
+	public boolean isShift() {
+		switch (this) {
+			case SHL:
+			case SHR:
+			case USHR:
+				return true;
+			default:
+				return false;
+		}
+	}
 }
