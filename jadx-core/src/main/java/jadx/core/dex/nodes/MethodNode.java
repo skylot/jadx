@@ -759,7 +759,7 @@ public class MethodNode extends NotificationAttrNode implements IMethodDetails, 
 		return this.callsSelf;
 	}
 
-	// Remove any methods from the list of used methods (calees) if this method (caller) has been
+	// Remove any methods from the list of used methods (callees) if this method (caller) has been
 	// removed from the calee's list of callers
 	private void removeInvalidMethodsUsed() {
 		methodsUsed.removeIf(methodUsed -> !methodUsed.getUseIn().contains(this));
