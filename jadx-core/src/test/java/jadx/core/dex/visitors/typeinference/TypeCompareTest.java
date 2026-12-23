@@ -178,6 +178,25 @@ public class TypeCompareTest {
 	}
 
 	@Test
+	public void compareTypeVarsWithTypeVarBounds() {
+		ArgType kType = genericType("K", EXCEPTION); // K extends Exception
+		ArgType uType = genericType("U", kType); // U extends K
+		ArgType tType = genericType("T", uType); // T extends U
+
+		check(uType, kType, TypeCompareEnum.NARROW);
+		check(tType, kType, TypeCompareEnum.NARROW);
+		check(tType, EXCEPTION, TypeCompareEnum.NARROW);
+		check(tType, STRING, TypeCompareEnum.CONFLICT);
+
+		ArgType otherType = genericType("V", kType); // V extends K
+		check(uType, otherType, TypeCompareEnum.CONFLICT);
+
+		// generics are invariant
+		ArgType listCls = object("java.util.List");
+		check(generic(listCls, uType), generic(listCls, kType), TypeCompareEnum.CONFLICT);
+	}
+
+	@Test
 	public void compareOuterGenerics() {
 		ArgType hashMapType = object("java.util.HashMap");
 		ArgType innerEntrySetType = object("EntrySet");

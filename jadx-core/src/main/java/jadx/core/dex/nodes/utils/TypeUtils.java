@@ -75,6 +75,74 @@ public class TypeUtils {
 		return type;
 	}
 
+	/**
+	 * Add missing bounds to type variables used as a bound of other type variables.
+	 * <br>
+	 * Example: in {@code <K extends Number, U extends K>} the bound of {@code U} becomes
+	 * {@code K extends Number}
+	 */
+	public void expandTypeParametersBounds(ClassNode cls) {
+		expandTypeParametersBounds(cls.getGenericTypeParameters(), getKnownTypeVarsAtClass(cls));
+	}
+
+	public void expandTypeParametersBounds(MethodNode mth) {
+		expandTypeParametersBounds(mth.getTypeParameters(), getKnownTypeVarsAtMethod(mth));
+	}
+
+	private static void expandTypeParametersBounds(List<ArgType> typeParameters, Collection<ArgType> knownTypeVars) {
+		for (ArgType typeParameter : typeParameters) {
+			ArgType bound = getTypeVarBound(typeParameter);
+			if (bound == null || isCyclicBound(typeParameter, typeParameters, knownTypeVars)) {
+				continue;
+			}
+			ArgType declaration = findTypeVar(bound.getObject(), typeParameters, knownTypeVars);
+			if (declaration != null) {
+				bound.setExtendTypes(declaration.getExtendTypes());
+			}
+		}
+	}
+
+	/**
+	 * Cyclic bounds are forbidden in Java, but can be found in a broken signature
+	 */
+	private static boolean isCyclicBound(ArgType typeVar, List<ArgType> typeParameters, Collection<ArgType> knownTypeVars) {
+		Set<String> visited = new HashSet<>();
+		ArgType current = typeVar;
+		while (current != null) {
+			if (!visited.add(current.getObject())) {
+				return true;
+			}
+			ArgType bound = getTypeVarBound(current);
+			current = bound == null ? null : findTypeVar(bound.getObject(), typeParameters, knownTypeVars);
+		}
+		return false;
+	}
+
+	/**
+	 * Type variable can be used only as a single bound
+	 */
+	private static @Nullable ArgType getTypeVarBound(ArgType typeVar) {
+		List<ArgType> extendTypes = typeVar.getExtendTypes();
+		if (extendTypes.size() == 1 && extendTypes.get(0).isGenericType()) {
+			return extendTypes.get(0);
+		}
+		return null;
+	}
+
+	private static @Nullable ArgType findTypeVar(String name, List<ArgType> typeParameters, Collection<ArgType> knownTypeVars) {
+		for (ArgType typeVar : typeParameters) {
+			if (typeVar.getObject().equals(name)) {
+				return typeVar;
+			}
+		}
+		for (ArgType typeVar : knownTypeVars) {
+			if (typeVar.getObject().equals(name)) {
+				return typeVar;
+			}
+		}
+		return null;
+	}
+
 	private void expandTypeVar(NotificationAttrNode node, ArgType type, Collection<ArgType> typeVars) {
 		if (typeVars.isEmpty()) {
 			return;

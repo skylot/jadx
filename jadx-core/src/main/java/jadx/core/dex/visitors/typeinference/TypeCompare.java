@@ -163,6 +163,12 @@ public class TypeCompare {
 		boolean firstGenericType = first.isGenericType();
 		boolean secondGenericType = second.isGenericType();
 		if (firstGenericType && secondGenericType && !objectsEquals) {
+			if (isExtendsTypeVariable(first, second)) {
+				return NARROW;
+			}
+			if (isExtendsTypeVariable(second, first)) {
+				return WIDER;
+			}
 			return CONFLICT;
 		}
 		boolean firstGeneric = first.isGeneric();
@@ -208,7 +214,7 @@ public class TypeCompare {
 				int len = firstGenericTypes.size();
 				if (len == secondGenericTypes.size()) {
 					for (int i = 0; i < len; i++) {
-						TypeCompareEnum res = compareTypes(firstGenericTypes.get(i), secondGenericTypes.get(i));
+						TypeCompareEnum res = compareGenericArgs(firstGenericTypes.get(i), secondGenericTypes.get(i));
 						if (res != EQUAL) {
 							return res;
 						}
@@ -230,6 +236,15 @@ public class TypeCompare {
 			return UNKNOWN;
 		}
 		return TypeCompareEnum.CONFLICT;
+	}
+
+	private TypeCompareEnum compareGenericArgs(ArgType first, ArgType second) {
+		if (first.isGenericType() && second.isGenericType()
+				&& !first.getObject().equals(second.getObject())) {
+			// generics are invariant: 'List<U>' can't be used as 'List<K>' even if 'U extends K'
+			return CONFLICT;
+		}
+		return compareTypes(first, second);
 	}
 
 	private TypeCompareEnum compareWildcardTypes(ArgType first, ArgType second) {
@@ -270,6 +285,21 @@ public class TypeCompare {
 			}
 		}
 		return NARROW;
+	}
+
+	/**
+	 * Check if type variable declared as {@code typeVar extends baseTypeVar} (directly or through other
+	 * type variables)
+	 */
+	private static boolean isExtendsTypeVariable(ArgType typeVar, ArgType baseTypeVar) {
+		for (ArgType extendType : typeVar.getExtendTypes()) {
+			if (extendType.isGenericType()
+					&& (extendType.getObject().equals(baseTypeVar.getObject())
+							|| isExtendsTypeVariable(extendType, baseTypeVar))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private TypeCompareEnum compareTypeVariables(ArgType first, ArgType second) {
