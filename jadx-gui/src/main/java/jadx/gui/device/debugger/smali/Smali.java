@@ -73,8 +73,6 @@ import static jadx.api.plugins.input.insns.Opcode.SPARSE_SWITCH_PAYLOAD;
 public class Smali {
 	private static final Logger LOG = LoggerFactory.getLogger(Smali.class);
 
-	private static SmaliInsnDecoder insnDecoder = null;
-
 	private ICodeInfo codeInfo;
 	private final Map<String, SmaliMethodNode> insnMap = new HashMap<>(); // fullRawId of method as key
 
@@ -282,9 +280,7 @@ public class Smali {
 	}
 
 	private void writeMethod(SmaliWriter smali, MethodNode methodNode, IMethodData mth, LineInfo line) {
-		if (insnDecoder == null) {
-			insnDecoder = new SmaliInsnDecoder(methodNode);
-		}
+		SmaliInsnDecoder insnDecoder = new SmaliInsnDecoder(methodNode);
 		smali.startLine().startLine(".method ");
 		writeMethodDef(smali, mth, line);
 		ICodeReader codeReader = mth.getCodeReader();
@@ -317,7 +313,7 @@ public class Smali {
 				}
 			});
 			codeReader.visitInstructions(insn -> {
-				InsnNode node = decodeInsn(insn, line);
+				InsnNode node = decodeInsn(insnDecoder, insn, line);
 				nodes.put((long) insn.getOffset(), node);
 			});
 			line.write(smali);
@@ -358,7 +354,7 @@ public class Smali {
 		}
 	}
 
-	private InsnNode decodeInsn(InsnData insn, LineInfo lineInfo) {
+	private InsnNode decodeInsn(SmaliInsnDecoder insnDecoder, InsnData insn, LineInfo lineInfo) {
 		insn.decode();
 		InsnNode node = insnDecoder.decode(insn);
 		formatInsn(insn, node, lineInfo);
