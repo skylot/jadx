@@ -17,6 +17,7 @@ import jadx.core.clsp.ClspMethod;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.MethodBridgeAttr;
 import jadx.core.dex.attributes.nodes.MethodOverrideAttr;
+import jadx.core.dex.attributes.nodes.MethodReplaceAttr;
 import jadx.core.dex.attributes.nodes.SkipMethodArgsAttr;
 import jadx.core.dex.info.ClassInfo;
 import jadx.core.dex.info.MethodInfo;
@@ -211,6 +212,44 @@ public class MethodUtils {
 			return ListUtils.filter(mth.getUsed(), usedMth -> isBridgeFor(mth, usedMth));
 		}
 		return ListUtils.filter(mth.getUseIn(), useMth -> isBridgeFor(useMth, mth));
+	}
+
+	/**
+	 * Bridge method merged with the provided one. Definition in generated code is linked to that
+	 * bridge.
+	 *
+	 * @return null if method not merged or its class not yet processed
+	 */
+	@Nullable
+	public MethodNode getMergedBridge(MethodNode mth) {
+		if (mth.isConstructor()) {
+			return null;
+		}
+		MethodReplaceAttr replaceAttr = mth.get(AType.METHOD_REPLACE);
+		if (replaceAttr != null) {
+			return replaceAttr.getReplaceMth();
+		}
+		if (mth.getDefPosition() == 0) {
+			// code loaded from cache => check positions restored from code metadata
+			for (MethodNode linkedMth : getBridgeLinkedMethods(mth)) {
+				if (linkedMth.getDefPosition() != 0) {
+					return linkedMth;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Methods merged with the provided bridge, see {@link #getMergedBridge(MethodNode)}
+	 */
+	public List<MethodNode> getMergedMethods(MethodNode bridgeMth) {
+		// override attributes can contain methods from the state before class reload
+		MethodNode currentMth = bridgeMth.getParentClass().searchMethod(bridgeMth.getMethodInfo());
+		if (currentMth == null) {
+			return Collections.emptyList();
+		}
+		return ListUtils.filter(getBridgeLinkedMethods(currentMth), mth -> currentMth.equals(getMergedBridge(mth)));
 	}
 
 	private static boolean isUsedOnlyByBridge(MethodNode mth) {

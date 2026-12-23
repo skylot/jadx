@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -663,13 +664,34 @@ public class MethodNode extends NotificationAttrNode implements IMethodDetails, 
 
 	@Override
 	public void rename(String newName) {
+		changeAlias(info -> info.setAlias(newName));
+	}
+
+	/**
+	 * Restore original name, also for all methods changed by {@link #rename(String)}
+	 */
+	public void removeAlias() {
+		changeAlias(MethodInfo::removeAlias);
+	}
+
+	private void changeAlias(Consumer<MethodInfo> change) {
 		MethodOverrideAttr overrideAttr = get(AType.METHOD_OVERRIDE);
 		if (overrideAttr != null) {
 			for (MethodNode relatedMth : overrideAttr.getRelatedMthNodes()) {
-				relatedMth.getMethodInfo().setAlias(newName);
+				relatedMth.changeAliasWithMerged(change);
 			}
 		} else {
-			mthInfo.setAlias(newName);
+			changeAliasWithMerged(change);
+		}
+	}
+
+	private void changeAliasWithMerged(Consumer<MethodInfo> change) {
+		change.accept(mthInfo);
+		if (accFlags.isBridge()) {
+			// method calls use alias of the merged method
+			for (MethodNode mergedMth : root().getMethodUtils().getMergedMethods(this)) {
+				change.accept(mergedMth.mthInfo);
+			}
 		}
 	}
 

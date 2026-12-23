@@ -105,23 +105,28 @@ public final class JavaMethod implements JavaNode {
 		return mth.getMethodInfo().isClassInit();
 	}
 
+	/**
+	 * Method linked to the definition in generated code:
+	 * bridge method if this method was merged with it, otherwise same method.
+	 */
+	public JavaMethod getDefinitionMethod() {
+		MethodNode bridgeMth = mth.root().getMethodUtils().getMergedBridge(getCurrentNode());
+		if (bridgeMth == null) {
+			return this;
+		}
+		return getDeclaringClass().getRootDecompiler().convertMethodNode(bridgeMth);
+	}
+
 	@Override
 	public int getDefPos() {
+		MethodNode currentMth = getCurrentNode();
+		MethodNode bridgeMth = mth.root().getMethodUtils().getMergedBridge(currentMth);
+		return bridgeMth == null ? currentMth.getDefPosition() : bridgeMth.getDefPosition();
+	}
+
+	private MethodNode getCurrentNode() {
 		MethodNode currentMth = mth.getParentClass().searchMethod(mth.getMethodInfo());
-		if (currentMth == null) {
-			currentMth = mth;
-		}
-		int defPos = currentMth.getDefPosition();
-		if (defPos != 0) {
-			return defPos;
-		}
-		// definition of a method merged with its bridge is linked to the bridge
-		for (MethodNode linkedMth : currentMth.root().getMethodUtils().getBridgeLinkedMethods(currentMth)) {
-			if (linkedMth.getDefPosition() != 0) {
-				return linkedMth.getDefPosition();
-			}
-		}
-		return 0;
+		return currentMth == null ? mth : currentMth;
 	}
 
 	public String getCodeStr() {
@@ -130,7 +135,7 @@ public final class JavaMethod implements JavaNode {
 
 	@Override
 	public void removeAlias() {
-		this.mth.getMethodInfo().removeAlias();
+		getDefinitionMethod().getCurrentNode().removeAlias();
 	}
 
 	@Override
