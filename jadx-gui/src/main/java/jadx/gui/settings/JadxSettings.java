@@ -28,11 +28,13 @@ import com.google.gson.GsonBuilder;
 import jadx.api.CommentsLevel;
 import jadx.api.DecompilationMode;
 import jadx.api.JadxArgs;
+import jadx.api.JavaClass;
 import jadx.api.args.GeneratedRenamesMappingFileMode;
 import jadx.api.args.IntegerFormat;
 import jadx.api.args.ResourceNameSource;
 import jadx.api.args.UseSourceNameAsClassNameAlias;
 import jadx.api.args.UserRenamesMappingsMode;
+import jadx.api.gui.IJadxSettings;
 import jadx.cli.config.JadxConfigAdapter;
 import jadx.cli.config.JadxConfigExclude;
 import jadx.core.utils.GsonUtils;
@@ -45,10 +47,11 @@ import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.LangLocale;
 import jadx.gui.utils.PathTypeAdapter;
 import jadx.gui.utils.RectangleTypeAdapter;
+import jadx.gui.utils.pkgs.PackageHelper;
 
 import static jadx.gui.settings.JadxSettingsData.CURRENT_SETTINGS_VERSION;
 
-public class JadxSettings {
+public class JadxSettings implements IJadxSettings {
 	private static final Logger LOG = LoggerFactory.getLogger(JadxSettings.class);
 
 	private static final int RECENT_PROJECTS_COUNT = 30;
@@ -60,6 +63,7 @@ public class JadxSettings {
 	private final ShortcutsWrapper shortcutsWrapper = new ShortcutsWrapper();
 	private final FontSettings fontSettings = new FontSettings();
 
+	private volatile List<String> excludedPackages = List.of();
 	private JadxSettingsData settingsData;
 	private JadxVolatileSettingsData volatileSettingsData = new JadxVolatileSettingsData();
 	private boolean volatileLoaded;
@@ -120,6 +124,7 @@ public class JadxSettings {
 		// update custom fields
 		shortcutsWrapper.updateShortcuts(settingsData.getShortcuts());
 		fontSettings.bindData(settingsData);
+		updateExcludedPackages();
 	}
 
 	private void loadVolatileSettings() {
@@ -468,6 +473,23 @@ public class JadxSettings {
 
 	public void setExcludedPackages(String excludedPackages) {
 		settingsData.setExcludedPackages(excludedPackages);
+		updateExcludedPackages();
+	}
+
+	private void updateExcludedPackages() {
+		String raw = getExcludedPackages();
+		String value = raw == null ? "" : raw.trim();
+		excludedPackages = value.isEmpty() ? List.of() : List.of(value.split(" +"));
+	}
+
+	@Override
+	public List<String> getExcludedPackagesList() {
+		return excludedPackages;
+	}
+
+	@Override
+	public boolean isClassIncluded(JavaClass cls) {
+		return PackageHelper.isClassIncluded(cls, excludedPackages);
 	}
 
 	public LangLocale getLangLocale() {
