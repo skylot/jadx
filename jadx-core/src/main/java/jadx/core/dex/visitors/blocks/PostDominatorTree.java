@@ -2,13 +2,17 @@ package jadx.core.dex.visitors.blocks;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.utils.BlockUtils;
 import jadx.core.utils.EmptyBitSet;
+import jadx.core.utils.ListUtils;
 
 public class PostDominatorTree {
 
@@ -29,7 +33,7 @@ public class PostDominatorTree {
 			}
 			BlockNode.updateBlockPositions(sorted);
 
-			BlockNode[] postDoms = DominatorTree.build(sorted, BlockNode::getSuccessors);
+			BlockNode[] postDoms = DominatorTree.build(sorted, getSuccessorsFunc(sorted, mthBlocksCount));
 			BlockNode firstBlock = sorted.get(0);
 			firstBlock.setPostDoms(EmptyBitSet.EMPTY);
 			firstBlock.setIPostDom(null);
@@ -68,5 +72,17 @@ public class PostDominatorTree {
 			// revert block positions change
 			mth.updateBlockPositions();
 		}
+	}
+
+	/**
+	 * Blocks from infinite loops can't reach method exit and will be missing in 'sorted' list.
+	 * Such blocks don't have correct position, so exclude them from successors.
+	 */
+	private static Function<BlockNode, List<BlockNode>> getSuccessorsFunc(List<BlockNode> sorted, int mthBlocksCount) {
+		if (sorted.size() == mthBlocksCount) {
+			return BlockNode::getSuccessors;
+		}
+		Set<BlockNode> reachable = new HashSet<>(sorted);
+		return block -> ListUtils.filter(block.getSuccessors(), reachable::contains);
 	}
 }
