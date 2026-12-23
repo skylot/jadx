@@ -38,6 +38,7 @@ public final class ClassCodeContentPanel extends AbstractCodeContentPanel implem
 	private final JTabbedPane areaTabbedPane;
 	private CodePanel javaCodePanel;
 	private CodePanel smaliCodePanel;
+	private CodePanel bytecodeCodePanel;
 
 	public ClassCodeContentPanel(TabbedPane panel, JClass jClass) {
 		super(panel, jClass);
@@ -55,9 +56,10 @@ public final class ClassCodeContentPanel extends AbstractCodeContentPanel implem
 		tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
 		javaCodePanel = new CodePanel(new CodeArea(this, jCls));
 		smaliCodePanel = new CodePanel(new SmaliArea(this, jCls, false));
+		bytecodeCodePanel = new CodePanel(new SmaliArea(this, jCls, true));
 		tabbedPane.add(javaCodePanel, NLS.str("tabs.code"));
 		tabbedPane.add(smaliCodePanel, NLS.str("tabs.smali"));
-		tabbedPane.add(new CodePanel(new SmaliArea(this, jCls, true)), NLS.str("tabs.smali_bytecode"));
+		tabbedPane.add(bytecodeCodePanel, NLS.str("tabs.smali_bytecode"));
 		tabbedPane.add(new CodePanel(new CodeArea(this, new JCodeMode(jCls, DecompilationMode.SIMPLE))), "Simple");
 		tabbedPane.add(new CodePanel(new CodeArea(this, new JCodeMode(jCls, DecompilationMode.FALLBACK))), "Fallback");
 		tabbedPane.setMinimumSize(new Dimension(200, 200));
@@ -111,8 +113,12 @@ public final class ClassCodeContentPanel extends AbstractCodeContentPanel implem
 		return smaliCodePanel.getCodeArea();
 	}
 
-	public void showSmaliPane() {
-		activateCodePanel(smaliCodePanel);
+	public AbstractCodeArea getBytecodeCodeArea() {
+		return bytecodeCodePanel.getCodeArea();
+	}
+
+	public void showBytecodePane() {
+		activateCodePanel(bytecodeCodePanel);
 	}
 
 	public void showPaneLike(ClassCodeContentPanel other) {
