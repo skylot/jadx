@@ -40,6 +40,8 @@ import org.slf4j.LoggerFactory;
 import jadx.api.ICodeInfo;
 import jadx.api.JadxDecompiler;
 import jadx.api.JavaNode;
+import jadx.api.impl.SimpleCodeInfo;
+import jadx.api.metadata.ICodeAnnotation;
 import jadx.commons.app.JadxSystemInfo;
 import jadx.gui.device.debugger.BreakpointManager;
 import jadx.gui.device.debugger.DbgUtils;
@@ -68,6 +70,7 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 
 	private final JNode textNode;
 	private final SmaliModel model;
+	private ICodeInfo codeInfo = ICodeInfo.EMPTY;
 
 	SmaliArea(ContentPanel contentPanel, JClass node, boolean showBytecode) {
 		super(contentPanel, node);
@@ -110,16 +113,19 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 			return;
 		}
 		try {
-			int lineIdx = getLineOfOffset(offs);
-			int lineStart = getLineStartOffset(lineIdx);
-			int lineEnd = getLineEndOffset(lineIdx);
-			String lineText = getText(lineStart, lineEnd - lineStart);
-			int column = offs - lineStart;
 			JadxDecompiler decompiler = getMainWindow().getWrapper().getCurrentDecompiler().orElse(null);
 			if (decompiler == null) {
 				return;
 			}
-			JavaNode target = SmaliReferenceResolver.resolve(decompiler, lineText, column);
+			JavaNode target = resolveNodeFromMetadata(decompiler, codeInfo, offs);
+			if (target == null && !codeInfo.hasMetadata()) {
+				int lineIdx = getLineOfOffset(offs);
+				int lineStart = getLineStartOffset(lineIdx);
+				int lineEnd = getLineEndOffset(lineIdx);
+				String lineText = getText(lineStart, lineEnd - lineStart);
+				int column = offs - lineStart;
+				target = SmaliReferenceResolver.resolve(decompiler, lineText, column);
+			}
 			if (target == null) {
 				return;
 			}
@@ -141,12 +147,55 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		}
 	}
 
+	static JavaNode resolveNodeFromMetadata(JadxDecompiler decompiler, ICodeInfo codeInfo, int offset) {
+		if (!codeInfo.hasMetadata() || offset < 0) {
+			return null;
+		}
+		String codeStr = codeInfo.getCodeStr();
+		if (offset >= codeStr.length()) {
+			return null;
+		}
+		Map.Entry<Integer, ICodeAnnotation> entry = codeInfo.getCodeMetadata().searchUp(offset, Map::entry);
+		if (entry == null) {
+			return null;
+		}
+		int pos = entry.getKey();
+		ICodeAnnotation ann = entry.getValue();
+		switch (ann.getAnnType()) {
+			case CLASS: {
+				int end = codeStr.indexOf(';', pos);
+				if (end == -1 || offset > end) {
+					return null;
+				}
+				break;
+			}
+			case METHOD: {
+				int end = codeStr.indexOf('(', pos);
+				if (end == -1 || offset >= end) {
+					return null;
+				}
+				break;
+			}
+			case FIELD: {
+				int end = codeStr.indexOf(':', pos);
+				if (end == -1 || offset >= end) {
+					return null;
+				}
+				break;
+			}
+			default:
+				return null;
+		}
+		return decompiler.getJavaNodeByCodeAnnotation(codeInfo, ann);
+	}
+
 	@Override
 	public IBackgroundTask getLoadTask() {
 		return new LoadTask<>(
 				model::loadCode,
-				code -> {
-					model.loadUI(code);
+				loadedCode -> {
+					this.codeInfo = loadedCode;
+					model.loadUI(loadedCode.getCodeStr());
 					setCaretPosition(0);
 					setLoaded();
 				});
@@ -154,7 +203,7 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 
 	@Override
 	public ICodeInfo getCodeInfo() {
-		return ICodeInfo.EMPTY;
+		return codeInfo;
 	}
 
 	@Override
@@ -187,7 +236,7 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 	}
 
 	private abstract class SmaliModel {
-		abstract String loadCode();
+		abstract ICodeInfo loadCode();
 
 		abstract void loadUI(String code);
 
@@ -206,8 +255,8 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		}
 
 		@Override
-		public String loadCode() {
-			return getJClass().getSmali();
+		public ICodeInfo loadCode() {
+			return getJClass().getSmaliCodeInfo();
 		}
 
 		@Override
@@ -240,8 +289,8 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		}
 
 		@Override
-		String loadCode() {
-			return DbgUtils.getSmaliCode(((JClass) node).getCls().getClassNode());
+		ICodeInfo loadCode() {
+			return new SimpleCodeInfo(DbgUtils.getSmaliCode(((JClass) node).getCls().getClassNode()));
 		}
 
 		@Override
