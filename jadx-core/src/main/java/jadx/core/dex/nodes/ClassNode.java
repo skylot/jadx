@@ -348,9 +348,10 @@ public class ClassNode extends NotificationAttrNode
 		if (state == NOT_LOADED) {
 			return;
 		}
-		add(AFlag.CLASS_UNLOADED);
 		unloadFromCache();
 		deepUnload();
+		// add the flag after unload, which removes all flags
+		add(AFlag.CLASS_UNLOADED);
 	}
 
 	public void deepUnload() {
@@ -769,7 +770,9 @@ public class ClassNode extends NotificationAttrNode
 			inlinedClasses = new ArrayList<>(5);
 		}
 		cls.addAttr(new InlinedAttr(this));
-		inlinedClasses.add(cls);
+		if (!inlinedClasses.contains(cls)) {
+			inlinedClasses.add(cls);
+		}
 	}
 
 	public boolean isEnum() {
