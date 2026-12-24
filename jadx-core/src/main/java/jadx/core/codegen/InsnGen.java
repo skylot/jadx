@@ -61,7 +61,6 @@ import jadx.core.dex.nodes.FieldNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
-import jadx.core.utils.RegionUtils;
 import jadx.core.utils.exceptions.CodegenException;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 
@@ -813,13 +812,7 @@ public class InsnGen {
 					+ " Convert class to inner: " + cls.getClassInfo().getFullName());
 		}
 		ArgType parent = cls.get(AType.ANONYMOUS_CLASS).getBaseType();
-		// hide empty anonymous constructors
-		for (MethodNode ctor : cls.getMethods()) {
-			if (ctor.contains(AFlag.ANONYMOUS_CONSTRUCTOR)
-					&& RegionUtils.isEmpty(ctor.getRegion())) {
-				ctor.add(AFlag.DONT_GENERATE);
-			}
-		}
+		ClassGen.hideEmptyAnonymousConstructors(cls);
 		code.attachDefinition(cls);
 		code.add("new ");
 		useClass(code, parent);

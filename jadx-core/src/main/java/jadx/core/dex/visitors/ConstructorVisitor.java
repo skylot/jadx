@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 
 import jadx.core.codegen.TypeGen;
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.AType;
 import jadx.core.dex.info.ClassInfo;
 import jadx.core.dex.info.MethodInfo;
 import jadx.core.dex.instructions.IndexInsnNode;
@@ -25,6 +26,7 @@ import jadx.core.dex.visitors.ssa.SSATransform;
 import jadx.core.dex.visitors.typeinference.TypeInferenceVisitor;
 import jadx.core.utils.BlockUtils;
 import jadx.core.utils.InsnRemover;
+import jadx.core.utils.ListUtils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 
 @JadxVisitor(
@@ -102,7 +104,10 @@ public class ConstructorVisitor extends AbstractVisitor {
 			co.setResult(instanceArg.duplicate());
 		}
 		co.rebindArgs();
-		ConstructorInsn replace = processConstructor(mth, co);
+		ConstructorInsn replace = replaceAccessConstructor(mth, co);
+		if (replace == null) {
+			replace = processConstructor(mth, co);
+		}
 		if (replace != null) {
 			remover.addAndUnbind(co);
 			BlockUtils.replaceInsn(mth, block, indexInBlock, replace);
@@ -176,6 +181,34 @@ public class ConstructorVisitor extends AbstractVisitor {
 		}
 		// remove super() call in instance initializer
 		return parentClass.isAnonymous() && mth.isDefaultConstructor() && co.isSuper();
+	}
+
+	/**
+	 * Call the anonymous class constructor directly instead of its synthetic access constructor,
+	 * see ProcessAnonymous. The access constructor has one more argument at the end.
+	 */
+	@Nullable
+	private static ConstructorInsn replaceAccessConstructor(MethodNode mth, ConstructorInsn co) {
+		MethodNode callMth = mth.root().resolveMethod(co.getCallMth());
+		if (callMth == null
+				|| !callMth.getAccessFlags().isSynthetic()
+				|| !callMth.getParentClass().contains(AType.ANONYMOUS_CLASS)) {
+			return null;
+		}
+		MethodNode target = ListUtils.filterOnlyOne(callMth.getParentClass().getMethods(),
+				m -> m.isConstructor() && !m.getAccessFlags().isSynthetic());
+		if (target == null || co.getResult() == null
+				|| target.getMethodInfo().getArgsCount() != co.getArgsCount() - 1) {
+			return null;
+		}
+		ConstructorInsn newInsn = new ConstructorInsn(target.getMethodInfo(), co.getCallType());
+		newInsn.setResult(co.getResult().duplicate());
+		for (int i = 0; i < co.getArgsCount() - 1; i++) {
+			newInsn.addArg(co.getArg(i).duplicate());
+		}
+		newInsn.inheritMetadata(co);
+		newInsn.rebindArgs();
+		return newInsn;
 	}
 
 	/**

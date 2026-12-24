@@ -771,8 +771,11 @@ public class EnumVisitor extends AbstractVisitor {
 
 	private static void processEnumCls(ClassNode cls, EnumField field, ClassNode innerCls) {
 		// remove constructor, because it is anonymous class
+		// keep the anonymous constructor, its code is the instance initializer block
 		for (MethodNode innerMth : innerCls.getMethods()) {
-			if (innerMth.getAccessFlags().isConstructor()) {
+			if (innerMth.contains(AFlag.ANONYMOUS_CONSTRUCTOR)) {
+				removeSuperCall(innerMth);
+			} else if (innerMth.getAccessFlags().isConstructor()) {
 				innerMth.add(AFlag.DONT_GENERATE);
 			}
 		}
@@ -781,6 +784,13 @@ public class EnumVisitor extends AbstractVisitor {
 			// not inner
 			cls.addInlinedClass(innerCls);
 			innerCls.add(AFlag.DONT_GENERATE);
+		}
+	}
+
+	private static void removeSuperCall(MethodNode mth) {
+		InsnNode superCall = InsnUtils.searchInsn(mth, InsnType.CONSTRUCTOR, insn -> ((ConstructorInsn) insn).isSuper());
+		if (superCall != null) {
+			InsnRemover.remove(mth, superCall);
 		}
 	}
 
