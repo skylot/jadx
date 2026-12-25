@@ -8,6 +8,7 @@ dependencies {
 
 	implementation(libs.gson)
 
+	testImplementation(project(":jadx-test-infrastructure"))
 	testImplementation(project(":jadx-plugins:jadx-dex-input"))
 	testImplementation(project(":jadx-plugins:jadx-smali-input"))
 	testImplementation(project(":jadx-plugins:jadx-java-convert"))
