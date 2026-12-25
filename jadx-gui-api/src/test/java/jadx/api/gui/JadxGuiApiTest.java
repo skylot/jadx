@@ -1,8 +1,11 @@
 package jadx.api.gui;
 
 import java.awt.Font;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.ImageIcon;
@@ -187,6 +190,31 @@ class JadxGuiApiTest {
 		@Override
 		public void registerZoomActions(JComponent component, Runnable update) {
 			zoomUpdate.set(update);
+		}
+
+		@Override
+		public CompletableFuture<Void> openProject(List<Path> paths, UnsavedChangesPolicy unsavedChanges) {
+			return CompletableFuture.failedFuture(new UnsupportedOperationException());
+		}
+
+		@Override
+		public CompletableFuture<Void> saveProject() {
+			return CompletableFuture.failedFuture(new UnsupportedOperationException());
+		}
+
+		@Override
+		public CompletableFuture<Void> saveProjectAs(Path path) {
+			return CompletableFuture.failedFuture(new UnsupportedOperationException());
+		}
+
+		@Override
+		public CompletableFuture<Void> closeProject(UnsavedChangesPolicy unsavedChanges) {
+			return CompletableFuture.failedFuture(new UnsupportedOperationException());
+		}
+
+		@Override
+		public List<Path> getRecentProjects() {
+			return Collections.emptyList();
 		}
 	}
 
