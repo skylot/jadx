@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -684,29 +685,36 @@ public class MainWindow extends JFrame implements IMainWindow {
 	}
 
 	public void reopen() {
+		reopen(null);
+	}
+
+	public void reopen(@Nullable Runnable onFinish) {
 		LOG.debug("starting reopen");
 		UiUtils.bgRun(() -> {
 			getBackgroundExecutor().waitForComplete();
 			synchronized (ReloadProject.EVENT) {
 				if (!loaded && project.getFilePaths().isEmpty()) {
 					guiPluginsManager.runScheduledGlobalChanges();
-					reopenComplete();
+					reopenComplete(onFinish);
 					return;
 				}
 				saveAll();
 				closeAll();
 				guiPluginsManager.runScheduledGlobalChanges();
 				System.gc();
-				loadFiles(this::reopenComplete);
+				loadFiles(() -> reopenComplete(onFinish));
 			}
 		});
 	}
 
-	private void reopenComplete() {
+	private void reopenComplete(@Nullable Runnable onFinish) {
 		UiUtils.uiRunAndWait(() -> {
 			menuBar.reloadShortcuts();
 			events().send(ReloadSettingsWindow.INSTANCE);
 			LOG.debug("reopen complete");
+			if (onFinish != null) {
+				onFinish.run();
+			}
 		});
 	}
 
@@ -2180,6 +2188,26 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 	public RenameMappingsGui getRenameMappings() {
 		return renameMappings;
+	}
+
+	@Override
+	public CompletableFuture<Void> openMappings(Path path, @Nullable String format, boolean inverted) {
+		return renameMappings.openMappings(path, format, inverted);
+	}
+
+	@Override
+	public CompletableFuture<Void> saveMappings() {
+		return renameMappings.saveMappingsAsync();
+	}
+
+	@Override
+	public CompletableFuture<Void> saveMappingsAs(Path path, String format) {
+		return renameMappings.saveMappingsAs(path, format);
+	}
+
+	@Override
+	public CompletableFuture<Void> closeMappings() {
+		return renameMappings.closeMappings();
 	}
 
 	public CacheManager getCacheManager() {
