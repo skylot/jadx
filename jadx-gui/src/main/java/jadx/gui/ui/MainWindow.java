@@ -275,6 +275,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	public JMenu hexViewerMenu;
 
 	private final transient RenameMappingsGui renameMappings;
+	private transient RenameService renameService;
 	private final transient GuiPluginsManager guiPluginsManager;
 	private JTextField treeFilterField;
 	private Disposable treeFilterDisposable;
@@ -834,7 +835,11 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 	private void initEvents() {
 		events().global().addListener(JadxEvents.RELOAD_PROJECT, ev -> UiUtils.uiRun(this::reopen));
-		RenameService.init(this);
+		renameService = RenameService.init(this);
+	}
+
+	public RenameService getRenameService() {
+		return renameService;
 	}
 
 	public void updateLiveReload(boolean state) {
