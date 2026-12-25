@@ -32,7 +32,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import javax.swing.AbstractAction;
@@ -91,6 +93,7 @@ import jadx.api.JavaClass;
 import jadx.api.JavaNode;
 import jadx.api.ResourceFile;
 import jadx.api.gui.IMainWindow;
+import jadx.api.gui.UnsavedChangesPolicy;
 import jadx.api.plugins.events.JadxEvents;
 import jadx.api.plugins.events.types.ReloadProject;
 import jadx.api.plugins.events.types.ReloadSettingsWindow;
@@ -553,7 +556,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		});
 	}
 
-	private void saveProject() {
+	private void saveProjectFromUi() {
 		saveOpenTabs();
 		if (!project.isSaveFileSelected()) {
 			saveProjectAs();
@@ -575,10 +578,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 			return;
 		}
 		settings.setLastSaveProjectPath(fileDialog.getCurrentDir());
-		Path savePath = saveFiles.get(0);
-		if (!savePath.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(JadxProject.PROJECT_EXTENSION)) {
-			savePath = savePath.resolveSibling(savePath.getFileName() + "." + JadxProject.PROJECT_EXTENSION);
-		}
+		Path savePath = normalizeProjectPath(saveFiles.get(0));
 		if (Files.exists(savePath)) {
 			int res = JOptionPane.showConfirmDialog(
 					this,
@@ -592,6 +592,143 @@ public class MainWindow extends JFrame implements IMainWindow {
 		project.saveAs(savePath);
 		settings.addRecentProject(savePath);
 		update();
+	}
+
+	static Path normalizeProjectPath(Path savePath) {
+		Path fileName = savePath.getFileName();
+		if (fileName == null) {
+			throw new IllegalArgumentException("Project path must include a file name: " + savePath);
+		}
+		if (!fileName.toString().toLowerCase(Locale.ROOT).endsWith(JadxProject.PROJECT_EXTENSION)) {
+			return savePath.resolveSibling(fileName + "." + JadxProject.PROJECT_EXTENSION);
+		}
+		return savePath;
+	}
+
+	@Override
+	public CompletableFuture<Void> openProject(List<Path> paths, UnsavedChangesPolicy unsavedChanges) {
+		if (paths == null || paths.isEmpty()) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("Project paths must not be null or empty"));
+		}
+		if (unsavedChanges == null) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("UnsavedChangesPolicy must not be null"));
+		}
+		List<Path> pathsCopy = new ArrayList<>(paths);
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		UiUtils.bgRun(() -> {
+			try {
+				UiUtils.uiRunAndWait(() -> {
+					saveAll();
+					applyUnsavedChangesPolicy(unsavedChanges);
+				});
+				closeAll();
+				if (pathsCopy.size() == 1
+						&& openSingleFile(pathsCopy.get(0), () -> future.complete(null), future::completeExceptionally)) {
+					return;
+				}
+				project = new JadxProject(this);
+				project.setFilePaths(pathsCopy);
+				showUndisplayedCharsDialog = false;
+				loadFiles(() -> future.complete(null), future::completeExceptionally);
+			} catch (Throwable t) {
+				future.completeExceptionally(t);
+			}
+		});
+		return future;
+	}
+
+	@Override
+	public CompletableFuture<Void> saveProject() {
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		UiUtils.uiRun(() -> {
+			try {
+				saveOpenTabs();
+				if (!project.isSaveFileSelected()) {
+					throw new IllegalStateException("No project file is selected; use saveProjectAs(Path)");
+				}
+				project.save();
+				update();
+				future.complete(null);
+			} catch (Throwable t) {
+				future.completeExceptionally(t);
+			}
+		});
+		return future;
+	}
+
+	@Override
+	public CompletableFuture<Void> saveProjectAs(Path path) {
+		if (path == null) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("Project path must not be null"));
+		}
+		Path savePath;
+		try {
+			savePath = normalizeProjectPath(path);
+		} catch (Exception e) {
+			return CompletableFuture.failedFuture(e);
+		}
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		UiUtils.uiRun(() -> {
+			try {
+				saveOpenTabs();
+				project.saveAs(savePath);
+				settings.addRecentProject(savePath);
+				update();
+				future.complete(null);
+			} catch (Throwable t) {
+				future.completeExceptionally(t);
+			}
+		});
+		return future;
+	}
+
+	@Override
+	public CompletableFuture<Void> closeProject(UnsavedChangesPolicy unsavedChanges) {
+		if (unsavedChanges == null) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("UnsavedChangesPolicy must not be null"));
+		}
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		UiUtils.bgRun(() -> {
+			try {
+				UiUtils.uiRunAndWait(() -> {
+					saveAll();
+					applyUnsavedChangesPolicy(unsavedChanges);
+				});
+				closeAll();
+				UiUtils.uiRunAndWait(() -> updateProject(new JadxProject(this)));
+				future.complete(null);
+			} catch (Throwable t) {
+				future.completeExceptionally(t);
+			}
+		});
+		return future;
+	}
+
+	@Override
+	public List<Path> getRecentProjects() {
+		return Collections.unmodifiableList(new ArrayList<>(settings.getRecentProjects()));
+	}
+
+	private boolean hasUnsavedChanges() {
+		return !project.isSaved() && !project.isInitial() && !project.getFilePaths().isEmpty();
+	}
+
+	private void applyUnsavedChangesPolicy(UnsavedChangesPolicy policy) {
+		if (!hasUnsavedChanges()) {
+			return;
+		}
+		switch (policy) {
+			case FAIL:
+				throw new IllegalStateException("Current project has unsaved changes");
+			case SAVE:
+				if (!project.isSaveFileSelected()) {
+					throw new IllegalStateException("Cannot save unsaved changes: no project file is selected");
+				}
+				project.save();
+				break;
+			case DISCARD:
+				break;
+		}
 	}
 
 	public void removeInput(Path file) {
@@ -649,7 +786,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		saveAll();
 		UiUtils.bgRun(() -> {
 			closeAll();
-			if (paths.size() == 1 && openSingleFile(paths.get(0), onFinish)) {
+			if (paths.size() == 1 && openSingleFile(paths.get(0), onFinish, null)) {
 				return;
 			}
 			// start new project
@@ -660,19 +797,19 @@ public class MainWindow extends JFrame implements IMainWindow {
 		});
 	}
 
-	private boolean openSingleFile(Path singleFile, Runnable onFinish) {
+	private boolean openSingleFile(Path singleFile, Runnable onFinish, @Nullable Consumer<Throwable> onError) {
 		if (singleFile.getFileName() == null) {
 			return false;
 		}
 		String fileExtension = CommonFileUtils.getFileExtension(singleFile.getFileName().toString());
 		if (fileExtension != null && fileExtension.equalsIgnoreCase(JadxProject.PROJECT_EXTENSION)) {
-			openProject(singleFile, onFinish);
+			openProject(singleFile, onFinish, onError);
 			return true;
 		}
 		// check if project file already saved with default name
 		Path projectPath = getProjectPathForFile(singleFile);
 		if (Files.exists(projectPath)) {
-			openProject(projectPath, onFinish);
+			openProject(projectPath, onFinish, onError);
 			return true;
 		}
 		return false;
@@ -710,37 +847,57 @@ public class MainWindow extends JFrame implements IMainWindow {
 		});
 	}
 
-	private void openProject(Path path, Runnable onFinish) {
+	private void openProject(Path path, Runnable onFinish, @Nullable Consumer<Throwable> onError) {
 		LOG.debug("Loading project: {}", path);
 		project = JadxProject.load(this, path);
 		settings.addRecentProject(path);
-		loadFiles(onFinish);
+		loadFiles(onFinish, onError);
 	}
 
 	private void loadFiles(Runnable onFinish) {
+		loadFiles(onFinish, null);
+	}
+
+	private void loadFiles(Runnable onFinish, @Nullable Consumer<Throwable> onError) {
 		project.verifyFiles();
 		if (project.getFilePaths().isEmpty()) {
 			tabsController.selectTab(new StartPageNode());
 			onFinish.run();
 			return;
 		}
+		AtomicReference<Throwable> loadError = new AtomicReference<>();
 		backgroundExecutor.execute(NLS.str("progress.load"),
 				() -> {
 					try {
 						wrapper.open();
 					} catch (Exception e) {
 						LOG.error("Project load error", e);
+						loadError.set(e);
 						closeAll();
 					}
 				},
 				status -> {
+					Throwable error = loadError.get();
+					if (error != null) {
+						if (onError != null) {
+							onError.accept(error);
+						}
+						return;
+					}
 					if (status == TaskStatus.CANCEL_BY_MEMORY) {
 						showHeapUsageBar();
-						UiUtils.errorMessage(this, NLS.str("message.memoryLow"));
+						if (onError != null) {
+							onError.accept(new IllegalStateException(NLS.str("message.memoryLow")));
+						} else {
+							UiUtils.errorMessage(this, NLS.str("message.memoryLow"));
+						}
 						return;
 					}
 					if (status != TaskStatus.COMPLETE) {
 						LOG.warn("Loading task incomplete, status: {}", status);
+						if (onError != null) {
+							onError.accept(new IllegalStateException("Loading task incomplete, status: " + status));
+						}
 						return;
 					}
 					checkLoadedStatus();
@@ -871,7 +1028,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 			return true;
 		}
 		if (settings.getSaveOption() == SaveOptionEnum.ALWAYS) {
-			saveProject();
+			saveProjectFromUi();
 			return true;
 		}
 
@@ -893,7 +1050,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 					settings.setSaveOption(SaveOptionEnum.ALWAYS);
 					settings.sync();
 				}
-				saveProject();
+				saveProjectFromUi();
 				return true;
 
 			case JOptionPane.NO_OPTION:
@@ -1282,8 +1439,8 @@ public class MainWindow extends JFrame implements IMainWindow {
 
 		JadxGuiAction addFilesAction = new JadxGuiAction(ActionModel.ADD_FILES, () -> addFiles());
 		newProjectAction = new JadxGuiAction(ActionModel.NEW_PROJECT, this::newProject);
-		saveProjectAction = new JadxGuiAction(ActionModel.SAVE_PROJECT, this::saveProject);
-		JadxGuiAction saveProjectAsAction = new JadxGuiAction(ActionModel.SAVE_PROJECT_AS, this::saveProjectAs);
+		saveProjectAction = new JadxGuiAction(ActionModel.SAVE_PROJECT, this::saveProjectFromUi);
+		JadxGuiAction saveProjectAsAction = new JadxGuiAction(ActionModel.SAVE_PROJECT_AS, () -> saveProjectAs());
 		JadxGuiAction reloadAction = new JadxGuiAction(ActionModel.RELOAD, () -> UiUtils.uiRun(this::reopen));
 		JadxGuiAction liveReloadAction = new JadxGuiAction(ActionModel.LIVE_RELOAD,
 				() -> updateLiveReload(!project.isEnableLiveReload()));
