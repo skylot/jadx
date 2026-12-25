@@ -1,5 +1,7 @@
 package jadx.api.plugins.gui;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -102,4 +104,15 @@ public interface JadxGuiContext {
 	 * Save node rename in a project and run all needed UI updates
 	 */
 	void applyNodeRename(ICodeNodeRef node);
+
+	/**
+	 * Apply multiple node renames or resets in a single project update and refresh without showing
+	 * dialogs.
+	 *
+	 * @param requests rename or reset requests to apply
+	 * @return future completed with the applied count and any per-node failures after refresh finishes
+	 */
+	default CompletableFuture<BatchRenameResult> applyNodeRenames(List<BatchRenameRequest> requests) {
+		return CompletableFuture.failedFuture(new UnsupportedOperationException("Batch rename is not supported"));
+	}
 }
