@@ -100,9 +100,10 @@ public class ValuesParser extends ParserConstants {
 			case TYPE_INT_COLOR_RGB8:
 				return String.format("#%06x", data & 0xFFFFFF);
 			case TYPE_INT_COLOR_ARGB4:
-				return String.format("#%04x", data & 0xFFFF);
+				// value stored as 0xAARRGGBB with every digit doubled
+				return String.format("#%x%x%x%x", data >>> 28, data >> 20 & 0xF, data >> 12 & 0xF, data >> 4 & 0xF);
 			case TYPE_INT_COLOR_RGB4:
-				return String.format("#%03x", data & 0xFFF);
+				return String.format("#%x%x%x", data >> 20 & 0xF, data >> 12 & 0xF, data >> 4 & 0xF);
 
 			case TYPE_DYNAMIC_REFERENCE:
 			case TYPE_REFERENCE: {
