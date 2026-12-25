@@ -1,7 +1,12 @@
 package jadx.gui.utils;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.UIManager;
 
@@ -25,24 +30,97 @@ public class LafManager {
 	private static final Logger LOG = LoggerFactory.getLogger(LafManager.class);
 
 	public static final String INITIAL_THEME_NAME = JadxSystemInfo.IS_MAC ? FlatMacLightLaf.NAME : FlatLightLaf.NAME;
+	public static final String INITIAL_DARK_THEME_NAME = JadxSystemInfo.IS_MAC ? FlatMacDarkLaf.NAME : FlatDarkLaf.NAME;
 
 	private static final Map<String, String> THEMES_MAP = initThemesMap();
 
 	public static void init(JadxSettings settings) {
 		String preferredThemeClass = getThemeClass(settings);
 
-		// reset if settings refers to missing theme
+		// choose default theme based on system light/dark mode if unset or missing
 		if (preferredThemeClass == null) {
-			settings.setLafTheme(INITIAL_THEME_NAME);
-			preferredThemeClass = getThemeClass(settings);
+			String defaultTheme = getDefaultThemeName();
+			settings.setLafTheme(defaultTheme);
+			preferredThemeClass = THEMES_MAP.get(defaultTheme);
 		}
 
 		if (setupLaf(preferredThemeClass)) {
 			return;
 		}
-		setupLaf(THEMES_MAP.get(INITIAL_THEME_NAME));
-		settings.setLafTheme(INITIAL_THEME_NAME);
+		String defaultTheme = getDefaultThemeName();
+		setupLaf(THEMES_MAP.get(defaultTheme));
+		settings.setLafTheme(defaultTheme);
 		settings.sync();
+	}
+
+	public static String getDefaultThemeName() {
+		return getDefaultThemeName(isSystemDarkMode());
+	}
+
+	static String getDefaultThemeName(boolean dark) {
+		return dark ? INITIAL_DARK_THEME_NAME : INITIAL_THEME_NAME;
+	}
+
+	private static boolean isSystemDarkMode() {
+		try {
+			if (JadxSystemInfo.IS_MAC) {
+				String out = runDetectCommand("defaults", "read", "-g", "AppleInterfaceStyle");
+				return out != null && out.toLowerCase(Locale.ROOT).contains("dark");
+			}
+			if (JadxSystemInfo.IS_WINDOWS) {
+				String out = runDetectCommand(
+						"reg", "query",
+						"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+						"/v", "AppsUseLightTheme");
+				return parseWindowsDarkMode(out);
+			}
+			if (JadxSystemInfo.IS_LINUX) {
+				String out = runDetectCommand("gsettings", "get", "org.gnome.desktop.interface", "color-scheme");
+				if (out != null && !out.isBlank()) {
+					return out.toLowerCase(Locale.ROOT).contains("dark");
+				}
+				String gtkTheme = runDetectCommand("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme");
+				return gtkTheme != null && gtkTheme.toLowerCase(Locale.ROOT).contains("dark");
+			}
+		} catch (Exception e) {
+			LOG.debug("Failed to detect system theme mode", e);
+		}
+		return false;
+	}
+
+	static boolean parseWindowsDarkMode(String regOutput) {
+		if (regOutput == null) {
+			return false;
+		}
+		return regOutput.toLowerCase(Locale.ROOT).contains("0x0");
+	}
+
+	private static String runDetectCommand(String... command) {
+		Process process = null;
+		try {
+			process = new ProcessBuilder(command).redirectErrorStream(true).start();
+			if (!process.waitFor(1, TimeUnit.SECONDS)) {
+				return null;
+			}
+			if (process.exitValue() != 0) {
+				return null;
+			}
+			try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+				StringBuilder sb = new StringBuilder();
+				String line;
+				while ((line = reader.readLine()) != null) {
+					sb.append(line).append('\n');
+				}
+				return sb.toString().trim();
+			}
+		} catch (Exception e) {
+			LOG.debug("Theme detection command failed: {}", String.join(" ", command), e);
+			return null;
+		} finally {
+			if (process != null) {
+				process.destroyForcibly();
+			}
+		}
 	}
 
 	public static boolean updateLaf(JadxSettings settings) {

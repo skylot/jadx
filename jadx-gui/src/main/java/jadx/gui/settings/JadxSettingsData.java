@@ -12,7 +12,6 @@ import jadx.gui.cache.code.CodeCacheMode;
 import jadx.gui.cache.usage.UsageCacheMode;
 import jadx.gui.settings.data.SaveOptionEnum;
 import jadx.gui.ui.action.ActionModel;
-import jadx.gui.utils.LafManager;
 import jadx.gui.utils.LangLocale;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.shortcut.Shortcut;
@@ -44,7 +43,7 @@ public class JadxSettingsData extends JadxGUIArgs {
 
 	private String editorTheme = "";
 
-	private String lafTheme = LafManager.INITIAL_THEME_NAME;
+	private String lafTheme = "";
 	private LangLocale langLocale = NLS.defaultLocale();
 	private boolean autoStartJobs = false;
 	private String excludedPackages = "";
