@@ -442,7 +442,7 @@ public class DotGraphUtils {
 
 	public static String escape(String string, String newline) {
 		return string
-				.replace("\\", "") // TODO replace \"
+				.replace("\\", "\\\\")
 				.replace("/", "\\/")
 				.replace(">", "\\>").replace("<", "\\<")
 				.replace("{", "\\{").replace("}", "\\}")
