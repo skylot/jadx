@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -14,6 +16,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JMenu;
 import javax.swing.JOptionPane;
 
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -162,7 +165,27 @@ public class RenameMappingsGui {
 		if (selectedPaths.size() != 1) {
 			return;
 		}
-		Path filePath = selectedPaths.get(0);
+		applyOpenMappings(selectedPaths.get(0), mappingFormat, inverted, null);
+	}
+
+	public CompletableFuture<Void> openMappings(Path filePath, @Nullable String format, boolean inverted) {
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		if (filePath == null) {
+			future.completeExceptionally(new IllegalArgumentException("Mappings path must not be null"));
+			return future;
+		}
+		MappingFormat mappingFormat;
+		try {
+			mappingFormat = resolveMappingFormat(format, filePath, true);
+		} catch (Exception e) {
+			future.completeExceptionally(e);
+			return future;
+		}
+		applyOpenMappings(filePath, mappingFormat, inverted, () -> future.complete(null));
+		return future;
+	}
+
+	private void applyOpenMappings(Path filePath, MappingFormat mappingFormat, boolean inverted, @Nullable Runnable onFinish) {
 		LOG.info("Loading mappings from: {}", filePath.toAbsolutePath());
 		JadxProject project = mainWindow.getProject();
 		project.setMappingsPath(filePath);
@@ -170,19 +193,71 @@ public class RenameMappingsGui {
 			options.put(RenameMappingsOptions.FORMAT_OPT, mappingFormat.name());
 			options.put(RenameMappingsOptions.INVERT_OPT, inverted ? "yes" : "no");
 		});
-		mainWindow.reopen();
+		mainWindow.reopen(onFinish);
 	}
 
 	public void closeMappingsAndRemoveFromProject() {
+		closeMappings();
+	}
+
+	public CompletableFuture<Void> closeMappings() {
+		CompletableFuture<Void> future = new CompletableFuture<>();
 		mainWindow.getProject().setMappingsPath(null);
-		mainWindow.reopen();
+		mainWindow.reopen(() -> future.complete(null));
+		return future;
 	}
 
 	private void saveMappings() {
+		saveMappingsAsync();
+	}
+
+	public CompletableFuture<Void> saveMappingsAsync() {
+		Path mappingsPath = mainWindow.getProject().getMappingsPath();
+		if (mappingsPath == null) {
+			CompletableFuture<Void> future = new CompletableFuture<>();
+			future.completeExceptionally(new IllegalStateException("No mappings file is currently open"));
+			return future;
+		}
+		MappingFormat mappingFormat;
+		try {
+			mappingFormat = getCurrentMappingFormat();
+		} catch (Exception e) {
+			CompletableFuture<Void> future = new CompletableFuture<>();
+			future.completeExceptionally(e);
+			return future;
+		}
 		renamesChanged = false;
-		saveInBackground(getCurrentMappingFormat(),
-				mainWindow.getProject().getMappingsPath(),
-				s -> mainWindow.update());
+		return saveInBackground(mappingFormat, mappingsPath, s -> mainWindow.update());
+	}
+
+	public CompletableFuture<Void> saveMappingsAs(Path savePath, String format) {
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		if (savePath == null) {
+			future.completeExceptionally(new IllegalArgumentException("Mappings path must not be null"));
+			return future;
+		}
+		MappingFormat mappingFormat;
+		try {
+			mappingFormat = resolveMappingFormat(format, savePath, false);
+		} catch (Exception e) {
+			future.completeExceptionally(e);
+			return future;
+		}
+		return applySaveMappingsAs(savePath, mappingFormat);
+	}
+
+	private CompletableFuture<Void> applySaveMappingsAs(Path savePath, MappingFormat mappingFormat) {
+		LOG.info("Saving mappings to: {}", savePath.toAbsolutePath());
+		JadxProject project = mainWindow.getProject();
+		project.setMappingsPath(savePath);
+		project.updatePluginOptions(options -> {
+			options.put(RenameMappingsOptions.FORMAT_OPT, mappingFormat.name());
+			options.put(RenameMappingsOptions.INVERT_OPT, "no");
+		});
+		return saveInBackground(mappingFormat, savePath, s -> {
+			mappingNode = null;
+			mainWindow.reloadTree();
+		});
 	}
 
 	private void saveMappingsAs(MappingFormat mappingFormat) {
@@ -228,23 +303,59 @@ public class RenameMappingsGui {
 				}
 			}
 		}
-		LOG.info("Saving mappings to: {}", savePath.toAbsolutePath());
-		JadxProject project = mainWindow.getProject();
-		project.setMappingsPath(savePath);
-		project.updatePluginOptions(options -> {
-			options.put(RenameMappingsOptions.FORMAT_OPT, mappingFormat.name());
-			options.put(RenameMappingsOptions.INVERT_OPT, "no");
-		});
-		saveInBackground(mappingFormat, savePath, s -> {
-			mappingNode = null;
-			mainWindow.reloadTree();
-		});
+		applySaveMappingsAs(savePath, mappingFormat);
 	}
 
-	private void saveInBackground(MappingFormat mappingFormat, Path savePath, Consumer<TaskStatus> onFinishUiRunnable) {
+	private CompletableFuture<Void> saveInBackground(MappingFormat mappingFormat, Path savePath,
+			Consumer<TaskStatus> onFinishUiRunnable) {
+		CompletableFuture<Void> future = new CompletableFuture<>();
+		AtomicReference<Throwable> errorRef = new AtomicReference<>();
 		mainWindow.getBackgroundExecutor().execute(NLS.str("progress.save_mappings"),
-				() -> exportMappings(mappingFormat, savePath),
-				onFinishUiRunnable);
+				() -> {
+					try {
+						exportMappings(mappingFormat, savePath);
+					} catch (Throwable t) {
+						errorRef.set(t);
+						throw t;
+					}
+				},
+				s -> {
+					try {
+						onFinishUiRunnable.accept(s);
+					} finally {
+						Throwable error = errorRef.get();
+						if (error != null) {
+							future.completeExceptionally(error);
+						} else {
+							future.complete(null);
+						}
+					}
+				});
+		return future;
+	}
+
+	static MappingFormat resolveMappingFormat(@Nullable String format, Path path, boolean allowDetect) {
+		if (format == null || format.isBlank()) {
+			if (!allowDetect) {
+				throw new IllegalArgumentException("Mappings format must not be null or blank");
+			}
+			try {
+				MappingFormat detected = MappingReader.detectFormat(path);
+				if (detected == null) {
+					throw new IllegalArgumentException("Failed to detect mapping format for: " + path);
+				}
+				return detected;
+			} catch (IOException e) {
+				throw new IllegalArgumentException("Failed to detect mapping format for: " + path, e);
+			}
+		}
+		String trimmed = format.trim();
+		for (MappingFormat candidate : MappingFormat.values()) {
+			if (candidate.name().equalsIgnoreCase(trimmed) || candidate.name.equalsIgnoreCase(trimmed)) {
+				return candidate;
+			}
+		}
+		throw new IllegalArgumentException("Unknown mapping format: " + format);
 	}
 
 	private void saveMappingsBeforeClose() {
