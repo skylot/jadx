@@ -3,13 +3,16 @@ package jadx.gui.events.services;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,8 +20,11 @@ import jadx.api.JadxDecompiler;
 import jadx.api.JavaNode;
 import jadx.api.data.ICodeRename;
 import jadx.api.data.impl.JadxCodeData;
+import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.plugins.events.JadxEvents;
 import jadx.api.plugins.events.types.NodeRenamedByUser;
+import jadx.api.plugins.gui.BatchRenameRequest;
+import jadx.api.plugins.gui.BatchRenameResult;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.gui.jobs.TaskStatus;
@@ -46,9 +52,10 @@ import jadx.gui.utils.UiUtils;
 public class RenameService {
 	private static final Logger LOG = LoggerFactory.getLogger(RenameService.class);
 
-	public static void init(MainWindow mainWindow) {
+	public static RenameService init(MainWindow mainWindow) {
 		RenameService renameService = new RenameService(mainWindow);
 		mainWindow.events().global().addListener(JadxEvents.NODE_RENAMED_BY_USER, renameService::process);
+		return renameService;
 	}
 
 	private final MainWindow mainWindow;
@@ -62,12 +69,53 @@ public class RenameService {
 			LOG.debug("Applying rename event: {}", event);
 			long timeStarted = System.nanoTime();
 			JRenameNode node = getRenameNode(event);
-			updateCodeRenames(set -> processRename(node, event, set));
-			refreshState(node, timeStarted);
+			updateCodeRenames(set -> processRename(node, event.getNewName(), event.isResetName(), set));
+			refreshState(Collections.singletonList(node), timeStarted, true, null);
 		} catch (Exception e) {
 			LOG.error("Rename failed", e);
 			UiUtils.errorMessage(mainWindow, "Rename failed:\n" + Utils.getStackTrace(e));
 		}
+	}
+
+	public CompletableFuture<BatchRenameResult> applyBatch(List<BatchRenameRequest> requests) {
+		if (requests == null) {
+			return CompletableFuture.failedFuture(new IllegalArgumentException("Batch rename requests must not be null"));
+		}
+		long timeStarted = System.nanoTime();
+		List<BatchRenameResult.Failure> failures = new ArrayList<>();
+		Set<JRenameNode> appliedNodes = new LinkedHashSet<>();
+		int[] appliedCount = { 0 };
+		try {
+			updateCodeRenames(renames -> {
+				for (BatchRenameRequest request : requests) {
+					if (request == null) {
+						failures.add(new BatchRenameResult.Failure(null, null, "Rename request is null"));
+						continue;
+					}
+					try {
+						JRenameNode node = resolveRenameNode(request.getNode());
+						String newName = request.getNewName() != null ? request.getNewName() : "";
+						processRename(node, newName, request.isReset(), renames);
+						appliedNodes.add(node);
+						appliedCount[0]++;
+					} catch (Exception e) {
+						String reason = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+						LOG.warn("Batch rename entry failed for {}: {}", request.getNode(), reason);
+						failures.add(new BatchRenameResult.Failure(request.getNode(), request.getNewName(), reason));
+					}
+				}
+			});
+		} catch (Exception e) {
+			LOG.error("Batch rename failed", e);
+			return CompletableFuture.failedFuture(e);
+		}
+		BatchRenameResult result = new BatchRenameResult(appliedCount[0], failures);
+		if (appliedNodes.isEmpty()) {
+			return CompletableFuture.completedFuture(result);
+		}
+		CompletableFuture<BatchRenameResult> future = new CompletableFuture<>();
+		refreshState(new ArrayList<>(appliedNodes), timeStarted, false, () -> future.complete(result));
+		return future;
 	}
 
 	private @NotNull JRenameNode getRenameNode(NodeRenamedByUser event) {
@@ -75,21 +123,25 @@ public class RenameService {
 		if (renameNode instanceof JRenameNode) {
 			return (JRenameNode) renameNode;
 		}
+		return resolveRenameNode(event.getNode());
+	}
+
+	private @NotNull JRenameNode resolveRenameNode(ICodeNodeRef nodeRef) {
 		JadxDecompiler decompiler = mainWindow.getWrapper().getDecompiler();
-		JavaNode javaNode = decompiler.getJavaNodeByRef(event.getNode());
+		JavaNode javaNode = decompiler.getJavaNodeByRef(nodeRef);
 		if (javaNode != null) {
 			JNode node = mainWindow.getCacheObject().getNodeCache().makeFrom(javaNode);
 			if (node instanceof JRenameNode) {
 				return (JRenameNode) node;
 			}
 		}
-		throw new JadxRuntimeException("Failed to resolve node: " + event.getNode());
+		throw new JadxRuntimeException("Failed to resolve node: " + nodeRef);
 	}
 
-	private void processRename(JRenameNode node, NodeRenamedByUser event, Set<ICodeRename> renames) {
-		ICodeRename rename = node.buildCodeRename(event.getNewName(), renames);
+	private void processRename(JRenameNode node, String newName, boolean resetName, Set<ICodeRename> renames) {
+		ICodeRename rename = node.buildCodeRename(newName, renames);
 		renames.remove(rename);
-		if (event.isResetName() || event.getNewName().isEmpty()) {
+		if (resetName || newName.isEmpty()) {
 			node.removeAlias();
 		} else {
 			renames.add(rename);
@@ -110,9 +162,11 @@ public class RenameService {
 		project.setCodeData(codeData);
 	}
 
-	private void refreshState(JRenameNode node, long timeStarted) {
+	private void refreshState(List<JRenameNode> nodes, long timeStarted, boolean showDialogs, @Nullable Runnable onFinish) {
 		List<JavaNode> toUpdate = new ArrayList<>();
-		node.addUpdateNodes(toUpdate);
+		for (JRenameNode node : nodes) {
+			node.addUpdateNodes(toUpdate);
+		}
 
 		JNodeCache nodeCache = mainWindow.getCacheObject().getNodeCache();
 		Set<JClass> updatedTopClasses = toUpdate
@@ -124,6 +178,9 @@ public class RenameService {
 
 		LOG.debug("Classes to update: {}", updatedTopClasses);
 		if (updatedTopClasses.isEmpty()) {
+			if (onFinish != null) {
+				onFinish.run();
+			}
 			return;
 		}
 		mainWindow.getBackgroundExecutor().execute("Refreshing",
@@ -143,11 +200,19 @@ public class RenameService {
 					LOG.debug("Finished rename, took " + (System.nanoTime() - timeStarted) + " ns");
 				},
 				(status) -> {
-					if (status == TaskStatus.CANCEL_BY_MEMORY) {
-						mainWindow.showHeapUsageBar();
-						UiUtils.errorMessage(mainWindow, NLS.str("message.memoryLow"));
+					try {
+						if (status == TaskStatus.CANCEL_BY_MEMORY && showDialogs) {
+							mainWindow.showHeapUsageBar();
+							UiUtils.errorMessage(mainWindow, NLS.str("message.memoryLow"));
+						}
+						for (JRenameNode node : nodes) {
+							node.reload(mainWindow);
+						}
+					} finally {
+						if (onFinish != null) {
+							onFinish.run();
+						}
 					}
-					node.reload(mainWindow);
 				});
 	}
 

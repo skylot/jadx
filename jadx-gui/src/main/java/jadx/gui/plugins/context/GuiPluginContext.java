@@ -1,6 +1,8 @@
 package jadx.gui.plugins.context;
 
 import java.awt.Container;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -26,6 +28,8 @@ import jadx.api.gui.tree.ITreeNode;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.plugins.events.IJadxEvents;
 import jadx.api.plugins.events.types.NodeRenamedByUser;
+import jadx.api.plugins.gui.BatchRenameRequest;
+import jadx.api.plugins.gui.BatchRenameResult;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.api.plugins.gui.JadxGuiSettings;
 import jadx.api.plugins.options.JadxPluginOptions;
@@ -286,6 +290,11 @@ public class GuiPluginContext implements JadxGuiContextExt {
 		}
 		IJadxEvents events = commonContext.getMainWindow().events();
 		events.send(new NodeRenamedByUser(nodeRef, "", newName));
+	}
+
+	@Override
+	public CompletableFuture<BatchRenameResult> applyNodeRenames(List<BatchRenameRequest> requests) {
+		return commonContext.getMainWindow().getRenameService().applyBatch(requests);
 	}
 
 	private static void verifyGlobalOptions(JadxPluginOptions options) {
