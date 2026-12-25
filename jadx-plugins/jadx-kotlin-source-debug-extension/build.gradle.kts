@@ -6,13 +6,7 @@ plugins {
 dependencies {
 	api(project(":jadx-core"))
 
-	testImplementation(
-		project
-			.project(":jadx-core")
-			.sourceSets
-			.getByName("test")
-			.output,
-	)
+	testImplementation(project(":jadx-test-infrastructure"))
 	testImplementation(libs.commons.lang3)
 
 	testRuntimeOnly(project(":jadx-plugins:jadx-smali-input"))
