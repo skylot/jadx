@@ -12,10 +12,13 @@ import jadx.api.plugins.input.insns.InsnIndexType;
 import jadx.api.plugins.input.insns.Opcode;
 import jadx.api.plugins.input.insns.custom.ICustomPayload;
 import jadx.plugins.input.java.data.ConstPoolReader;
+import jadx.plugins.input.java.data.ConstantType;
 import jadx.plugins.input.java.data.DataReader;
 import jadx.plugins.input.java.data.code.decoders.IJavaInsnDecoder;
 
 public class JavaInsnData implements InsnData {
+	private static final int LDC = 0x12;
+	private static final int LDC_W = 0x13;
 
 	private final CodeDecodeState state;
 
@@ -94,7 +97,31 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public InsnIndexType getIndexType() {
+		if (isLoadClassConst()) {
+			return InsnIndexType.TYPE_REF;
+		}
 		return insnInfo.getIndexType();
+	}
+
+	/**
+	 * Index type for 'ldc' and 'ldc_w' depends on the constant type, check it without instruction
+	 * decoding
+	 */
+	private boolean isLoadClassConst() {
+		int insnOpcode = insnInfo.getOpcode();
+		if (insnOpcode != LDC && insnOpcode != LDC_W) {
+			return false;
+		}
+		DataReader reader = state.reader();
+		int startOffset = reader.getOffset();
+		try {
+			reader.absPos(insnStart + 1); // skip opcode
+			// constant pool index: 1 byte for 'ldc', 2 bytes for 'ldc_w'
+			int constIndex = insnOpcode == LDC ? reader.readU1() : reader.readU2();
+			return constPoolReader().jumpToConst(constIndex) == ConstantType.CLASS;
+		} finally {
+			reader.absPos(startOffset);
+		}
 	}
 
 	@Override
