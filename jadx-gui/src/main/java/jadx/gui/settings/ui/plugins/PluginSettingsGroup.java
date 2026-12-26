@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.plugins.JadxPluginInfo;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.StringUtils;
@@ -129,15 +130,25 @@ class PluginSettingsGroup implements ISettingsGroup {
 
 	private void applyData(DefaultListModel<BasePluginListNode> listModel) {
 		List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().getInstalled();
+		Set<String> disabledIds = JadxPluginsTools.getInstance().getDisabledPluginIds();
 		List<BasePluginListNode> nodes = new ArrayList<>(installed.size() + collectedPlugins.size());
 		Set<String> installedSet = new HashSet<>(installed.size());
 		for (JadxPluginMetadata pluginMetadata : installed) {
 			installedSet.add(pluginMetadata.getPluginId());
 			nodes.add(new InstalledPluginNode(pluginMetadata));
 		}
+		Set<String> seenIds = new HashSet<>(installedSet);
 		for (PluginRuntime plugin : collectedPlugins) {
-			if (!installedSet.contains(plugin.getPluginId())) {
-				nodes.add(new LoadedPluginNode(plugin));
+			if (seenIds.add(plugin.getPluginId())) {
+				nodes.add(new LoadedPluginNode(plugin, disabledIds.contains(plugin.getPluginId())));
+			}
+		}
+		if (!disabledIds.isEmpty()) {
+			for (JadxPluginInfo pluginInfo : JadxPluginsTools.getInstance().getAllPluginsInfo()) {
+				String pluginId = pluginInfo.getPluginId();
+				if (disabledIds.contains(pluginId) && seenIds.add(pluginId)) {
+					nodes.add(new LoadedPluginNode(pluginInfo, true));
+				}
 			}
 		}
 		nodes.sort(Comparator.comparing(BasePluginListNode::getTitle));
@@ -206,8 +217,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 			if (actionBtn != null) {
 				top.add(actionBtn);
 			}
-			if (node.getAction() == PluginAction.UNINSTALL) {
-				// TODO: allow disable bundled plugins
+			if (node.getAction() == PluginAction.UNINSTALL || node.getAction() == PluginAction.NONE) {
 				boolean disabled = node.isDisabled();
 				String statusChangeLabel = disabled
 						? NLS.str("preferences.plugins.enable_btn")
