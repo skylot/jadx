@@ -362,19 +362,26 @@ public class JadxPluginsTools {
 				.findFirst();
 		if (installedOpt.isEmpty()) {
 			Set<String> disabledSet = data.getDisabled();
-			boolean changed = disabled ? disabledSet.add(pluginId) : disabledSet.remove(pluginId);
-			if (!changed) {
-				return false;
-			}
 			if (disabled) {
+				if (disabledSet.contains(pluginId)) {
+					return false;
+				}
+				boolean exists = getAllPluginsInfo().stream().anyMatch(p -> pluginId.equals(p.getPluginId()));
+				if (!exists) {
+					throw new RuntimeException("Plugin not found: " + pluginId);
+				}
+				disabledSet.add(pluginId);
 				warnIfRequiredByEnabledPlugins(data, pluginId);
+			} else if (!disabledSet.remove(pluginId)) {
+				return false;
 			}
 			data.setUpdated(System.currentTimeMillis());
 			savePluginsJson(data);
 			return true;
 		}
 		JadxPluginMetadata plugin = installedOpt.get();
-		if (plugin.isDisabled() == disabled) {
+		boolean removedStale = !disabled && data.getDisabled().remove(pluginId);
+		if (plugin.isDisabled() == disabled && !removedStale) {
 			return false;
 		}
 		if (disabled) {
@@ -405,10 +412,12 @@ public class JadxPluginsTools {
 		if (requiredIds.isEmpty()) {
 			return;
 		}
-		Set<String> disabledIds = data.getInstalled().stream()
-				.filter(JadxPluginMetadata::isDisabled)
-				.map(JadxPluginMetadata::getPluginId)
-				.collect(Collectors.toSet());
+		Set<String> disabledIds = new HashSet<>(data.getDisabled());
+		for (JadxPluginMetadata meta : data.getInstalled()) {
+			if (meta.isDisabled()) {
+				disabledIds.add(meta.getPluginId());
+			}
+		}
 		List<String> disabledDeps = requiredIds.stream()
 				.filter(disabledIds::contains)
 				.collect(Collectors.toList());
@@ -499,6 +508,7 @@ public class JadxPluginsTools {
 			// update plugins json
 			JadxInstalledPlugins plugins = loadPluginsJson();
 			plugins.getToDelete().remove(metadata.getPath());
+			plugins.getDisabled().remove(pluginId);
 			plugins.getInstalled().add(metadata);
 			plugins.setUpdated(System.currentTimeMillis());
 			savePluginsJson(plugins);

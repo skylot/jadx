@@ -64,12 +64,13 @@ public class GuiPluginsManager {
 		this.globalPluginsLoader = new JadxExternalPluginsLoader(
 				JadxGlobalGuiPlugin.class::isAssignableFrom, pluginsTools);
 		this.guiPluginsContext = new CommonGuiPluginsContext(mainWindow);
-		this.globalArgs = buildJadxArgs(mainWindow.getSettings());
+		this.globalArgs = buildJadxArgs(mainWindow.getSettings(), pluginsTools);
 		this.globalPluginManager = new JadxPluginManager(globalArgs);
 	}
 
-	private static JadxArgs buildJadxArgs(JadxSettings settings) {
+	private static JadxArgs buildJadxArgs(JadxSettings settings, JadxPluginsTools pluginsTools) {
 		JadxArgs jadxArgs = settings.toJadxArgs();
+		jadxArgs.getDisabledPlugins().addAll(pluginsTools.getDisabledPluginIds());
 		jadxArgs.setFilesGetter(JadxFilesGetter.INSTANCE);
 		JadxAppCommon.applyEnvVars(jadxArgs);
 		return jadxArgs;
