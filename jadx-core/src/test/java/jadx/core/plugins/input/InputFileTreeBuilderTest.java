@@ -110,6 +110,28 @@ class InputFileTreeBuilderTest {
 		assertThat(treeIsClosedSafe()).isTrue();
 	}
 
+	@Test
+	void preservesFirstEntryOnZipNameCollision() throws Exception {
+		Path zipFile = tempDir.resolve("collision.apk");
+		try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipFile))) {
+			zos.putNextEntry(new ZipEntry("foo/bar.txt"));
+			zos.write("nested".getBytes(StandardCharsets.UTF_8));
+			zos.closeEntry();
+			zos.putNextEntry(new ZipEntry("foo"));
+			zos.write("file-conflict".getBytes(StandardCharsets.UTF_8));
+			zos.closeEntry();
+		}
+
+		try (InputFileTreeBuilder.InputFileTree tree = InputFileTreeBuilder.build(List.of(zipFile), new ZipReader())) {
+			IInputDir root = (IInputDir) tree.getRoots().get(0);
+			IInputNode foo = root.getChild("foo");
+			assertThat(foo).isInstanceOf(IInputDir.class);
+			IInputFile nested = (IInputFile) ((IInputDir) foo).getChild("bar.txt");
+			assertThat(nested).isNotNull();
+			assertThat(new String(nested.readBytes(), StandardCharsets.UTF_8)).isEqualTo("nested");
+		}
+	}
+
 	private boolean treeIsClosedSafe() {
 		IInputNode node = new InputFileTreeBuilder.InputDir("dir", "dir", null);
 		return node.isDirectory() && node.getSize() == 0;

@@ -12,7 +12,8 @@ public interface JadxCodeInput {
 
 	/**
 	 * Load code from a pre-parsed lazy input file tree (with ZIP archives already indexed).
-	 * Delegates to {@link #loadFiles(List)} by default for compatibility with existing plugins.
+	 * Delegates to {@link #loadFiles(List)} by default using each root's {@code sourcePath},
+	 * so archive-entry patches only apply to plugins that override this method.
 	 */
 	default ICodeLoader loadInputTree(IInputFileTree inputTree) {
 		List<Path> paths = new ArrayList<>();

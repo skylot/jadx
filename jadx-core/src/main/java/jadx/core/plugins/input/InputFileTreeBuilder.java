@@ -82,6 +82,7 @@ public final class InputFileTreeBuilder {
 				}
 				String[] parts = entryName.split("/");
 				InputDir dir = root;
+				boolean conflict = false;
 				StringBuilder pathBuilder = new StringBuilder(name);
 				for (int i = 0; i < parts.length - 1; i++) {
 					String part = parts[i];
@@ -92,14 +93,25 @@ public final class InputFileTreeBuilder {
 					IInputNode existing = dir.getChild(part);
 					if (existing instanceof InputDir) {
 						dir = (InputDir) existing;
+					} else if (existing != null) {
+						LOG.warn("Zip entry '{}' conflicts with existing file '{}' in {}", entryName, existing.getFullPath(), name);
+						conflict = true;
+						break;
 					} else {
 						InputDir nextDir = new InputDir(part, pathBuilder.toString(), null);
 						dir.addChild(nextDir);
 						dir = nextDir;
 					}
 				}
+				if (conflict) {
+					continue;
+				}
 				String fileName = parts[parts.length - 1];
 				if (!fileName.isEmpty()) {
+					if (dir.getChild(fileName) != null) {
+						LOG.warn("Duplicate or conflicting zip entry skipped: '{}' in {}", entryName, name);
+						continue;
+					}
 					String fullPath = name + '/' + entryName;
 					dir.addChild(new ZipEntryInputFile(fileName, fullPath, entry));
 				}
