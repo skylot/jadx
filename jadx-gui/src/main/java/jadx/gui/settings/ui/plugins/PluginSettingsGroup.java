@@ -129,6 +129,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 
 	private void applyData(DefaultListModel<BasePluginListNode> listModel) {
 		List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().getInstalled();
+		Set<String> disabledIds = JadxPluginsTools.getInstance().getDisabledPluginIds();
 		List<BasePluginListNode> nodes = new ArrayList<>(installed.size() + collectedPlugins.size());
 		Set<String> installedSet = new HashSet<>(installed.size());
 		for (JadxPluginMetadata pluginMetadata : installed) {
@@ -137,7 +138,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 		}
 		for (PluginRuntime plugin : collectedPlugins) {
 			if (!installedSet.contains(plugin.getPluginId())) {
-				nodes.add(new LoadedPluginNode(plugin));
+				nodes.add(new LoadedPluginNode(plugin, disabledIds.contains(plugin.getPluginId())));
 			}
 		}
 		nodes.sort(Comparator.comparing(BasePluginListNode::getTitle));
@@ -206,8 +207,7 @@ class PluginSettingsGroup implements ISettingsGroup {
 			if (actionBtn != null) {
 				top.add(actionBtn);
 			}
-			if (node.getAction() == PluginAction.UNINSTALL) {
-				// TODO: allow disable bundled plugins
+			if (node.getAction() == PluginAction.UNINSTALL || node.getAction() == PluginAction.NONE) {
 				boolean disabled = node.isDisabled();
 				String statusChangeLabel = disabled
 						? NLS.str("preferences.plugins.enable_btn")

@@ -214,10 +214,13 @@ public class CommandPlugins implements ICommand {
 		Set<String> installedSet = installed.stream().map(JadxPluginMetadata::getPluginId).collect(Collectors.toSet());
 
 		List<JadxPluginInfo> plugins = pluginsTools.get().getAllPluginsInfo();
+		Set<String> disabledSet = pluginsTools.get().getDisabledPluginIds();
 		System.out.println("Other plugins: " + plugins.size());
 		for (JadxPluginInfo plugin : plugins) {
 			if (!installedSet.contains(plugin.getPluginId())) {
+				String disabledSuffix = disabledSet.contains(plugin.getPluginId()) ? " (disabled)" : "";
 				System.out.println(" - " + plugin.getPluginId()
+						+ disabledSuffix
 						+ " - " + plugin.getName()
 						+ ": " + formatDescription(plugin.getDescription()));
 			}

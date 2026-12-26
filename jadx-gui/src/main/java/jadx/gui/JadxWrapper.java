@@ -44,6 +44,7 @@ import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.CacheObject;
+import jadx.plugins.tools.JadxPluginsTools;
 
 import static jadx.core.dex.nodes.ProcessState.GENERATED_AND_UNLOADED;
 import static jadx.core.dex.nodes.ProcessState.NOT_LOADED;
@@ -72,6 +73,7 @@ public class JadxWrapper {
 				GuiPluginsManager guiPluginsManager = mainWindow.getGuiPluginsManager();
 				JadxArgs jadxArgs = settings.toJadxArgs();
 				jadxArgs.setPluginLoader(guiPluginsManager.buildGuiPluginsLoader());
+				jadxArgs.getDisabledPlugins().addAll(JadxPluginsTools.getInstance().getDisabledPluginIds());
 				jadxArgs.setFilesGetter(JadxFilesGetter.INSTANCE);
 				project.fillJadxArgs(jadxArgs);
 				JadxAppCommon.applyEnvVars(jadxArgs);
