@@ -578,7 +578,7 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 		}
 
 		// Android zero fill this structure and only read the data present
-		var configData = new byte[Math.max(60, size - 4)];
+		var configData = new byte[Math.max(56, size - 4)];
 		is.readFully(configData, 0, size - 4);
 		var configIs = new ParserStream(new ByteArrayInputStream(configData));
 
