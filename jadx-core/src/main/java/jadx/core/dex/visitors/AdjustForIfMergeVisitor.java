@@ -116,7 +116,7 @@ public class AdjustForIfMergeVisitor extends AbstractVisitor {
 				plans.add(new MovePlan(insn, null));
 				continue;
 			}
-			BlockNode singleDest = resolveSingleDestination(mth, uses, bottomSuccs);
+			BlockNode singleDest = resolveSingleDestination(mth, blk, uses, bottomSuccs);
 			if (singleDest != null) {
 				plans.add(new MovePlan(insn, singleDest));
 			}
@@ -135,14 +135,12 @@ public class AdjustForIfMergeVisitor extends AbstractVisitor {
 
 	/**
 	 * Never place the same {@link InsnNode} instance into multiple successor blocks (issue #2951).
-	 * Returns a single destination block when either there is only one successor, or every use of
-	 * the moved variable is dominated by a single successor with no other predecessors.
+	 * Returns a single destination block when every use of the moved variable is dominated by a
+	 * single clean successor with no other predecessors, avoiding moves past excluded loop or
+	 * exception-handler edges.
 	 */
-	private @Nullable BlockNode resolveSingleDestination(MethodNode mth, List<RegisterArg> uses, List<BlockNode> bottomSuccs) {
-		if (bottomSuccs.size() == 1) {
-			BlockNode onlySucc = bottomSuccs.get(0);
-			return onlySucc.getPredecessors().size() == 1 ? onlySucc : null;
-		}
+	private @Nullable BlockNode resolveSingleDestination(MethodNode mth, BlockNode sourceBlock,
+			List<RegisterArg> uses, List<BlockNode> bottomSuccs) {
 		BlockNode candidate = null;
 		for (RegisterArg use : uses) {
 			InsnNode parentInsn = use.getParentInsn();
@@ -163,7 +161,10 @@ public class AdjustForIfMergeVisitor extends AbstractVisitor {
 				return null;
 			}
 		}
-		return candidate != null && candidate.getPredecessors().size() == 1 ? candidate : null;
+		if (candidate == null || candidate == sourceBlock || candidate.getPredecessors().size() != 1) {
+			return null;
+		}
+		return candidate;
 	}
 
 	private @Nullable BlockNode findDominatingSuccessor(List<BlockNode> bottomSuccs, BlockNode useBlock) {
