@@ -18,6 +18,7 @@ import jadx.cli.config.JadxConfigAdapter;
 import jadx.cli.plugins.JadxFilesGetter;
 import jadx.core.utils.exceptions.JadxArgsValidateException;
 import jadx.plugins.tools.JadxExternalPluginsLoader;
+import jadx.plugins.tools.JadxPluginsTools;
 
 public class JadxCLI {
 	private static final Logger LOG = LoggerFactory.getLogger(JadxCLI.class);
@@ -62,6 +63,7 @@ public class JadxCLI {
 		jadxArgs.setCodeCache(new NoOpCodeCache());
 		jadxArgs.setUsageInfoCache(new EmptyUsageInfoCache());
 		jadxArgs.setPluginLoader(buildCliPluginLoader());
+		jadxArgs.getDisabledPlugins().addAll(JadxPluginsTools.getInstance().getDisabledPluginIds());
 		jadxArgs.setFilesGetter(JadxFilesGetter.INSTANCE);
 		initCodeWriterProvider(jadxArgs);
 		JadxAppCommon.applyEnvVars(jadxArgs);

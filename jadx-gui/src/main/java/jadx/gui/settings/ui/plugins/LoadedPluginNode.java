@@ -6,9 +6,20 @@ import jadx.core.plugins.PluginRuntime;
 
 public class LoadedPluginNode extends BasePluginListNode {
 	private final PluginRuntime plugin;
+	private final boolean disabled;
 
 	public LoadedPluginNode(PluginRuntime plugin) {
+		this(plugin, false);
+	}
+
+	public LoadedPluginNode(PluginRuntime plugin, boolean disabled) {
 		this.plugin = plugin;
+		this.disabled = disabled;
+	}
+
+	@Override
+	public boolean isDisabled() {
+		return disabled;
 	}
 
 	@Override
