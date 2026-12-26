@@ -50,6 +50,7 @@ import jadx.core.plugins.JadxPluginManager;
 import jadx.core.plugins.PluginContext;
 import jadx.core.plugins.PluginRuntime;
 import jadx.core.plugins.events.JadxEventsImpl;
+import jadx.core.plugins.input.InputFileTreeBuilder;
 import jadx.core.utils.DecompilerScheduler;
 import jadx.core.utils.Utils;
 import jadx.core.utils.android.AndroidManifestParser;
@@ -166,17 +167,19 @@ public final class JadxDecompiler implements Closeable {
 		List<Path> inputPaths = Utils.collectionMap(args.getInputFiles(), File::toPath);
 		List<Path> inputFiles = FileUtils.expandDirs(inputPaths);
 		long start = System.currentTimeMillis();
-		for (PluginRuntime plugin : pluginManager.getResolvedPlugins()) {
-			PluginContext pluginContext = plugin.getPluginContext();
-			if (pluginContext != null) {
-				for (JadxCodeInput codeLoader : pluginContext.getCodeInputs()) {
-					try {
-						ICodeLoader loader = codeLoader.loadFiles(inputFiles);
-						if (loader != null && !loader.isEmpty()) {
-							loadedInputs.add(loader);
+		try (InputFileTreeBuilder.InputFileTree inputTree = InputFileTreeBuilder.build(inputFiles, zipReader)) {
+			for (PluginRuntime plugin : pluginManager.getResolvedPlugins()) {
+				PluginContext pluginContext = plugin.getPluginContext();
+				if (pluginContext != null) {
+					for (JadxCodeInput codeLoader : pluginContext.getCodeInputs()) {
+						try {
+							ICodeLoader loader = codeLoader.loadInputTree(inputTree);
+							if (loader != null && !loader.isEmpty()) {
+								loadedInputs.add(loader);
+							}
+						} catch (Exception e) {
+							LOG.warn("Failed to load code for plugin: {}", plugin, e);
 						}
-					} catch (Exception e) {
-						LOG.warn("Failed to load code for plugin: {}", plugin, e);
 					}
 				}
 			}
