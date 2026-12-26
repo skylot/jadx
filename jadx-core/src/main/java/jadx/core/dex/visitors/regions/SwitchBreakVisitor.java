@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import org.jetbrains.annotations.Nullable;
@@ -19,6 +20,7 @@ import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
+import jadx.core.dex.regions.Region;
 import jadx.core.dex.regions.SwitchRegion;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.dex.visitors.JadxVisitor;
@@ -130,13 +132,13 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 			IContainer lastContainer = ListUtils.last(subBlocks);
 			if (lastContainer instanceof IBlock) {
 				IBlock block = (IBlock) lastContainer;
-				if (isBreakBlock(block) && isPrevInsnIsExit(block, subBlocks)) {
+				if (isBreakBlock(block) && isPrevInsnIsExit(mth, block, subBlocks)) {
 					removeBreak(block, region);
 				}
 			}
 		}
 
-		private boolean isPrevInsnIsExit(IBlock breakBlock, List<IContainer> subBlocks) {
+		private boolean isPrevInsnIsExit(MethodNode mth, IBlock breakBlock, List<IContainer> subBlocks) {
 			InsnNode prevInsn = null;
 			if (breakBlock.getInstructions().size() > 1) {
 				// check prev insn in same block
@@ -147,9 +149,45 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 				if (prev instanceof IBlock) {
 					List<InsnNode> insns = ((IBlock) prev).getInstructions();
 					prevInsn = ListUtils.last(insns);
+				} else {
+					return isAlwaysExit(mth, prev);
 				}
 			}
 			return prevInsn != null && prevInsn.isExitEdgeInsn();
+		}
+
+		/**
+		 * Check that code after this container is unreachable
+		 */
+		private static boolean isAlwaysExit(MethodNode mth, @Nullable IContainer container) {
+			if (container instanceof IBlock) {
+				return BlockUtils.containsExitInsn((IBlock) container);
+			}
+			if (container instanceof SwitchRegion) {
+				List<SwitchRegion.CaseInfo> cases = ((SwitchRegion) container).getCases();
+				return cases.stream().anyMatch(c -> c.getKeys().contains(SwitchRegion.DEFAULT_CASE_KEY))
+						&& cases.stream()
+								.allMatch(c -> c.getContainer().contains(AFlag.FALL_THROUGH) || isAlwaysExit(mth, c.getContainer()))
+						&& !isContainsBreak(mth, (SwitchRegion) container);
+			}
+			if (container instanceof IBranchRegion) {
+				return ((IBranchRegion) container).getBranches().stream().allMatch(b -> isAlwaysExit(mth, b));
+			}
+			return container instanceof Region && isAlwaysExit(mth, ListUtils.last(((Region) container).getSubBlocks()));
+		}
+
+		private static boolean isContainsBreak(MethodNode mth, SwitchRegion switchRegion) {
+			AtomicBoolean found = new AtomicBoolean();
+			RegionUtils.visitBlocks(mth, switchRegion, block -> {
+				InsnNode insn = ListUtils.last(block.getInstructions());
+				if (insn != null && insn.getType() == InsnType.BREAK && !insn.contains(AType.LOOP_LABEL)) {
+					RegionRefAttr regionRefAttr = insn.get(AType.REGION_REF);
+					if (regionRefAttr == null || regionRefAttr.getRegion() == switchRegion) {
+						found.set(true);
+					}
+				}
+			});
+			return found.get();
 		}
 	}
 
