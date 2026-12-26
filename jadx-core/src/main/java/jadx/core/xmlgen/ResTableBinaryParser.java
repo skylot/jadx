@@ -194,8 +194,8 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 					parseOverlayTypeChunk(chunkStart);
 					break;
 				case RES_TABLE_TYPE_OVERLAY_POLICY: // 0x0205
-					throw new IOException(
-							String.format("Encountered unsupported chunk type RES_TABLE_TYPE_OVERLAY_POLICY at offset 0x%x ", chunkStart));
+					parseOverlayPolicyChunk(chunkStart);
+					break;
 				case RES_TABLE_TYPE_STAGED_ALIAS: // 0x0206
 					parseStagedAliasChunk(chunkStart);
 					break;
@@ -376,6 +376,19 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 		is.skipToPos(expectedEndPos, "overlay chunk end");
 	}
 
+	private void parseOverlayPolicyChunk(long chunkStart) throws IOException {
+		LOG.trace("parsing overlay policy chunk starting at offset {}", chunkStart);
+		// read ResTable_overlayable_policy_header
+		/* headerSize = */
+		is.readInt16();
+		int chunkSize = is.readInt32();
+		long expectedEndPos = chunkStart + chunkSize;
+		int policyFlags = is.readInt32();
+		int entryCount = is.readInt32();
+		LOG.debug("Overlay policy: flags=0x{} entries={}", Integer.toHexString(policyFlags), entryCount);
+		is.skipToPos(expectedEndPos, "overlay policy chunk end");
+	}
+
 	private void parseStagedAliasChunk(long chunkStart) throws IOException {
 		// read ResTable_staged_alias_header
 		LOG.trace("parsing staged alias chunk starting at offset {}", chunkStart);
@@ -389,6 +402,7 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 			// read ResTable_staged_alias_entry
 			int stagedResId = is.readInt32();
 			int finalizedResId = is.readInt32();
+			resStorage.addStagedAlias(stagedResId, finalizedResId);
 			LOG.debug("Staged alias: stagedResId {} finalizedResId {}", stagedResId, finalizedResId);
 		}
 		is.skipToPos(expectedEndPos, "staged alias chunk end");
@@ -564,7 +578,7 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 		}
 
 		// Android zero fill this structure and only read the data present
-		var configData = new byte[Math.max(52, size - 4)];
+		var configData = new byte[Math.max(56, size - 4)];
 		is.readFully(configData, 0, size - 4);
 		var configIs = new ParserStream(new ByteArrayInputStream(configData));
 
@@ -601,6 +615,7 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 		byte screenLayout2 = (byte) configIs.readInt8();
 		byte colorMode = (byte) configIs.readInt8();
 		configIs.readInt16(); // reserved padding
+		char[] localeNumberingSystem = readScriptOrVariantChar(8, configIs).toCharArray();
 
 		is.checkPos(start + size, "Config skip trailing bytes");
 
@@ -612,7 +627,9 @@ public class ResTableBinaryParser extends CommonBinaryParser implements IResTabl
 				localeScript.length == 0 ? null : localeScript,
 				localeVariant.length == 0 ? null : localeVariant,
 				screenLayout2,
-				colorMode, false, size);
+				colorMode,
+				localeNumberingSystem.length == 0 ? null : localeNumberingSystem,
+				false, size);
 	}
 
 	private char[] unpackLocaleOrRegion(byte in0, byte in1, char base) {

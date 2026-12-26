@@ -31,6 +31,11 @@ public class ResourceStorage {
 	 */
 	private final Map<Integer, String> renames = new HashMap<>();
 
+	/**
+	 * Map Android staged resource IDs to finalized resource IDs
+	 */
+	private final Map<Integer, Integer> stagedAliases = new HashMap<>();
+
 	public ResourceStorage(IJadxSecurity security) {
 		this.security = security;
 	}
@@ -58,6 +63,14 @@ public class ResourceStorage {
 
 	public String getRename(int id) {
 		return renames.get(id);
+	}
+
+	public void addStagedAlias(int stagedResId, int finalizedResId) {
+		stagedAliases.put(stagedResId, finalizedResId);
+	}
+
+	public int getFinalizedResId(int stagedResId) {
+		return stagedAliases.getOrDefault(stagedResId, stagedResId);
 	}
 
 	public ResourceEntry searchEntryWithSameName(ResourceEntry resourceEntry) {
@@ -90,6 +103,12 @@ public class ResourceStorage {
 		Map<Integer, String> map = new HashMap<>();
 		for (ResourceEntry entry : list) {
 			map.put(entry.getId(), entry.getTypeName() + '/' + entry.getKeyName());
+		}
+		for (Map.Entry<Integer, Integer> alias : stagedAliases.entrySet()) {
+			String finalizedName = map.get(alias.getValue());
+			if (finalizedName != null) {
+				map.putIfAbsent(alias.getKey(), finalizedName);
+			}
 		}
 		return map;
 	}
