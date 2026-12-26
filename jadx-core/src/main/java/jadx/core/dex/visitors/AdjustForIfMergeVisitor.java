@@ -4,18 +4,22 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.SpecialEdgeAttr;
 import jadx.core.dex.attributes.nodes.SpecialEdgeAttr.SpecialEdgeType;
 import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.args.RegisterArg;
+import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.visitors.regions.RegionMakerVisitor;
 import jadx.core.dex.visitors.typeinference.FinishTypeInference;
 import jadx.core.utils.BlockUtils;
+import jadx.core.utils.InsnRemover;
 
 @JadxVisitor(
 		name = "AdjustForIfMergeVisitor",
@@ -38,101 +42,146 @@ public class AdjustForIfMergeVisitor extends AbstractVisitor {
 				BlockNode pred = blk.getPredecessors().get(0);
 				BlockNode succ = blk.getCleanSuccessors().get(0);
 
-				if (isSimpleIf(pred) && isSimpleIf(succ)) {
-					List<InsnNode> movableInstructions = getMovableInstructions(blk, succ);
-
-					if (!movableInstructions.isEmpty() && couldMerge(mth, pred, blk, succ)) {
-						doMove(mth, blk, succ, movableInstructions);
-					}
+				if (isSimpleIf(pred) && isSimpleIf(succ) && couldMerge(mth, blk, succ)) {
+					moveSafeInstructions(mth, blk, succ);
 				}
 			}
 		}
-
 	}
 
 	private boolean areSurroundingsCorrectShape(BlockNode blk) {
-		return (blk.getPredecessors().size() == 1 && blk.getCleanSuccessors().size() == 1);
+		return blk.getPredecessors().size() == 1 && blk.getCleanSuccessors().size() == 1;
 	}
 
 	private boolean isSimpleIf(BlockNode blk) {
 		return blk.getInstructions().size() == 1 && blk.getInstructions().get(0).getType() == InsnType.IF;
 	}
 
-	private boolean couldMerge(MethodNode mth, BlockNode pred, BlockNode blk, BlockNode succ) {
+	private boolean couldMerge(MethodNode mth, BlockNode blk, BlockNode succ) {
 		// we cannot merge if the edge from blk to succ is a back edge
-		// there's a function in BlockUtils that purports to check if something is a back edge but it
-		// doesn't so do it by hand here
-
 		List<SpecialEdgeAttr> specialEdges = mth.getAll(AType.SPECIAL_EDGE);
 		for (SpecialEdgeAttr edge : specialEdges) {
 			if (edge.getStart() == blk && edge.getEnd() == succ && edge.getType() == SpecialEdgeType.BACK_EDGE) {
-				mth.addDebugComment("Refusing to push insns through at block " + blk.toString() + " : edge to successor is a back edge.");
+				mth.addDebugComment("Refusing to push insns through at block " + blk + " : edge to successor is a back edge.");
 				return false;
 			}
 		}
-
 		return true;
 	}
 
-	private List<InsnNode> getMovableInstructions(BlockNode blk, BlockNode succ) {
-		// A 'movable instruction' is one that does not impact either codegen or the semantics of the
-		// following block, so it can be pushed through into the new synthetics.
+	private void moveSafeInstructions(MethodNode mth, BlockNode target, BlockNode bottomIf) {
+		List<BlockNode> bottomSuccs = bottomIf.getCleanSuccessors();
+		if (bottomSuccs.isEmpty()) {
+			return;
+		}
+		List<MovePlan> plans = collectMovePlans(mth, target, bottomIf, bottomSuccs);
+		if (plans.isEmpty()) {
+			return;
+		}
+		// preserving instruction ordering when inserting at index 0
+		Collections.reverse(plans);
+		for (MovePlan plan : plans) {
+			if (plan.destination == null) {
+				InsnRemover.remove(mth, target, plan.insn);
+				continue;
+			}
+			target.getInstructions().remove(plan.insn);
+			plan.destination.getInstructions().add(0, plan.insn);
+			if (plan.destination.contains(AFlag.LOOP_START)) {
+				plan.destination.add(AFlag.ALLOW_MULTIPLE_INSNS_LOOP_COND);
+			}
+		}
+	}
 
-		// For now, we just look for nop moves along the same register such that the target variable is not
-		// used in the succ block.
-
-		List<InsnNode> movableInstructions = new ArrayList<>();
+	private List<MovePlan> collectMovePlans(MethodNode mth, BlockNode blk, BlockNode bottomIf, List<BlockNode> bottomSuccs) {
+		List<MovePlan> plans = new ArrayList<>();
 		for (InsnNode insn : blk.getInstructions()) {
-			if (insn.getType() == InsnType.MOVE) {
-				if (!(insn.getArg(0) instanceof RegisterArg)) {
-					// could be a LiteralArg
-					continue;
-				}
-				RegisterArg source = (RegisterArg) insn.getArg(0);
-				RegisterArg target = insn.getResult();
-
-				List<RegisterArg> uses = target.getSVar().getUseList();
-				for (RegisterArg use : uses) {
-					if (BlockUtils.blockContains(succ, use.getParentInsn())) {
-						// the target is used inside the successor, so we can't cleanly do the assignment afterwards
-						continue;
-					}
-				}
-
-				// we don't want to just push everything through, e.g.
-				// if (condition) { return; }
-				// x = 123456
-				// if (condition) { return; }
-				// would be a less clean result if the assignment was pushed into the block of the 2nd if.
-
-				if (source.getRegNum() == target.getRegNum()) {
-					movableInstructions.add(insn);
-				}
+			if (insn.getType() != InsnType.MOVE) {
+				continue;
+			}
+			if (!(insn.getArg(0) instanceof RegisterArg)) {
+				continue;
+			}
+			RegisterArg source = (RegisterArg) insn.getArg(0);
+			RegisterArg target = insn.getResult();
+			if (target == null || target.getSVar() == null || source.getRegNum() != target.getRegNum()) {
+				continue;
+			}
+			SSAVar sVar = target.getSVar();
+			if (isUsedInBlock(sVar, bottomIf)) {
+				continue;
+			}
+			List<RegisterArg> uses = sVar.getUseList();
+			if (uses.isEmpty()) {
+				plans.add(new MovePlan(insn, null));
+				continue;
+			}
+			BlockNode singleDest = resolveSingleDestination(mth, uses, bottomSuccs);
+			if (singleDest != null) {
+				plans.add(new MovePlan(insn, singleDest));
 			}
 		}
-
-		return movableInstructions;
+		return plans;
 	}
 
-	private void doMove(MethodNode mth, BlockNode target, BlockNode bottomIf, List<InsnNode> movableInstructions) {
-		// Move instructions from the list out of blk and into new synthetics on each edge out of succ
-
-		// preserving instruction ordering, although it's unlikely that it would ever matter here
-		Collections.reverse(movableInstructions);
-		for (InsnNode insn : movableInstructions) {
-			target.getInstructions().remove(insn);
-			for (BlockNode succ : bottomIf.getCleanSuccessors()) {
-				// TODO: using same insn instance in several places not allowed.
-				// Proper fix will require to create new SSA var and PHI insn at correct place
-				succ.getInstructions().add(0, insn); // add at start
-
-				if (succ.contains(AFlag.LOOP_START)) {
-					// if we're merging into a loop condition, silence the warning when there's more than one
-					// instruction in the loop header
-					succ.add(AFlag.ALLOW_MULTIPLE_INSNS_LOOP_COND);
-				}
+	private boolean isUsedInBlock(SSAVar sVar, BlockNode block) {
+		for (RegisterArg use : sVar.getUseList()) {
+			if (BlockUtils.blockContains(block, use.getParentInsn())) {
+				return true;
 			}
 		}
+		return false;
 	}
 
+	/**
+	 * Never place the same {@link InsnNode} instance into multiple successor blocks (issue #2951).
+	 * Returns a single destination block when either there is only one successor, or every use of
+	 * the moved variable is dominated by a single successor with no other predecessors.
+	 */
+	private @Nullable BlockNode resolveSingleDestination(MethodNode mth, List<RegisterArg> uses, List<BlockNode> bottomSuccs) {
+		if (bottomSuccs.size() == 1) {
+			BlockNode onlySucc = bottomSuccs.get(0);
+			return onlySucc.getPredecessors().size() == 1 ? onlySucc : null;
+		}
+		BlockNode candidate = null;
+		for (RegisterArg use : uses) {
+			InsnNode parentInsn = use.getParentInsn();
+			if (parentInsn == null) {
+				return null;
+			}
+			BlockNode useBlock = BlockUtils.getBlockByInsn(mth, parentInsn);
+			if (useBlock == null) {
+				return null;
+			}
+			BlockNode dominatingSucc = findDominatingSuccessor(bottomSuccs, useBlock);
+			if (dominatingSucc == null) {
+				return null;
+			}
+			if (candidate == null) {
+				candidate = dominatingSucc;
+			} else if (candidate != dominatingSucc) {
+				return null;
+			}
+		}
+		return candidate != null && candidate.getPredecessors().size() == 1 ? candidate : null;
+	}
+
+	private @Nullable BlockNode findDominatingSuccessor(List<BlockNode> bottomSuccs, BlockNode useBlock) {
+		for (BlockNode succ : bottomSuccs) {
+			if (succ == useBlock || useBlock.isDominator(succ)) {
+				return succ;
+			}
+		}
+		return null;
+	}
+
+	private static final class MovePlan {
+		final InsnNode insn;
+		final @Nullable BlockNode destination;
+
+		MovePlan(InsnNode insn, @Nullable BlockNode destination) {
+			this.insn = insn;
+			this.destination = destination;
+		}
+	}
 }
