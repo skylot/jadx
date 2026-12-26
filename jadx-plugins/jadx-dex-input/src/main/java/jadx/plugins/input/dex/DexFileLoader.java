@@ -18,6 +18,8 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.plugins.input.files.IInputFile;
+import jadx.api.plugins.input.files.IInputFileTree;
 import jadx.api.plugins.utils.CommonFileUtils;
 import jadx.core.utils.files.FileUtils;
 import jadx.plugins.input.dex.sections.DexConsts;
@@ -43,6 +45,29 @@ public class DexFileLoader {
 
 	public void setZipReader(ZipReader zipReader) {
 		this.zipReader = zipReader;
+	}
+
+	public List<DexReader> collectDexFiles(IInputFileTree inputTree) {
+		List<DexReader> result = new ArrayList<>();
+		inputTree.visitFiles(file -> {
+			String name = file.getName();
+			if (file.getSourcePath() != null) {
+				result.addAll(loadDexFromFile(file.getSourcePath().toFile()));
+			} else if (name.endsWith(".dex")) {
+				result.addAll(loadDexFromInputFile(file));
+			}
+		});
+		return result;
+	}
+
+	private List<DexReader> loadDexFromInputFile(IInputFile file) {
+		try {
+			byte[] content = file.readBytes();
+			return loadFromZipEntry(content, file.getFullPath());
+		} catch (Exception e) {
+			LOG.error("Failed to load dex entry: {}", file.getFullPath(), e);
+			return Collections.emptyList();
+		}
 	}
 
 	public List<DexReader> collectDexFiles(List<Path> pathsList) {
