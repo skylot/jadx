@@ -314,7 +314,7 @@ public class SSATransform extends AbstractVisitor {
 			return replacePhiWithMove(mth, block, phi, phi.getArg(0));
 		}
 		SSAVar sameVar = isSameMove(phi);
-		if (sameVar != null) {
+		if (sameVar != null && new MergedVarsCheck(mth).canReplacePhi(phi, sameVar)) {
 			RegisterArg sameArg = sameVar.getAssign().duplicate();
 			if (inlinePhiInsn(mth, block, phi, sameArg)) {
 				for (InsnArg arg : phi.getArguments()) {
