@@ -7,14 +7,17 @@ import jadx.core.dex.instructions.args.InsnArg;
 
 public final class Compare {
 	private final IfNode insn;
+	private boolean inverted;
 
 	public Compare(IfNode insn) {
 		insn.add(AFlag.HIDDEN);
 		this.insn = insn;
+		this.inverted = insn.isInverted();
 	}
 
 	public IfOp getOp() {
-		return insn.getOp();
+		// insn is shared if block is duplicated and can be inverted by condition from other region
+		return inverted == insn.isInverted() ? insn.getOp() : insn.getOp().invert();
 	}
 
 	public InsnArg getA() {
@@ -31,6 +34,7 @@ public final class Compare {
 
 	public Compare invert() {
 		insn.invertCondition();
+		inverted = !inverted;
 		return this;
 	}
 

@@ -229,7 +229,7 @@ public final class IfCondition extends AttrNode {
 				if (c.getB().getType() == ArgType.BOOLEAN) {
 					ArithOp arithOp = ((ArithNode) wrapInsn).getOp();
 					if (arithOp == ArithOp.OR || arithOp == ArithOp.AND) {
-						IfOp ifOp = c.getInsn().getOp();
+						IfOp ifOp = c.getOp();
 						boolean isTrue = ifOp == IfOp.NE && lit == 0
 								|| ifOp == IfOp.EQ && lit == 1;
 
