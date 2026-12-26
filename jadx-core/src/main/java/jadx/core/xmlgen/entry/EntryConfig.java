@@ -61,6 +61,7 @@ public class EntryConfig {
 
 	private final byte screenLayout2;
 	private final byte colorMode;
+	private final char[] localeNumberingSystem;
 
 	public final boolean isInvalid;
 
@@ -76,6 +77,20 @@ public class EntryConfig {
 			short smallestScreenWidthDp, short screenWidthDp,
 			short screenHeightDp, char[] localeScript, char[] localeVariant,
 			byte screenLayout2, byte colorMode, boolean isInvalid, int size) {
+		this(mcc, mnc, language, region, orientation, touchscreen, density, keyboard, navigation,
+				inputFlags, grammaticalInflection, screenWidth, screenHeight, sdkVersion,
+				screenLayout, uiMode, smallestScreenWidthDp, screenWidthDp, screenHeightDp,
+				localeScript, localeVariant, screenLayout2, colorMode, null, isInvalid, size);
+	}
+
+	public EntryConfig(short mcc, short mnc, char[] language,
+			char[] region, byte orientation,
+			byte touchscreen, int density, byte keyboard, byte navigation,
+			byte inputFlags, byte grammaticalInflection, short screenWidth, short screenHeight,
+			short sdkVersion, byte screenLayout, byte uiMode,
+			short smallestScreenWidthDp, short screenWidthDp,
+			short screenHeightDp, char[] localeScript, char[] localeVariant,
+			byte screenLayout2, byte colorMode, char[] localeNumberingSystem, boolean isInvalid, int size) {
 		if (orientation < 0 || orientation > 3) {
 			LOG.warn("Invalid orientation value: {}", orientation);
 			orientation = 0;
@@ -118,6 +133,14 @@ public class EntryConfig {
 			localeVariant = null;
 		}
 
+		if (localeNumberingSystem != null && localeNumberingSystem.length != 0) {
+			if (localeNumberingSystem[0] == '\00') {
+				localeNumberingSystem = null;
+			}
+		} else {
+			localeNumberingSystem = null;
+		}
+
 		this.mcc = mcc;
 		this.mnc = mnc;
 		this.language = language;
@@ -141,6 +164,7 @@ public class EntryConfig {
 		this.localeVariant = localeVariant;
 		this.screenLayout2 = screenLayout2;
 		this.colorMode = colorMode;
+		this.localeNumberingSystem = localeNumberingSystem;
 		this.isInvalid = isInvalid;
 		this.size = size;
 		mQualifiers = generateQualifiers();
@@ -440,14 +464,15 @@ public class EntryConfig {
 		// check for old style non BCP47 tags
 		// allows values-xx-rXX, values-xx, values-xxx-rXX
 		// denies values-xxx, anything else
-		if (localeVariant == null && localeScript == null && (region[0] != '\00' || language[0] != '\00')
+		if (localeVariant == null && localeScript == null && localeNumberingSystem == null
+				&& (region[0] != '\00' || language[0] != '\00')
 				&& region.length != 3) {
 			sb.append('-').append(language);
 			if (region[0] != '\00') {
 				sb.append("-r").append(region);
 			}
 		} else { // BCP47
-			if (language[0] == '\00' && region[0] == '\00') {
+			if (language[0] == '\00' && region[0] == '\00' && localeNumberingSystem == null) {
 				return sb.toString(); // early return, no language or region
 			}
 			sb.append("-b+");
@@ -462,6 +487,9 @@ public class EntryConfig {
 			}
 			if (localeVariant != null && localeVariant.length >= 5) {
 				sb.append('+').append(toUpper(localeVariant));
+			}
+			if (localeNumberingSystem != null && localeNumberingSystem.length > 0) {
+				sb.append("+u+nu+").append(localeNumberingSystem);
 			}
 		}
 		return sb.toString();
