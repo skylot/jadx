@@ -2,6 +2,7 @@ package jadx.core.xmlgen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.assertj.core.util.Lists;
 import org.junit.jupiter.api.BeforeEach;
@@ -218,5 +219,49 @@ class ResXmlGenTest {
 				+ "        <item>Let\\'s go</item>\n"
 				+ "    </array>\n"
 				+ "</resources>");
+	}
+
+	@Test
+	void testPluralsEscape() {
+		ResourceStorage resStorage = new ResourceStorage(security);
+		ResourceEntry re = new ResourceEntry(2130903103, "jadx.gui.app", "plurals", "messages", "");
+		re.setNamedValues(Lists.list(
+				new RawNamedValue(ParserConstants.ATTR_ONE, new RawValue(ParserConstants.TYPE_STRING, 0)),
+				new RawNamedValue(ParserConstants.ATTR_OTHER, new RawValue(ParserConstants.TYPE_STRING, 1))));
+		resStorage.add(re);
+
+		BinaryXMLStrings strings = new BinaryXMLStrings();
+		strings.put(0, "You've got one message");
+		strings.put(1, "You've got \"%d\" messages & replies");
+		ValuesParser vp = new ValuesParser(strings, resStorage.getResourcesNames());
+		ResXmlGen resXmlGen = new ResXmlGen(resStorage, vp, manifestAttributes);
+		List<ResContainer> files = resXmlGen.makeResourcesXml(args);
+
+		assertThat(files).hasSize(1);
+		assertThat(files.get(0).getName()).isEqualTo("res/values/plurals.xml");
+		String input = files.get(0).getText().toString();
+		assertThat(input).isEqualTo("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+				+ "<resources>\n"
+				+ "    <plurals name=\"messages\">\n"
+				+ "        <item quantity=\"one\">You\\'ve got one message</item>\n"
+				+ "        <item quantity=\"other\">You\\'ve got \\\"%d\\\" messages &amp; replies</item>\n"
+				+ "    </plurals>\n"
+				+ "</resources>");
+	}
+
+	@Test
+	void testPluralsReference() {
+		ResourceStorage resStorage = new ResourceStorage(security);
+		ResourceEntry re = new ResourceEntry(2130903103, "jadx.gui.app", "plurals", "messages", "");
+		int stringId = 0x7f010001;
+		re.setNamedValues(Lists.list(
+				new RawNamedValue(ParserConstants.ATTR_OTHER, new RawValue(ParserConstants.TYPE_REFERENCE, stringId))));
+		resStorage.add(re);
+
+		ValuesParser vp = new ValuesParser(null, Map.of(stringId, "string/messages_other"));
+		ResXmlGen resXmlGen = new ResXmlGen(resStorage, vp, manifestAttributes);
+		List<ResContainer> files = resXmlGen.makeResourcesXml(args);
+
+		assertThat(files.get(0).getText().toString()).contains("<item quantity=\"other\">@string/messages_other</item>");
 	}
 }

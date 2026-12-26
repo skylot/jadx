@@ -262,7 +262,8 @@ public class ResXmlGen {
 			cw.add(" />");
 		} else {
 			cw.add('>');
-			if (itemTag.equals("string") || (typeName.equals("array") && valueStr.charAt(0) != '@')) {
+			if (itemTag.equals("string")
+					|| ((typeName.equals("array") || typeName.equals("plurals")) && valueStr.charAt(0) != '@')) {
 				cw.add(StringUtils.escapeResStrValue(valueStr));
 			} else {
 				cw.add(StringUtils.escapeResValue(valueStr));
