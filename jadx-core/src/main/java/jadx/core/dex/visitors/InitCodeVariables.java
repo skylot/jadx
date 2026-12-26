@@ -75,11 +75,8 @@ public class InitCodeVariables extends AbstractVisitor {
 	}
 
 	private static void setCodeVar(SSAVar ssaVar, CodeVar codeVar) {
-		List<PhiInsn> phiList = ssaVar.getPhiList();
-		if (!phiList.isEmpty()) {
-			Set<SSAVar> vars = new LinkedHashSet<>();
-			vars.add(ssaVar);
-			collectConnectedVars(phiList, vars);
+		if (!ssaVar.getPhiList().isEmpty()) {
+			Set<SSAVar> vars = collectMergedVars(ssaVar);
 			setCodeVarType(codeVar, vars);
 			vars.forEach(var -> {
 				if (var.isCodeVarSet()) {
@@ -107,6 +104,17 @@ public class InitCodeVariables extends AbstractVisitor {
 				throw new JadxRuntimeException("Several immutable types in one variable: " + imTypes + ", vars: " + vars);
 			}
 		}
+	}
+
+	/**
+	 * Collect all variables which will be merged with {@code ssaVar} (connected by PHI instructions)
+	 * and so will share one code variable. Result includes {@code ssaVar}.
+	 */
+	public static Set<SSAVar> collectMergedVars(SSAVar ssaVar) {
+		Set<SSAVar> vars = new LinkedHashSet<>();
+		vars.add(ssaVar);
+		collectConnectedVars(ssaVar.getPhiList(), vars);
+		return vars;
 	}
 
 	private static void collectConnectedVars(List<PhiInsn> phiInsnList, Set<SSAVar> vars) {
