@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.plugins.JadxPluginInfo;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.StringUtils;
@@ -136,9 +137,18 @@ class PluginSettingsGroup implements ISettingsGroup {
 			installedSet.add(pluginMetadata.getPluginId());
 			nodes.add(new InstalledPluginNode(pluginMetadata));
 		}
+		Set<String> seenIds = new HashSet<>(installedSet);
 		for (PluginRuntime plugin : collectedPlugins) {
-			if (!installedSet.contains(plugin.getPluginId())) {
+			if (seenIds.add(plugin.getPluginId())) {
 				nodes.add(new LoadedPluginNode(plugin, disabledIds.contains(plugin.getPluginId())));
+			}
+		}
+		if (!disabledIds.isEmpty()) {
+			for (JadxPluginInfo pluginInfo : JadxPluginsTools.getInstance().getAllPluginsInfo()) {
+				String pluginId = pluginInfo.getPluginId();
+				if (disabledIds.contains(pluginId) && seenIds.add(pluginId)) {
+					nodes.add(new LoadedPluginNode(pluginInfo, true));
+				}
 			}
 		}
 		nodes.sort(Comparator.comparing(BasePluginListNode::getTitle));

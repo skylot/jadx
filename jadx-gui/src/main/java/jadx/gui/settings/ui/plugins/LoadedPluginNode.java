@@ -2,18 +2,23 @@ package jadx.gui.settings.ui.plugins;
 
 import org.jetbrains.annotations.Nullable;
 
+import jadx.api.plugins.JadxPluginInfo;
 import jadx.core.plugins.PluginRuntime;
 
 public class LoadedPluginNode extends BasePluginListNode {
-	private final PluginRuntime plugin;
+	private final JadxPluginInfo pluginInfo;
 	private final boolean disabled;
 
 	public LoadedPluginNode(PluginRuntime plugin) {
-		this(plugin, false);
+		this(plugin.getPluginInfo(), false);
 	}
 
 	public LoadedPluginNode(PluginRuntime plugin, boolean disabled) {
-		this.plugin = plugin;
+		this(plugin.getPluginInfo(), disabled);
+	}
+
+	public LoadedPluginNode(JadxPluginInfo pluginInfo, boolean disabled) {
+		this.pluginInfo = pluginInfo;
 		this.disabled = disabled;
 	}
 
@@ -24,7 +29,7 @@ public class LoadedPluginNode extends BasePluginListNode {
 
 	@Override
 	public @Nullable String getTitle() {
-		return plugin.getPluginInfo().getName();
+		return pluginInfo.getName();
 	}
 
 	@Override
@@ -34,21 +39,21 @@ public class LoadedPluginNode extends BasePluginListNode {
 
 	@Override
 	public String getPluginId() {
-		return plugin.getPluginId();
+		return pluginInfo.getPluginId();
 	}
 
 	@Override
 	public String getDescription() {
-		return plugin.getPluginInfo().getDescription();
+		return pluginInfo.getDescription();
 	}
 
 	@Override
 	public String getHomepage() {
-		return plugin.getPluginInfo().getHomepage();
+		return pluginInfo.getHomepage();
 	}
 
 	@Override
 	public String toString() {
-		return plugin.getPluginInfo().getName();
+		return pluginInfo.getName();
 	}
 }
