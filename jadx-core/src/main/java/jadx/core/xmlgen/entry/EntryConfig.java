@@ -472,7 +472,7 @@ public class EntryConfig {
 				sb.append("-r").append(region);
 			}
 		} else { // BCP47
-			if (language[0] == '\00' && region[0] == '\00' && localeNumberingSystem == null) {
+			if (language[0] == '\00' && region[0] == '\00') {
 				return sb.toString(); // early return, no language or region
 			}
 			sb.append("-b+");

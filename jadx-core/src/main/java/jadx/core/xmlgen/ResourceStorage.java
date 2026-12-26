@@ -70,7 +70,21 @@ public class ResourceStorage {
 	}
 
 	public int getFinalizedResId(int stagedResId) {
-		return stagedAliases.getOrDefault(stagedResId, stagedResId);
+		Integer next = stagedAliases.get(stagedResId);
+		if (next == null) {
+			return stagedResId;
+		}
+		int current = next;
+		int hops = 0;
+		while (hops < stagedAliases.size()) {
+			next = stagedAliases.get(current);
+			if (next == null) {
+				return current;
+			}
+			current = next;
+			hops++;
+		}
+		return current;
 	}
 
 	public ResourceEntry searchEntryWithSameName(ResourceEntry resourceEntry) {
@@ -104,10 +118,10 @@ public class ResourceStorage {
 		for (ResourceEntry entry : list) {
 			map.put(entry.getId(), entry.getTypeName() + '/' + entry.getKeyName());
 		}
-		for (Map.Entry<Integer, Integer> alias : stagedAliases.entrySet()) {
-			String finalizedName = map.get(alias.getValue());
+		for (Integer stagedId : stagedAliases.keySet()) {
+			String finalizedName = map.get(getFinalizedResId(stagedId));
 			if (finalizedName != null) {
-				map.putIfAbsent(alias.getKey(), finalizedName);
+				map.putIfAbsent(stagedId, finalizedName);
 			}
 		}
 		return map;

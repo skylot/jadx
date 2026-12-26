@@ -58,21 +58,42 @@ class ResTableAndroid15Test {
 	}
 
 	@Test
+	void entryConfigSkipsNumberingSystemWithoutLanguageOrRegion() {
+		EntryConfig config = new EntryConfig(
+				(short) 0, (short) 0,
+				new char[] { '\0', '\0' },
+				new char[] { '\0', '\0' },
+				(byte) 0, (byte) 0, 0,
+				(byte) 0, (byte) 0, (byte) 0, (byte) 0,
+				(short) 0, (short) 0, (short) 0,
+				(byte) 0, (byte) 0,
+				(short) 0, (short) 0, (short) 0,
+				null, null,
+				(byte) 0, (byte) 0,
+				new char[] { 'l', 'a', 't', 'n' },
+				false, 64);
+
+		assertThat(config.getQualifiers()).isEmpty();
+	}
+
+	@Test
 	void resourceStorageResolvesStagedAliasNames() {
 		ResourceStorage storage = new ResourceStorage(new JadxSecurity(Collections.emptySet()));
 		storage.add(new ResourceEntry(0x01040001, "android", "string", "ok", ""));
-		storage.addStagedAlias(0x01ff0001, 0x01040001);
+		storage.addStagedAlias(0x01ff0001, 0x01fe0001);
+		storage.addStagedAlias(0x01fe0001, 0x01040001);
 
 		assertThat(storage.getFinalizedResId(0x01ff0001)).isEqualTo(0x01040001);
 		assertThat(storage.getFinalizedResId(0x01040001)).isEqualTo(0x01040001);
 		assertThat(storage.getResourcesNames())
 				.containsEntry(0x01040001, "string/ok")
+				.containsEntry(0x01fe0001, "string/ok")
 				.containsEntry(0x01ff0001, "string/ok");
 	}
 
 	@Test
 	void binaryParserDecodesAndroid15ConfigOverlayPolicyAndStagedAlias() throws Exception {
-		byte[] arsc = buildMinimalAndroid15Arsc();
+		byte[] arsc = buildMinimalAndroid15Arsc(false, "arab");
 		ResTableBinaryParser parser = new ResTableBinaryParser(new RootNode(new JadxArgs()));
 		parser.decode(new ByteArrayInputStream(arsc));
 
@@ -86,11 +107,21 @@ class ResTableAndroid15Test {
 		assertThat(entry.getConfig()).isEqualTo("-b+en+US+u+nu+arab");
 	}
 
-	private static byte[] buildMinimalAndroid15Arsc() {
+	@Test
+	void binaryParserRespectsLocaleScriptWasComputedAndFullNumberingSystem() throws Exception {
+		byte[] arsc = buildMinimalAndroid15Arsc(true, "hanidec1");
+		ResTableBinaryParser parser = new ResTableBinaryParser(new RootNode(new JadxArgs()));
+		parser.decode(new ByteArrayInputStream(arsc));
+
+		ResourceEntry entry = parser.getResStorage().getResources().iterator().next();
+		assertThat(entry.getConfig()).isEqualTo("-b+en+US+u+nu+hanidec1");
+	}
+
+	private static byte[] buildMinimalAndroid15Arsc(boolean localeScriptWasComputed, String numberingSystem) {
 		byte[] globalPool = buildStringPool("hello");
 		byte[] typePool = buildStringPool("string");
 		byte[] keyPool = buildStringPool("ok");
-		byte[] typeChunk = buildTypeChunkWithNumberingSystem("arab");
+		byte[] typeChunk = buildTypeChunkWithNumberingSystem(localeScriptWasComputed, numberingSystem);
 		byte[] overlayPolicyChunk = buildOverlayPolicyChunk(0x02, 0x01010000);
 		byte[] stagedAliasChunk = buildStagedAliasChunk(0x01ff0001, 0x01010000);
 
@@ -150,9 +181,10 @@ class ResTableAndroid15Test {
 		return buf.array();
 	}
 
-	private static byte[] buildTypeChunkWithNumberingSystem(String numberingSystem) {
-		int configSize = 60; // Android 14/15 ResTable_config: 52 bytes + localeNumberingSystem[8]
-		int headerSize = 20 + configSize; // ResTable_type header (20) + ResTable_config (60)
+	private static byte[] buildTypeChunkWithNumberingSystem(boolean localeScriptWasComputed, String numberingSystem) {
+		int configSize = 64; // Android 14/15 ResTable_config: 52 bytes + localeScriptWasComputed (1) + localeNumberingSystem[8]
+								// + padding (3)
+		int headerSize = 20 + configSize; // ResTable_type header (20) + ResTable_config (64)
 		int entrySize = 16; // ResTable_entry (8) + Res_value (8)
 		int entriesStart = headerSize + 4; // 1 entry offset
 		int chunkSize = entriesStart + entrySize;
@@ -165,13 +197,19 @@ class ResTableAndroid15Test {
 		buf.putShort((short) 0); // reserved
 		buf.putInt(1); // entryCount
 		buf.putInt(entriesStart);
-		// ResTable_config (60 bytes)
+		// ResTable_config (64 bytes)
 		buf.putInt(configSize);
 		buf.putShort((short) 0); // mcc
 		buf.putShort((short) 0); // mnc
 		buf.put((byte) 'e').put((byte) 'n'); // language
 		buf.put((byte) 'U').put((byte) 'S'); // country
-		buf.position(20 + 52); // offset 52 in config = localeNumberingSystem[8]
+		if (localeScriptWasComputed) {
+			buf.position(20 + 36); // offset 36 in config = localeScript[4]
+			buf.put("Latn".getBytes(StandardCharsets.US_ASCII));
+		}
+		buf.position(20 + 52); // offset 52 in config = localeScriptWasComputed (bool)
+		buf.put((byte) (localeScriptWasComputed ? 1 : 0));
+		// offset 53 in config = localeNumberingSystem[8]
 		buf.put(numberingSystem.getBytes(StandardCharsets.US_ASCII));
 		buf.position(headerSize);
 		buf.putInt(0); // entry offset[0]
