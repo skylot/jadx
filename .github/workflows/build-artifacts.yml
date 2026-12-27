@@ -10,7 +10,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Keep ancestry for nightly versioning without fetching historical blobs.
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -47,6 +49,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up JDK
         uses: oracle-actions/setup-java@v1
@@ -126,6 +129,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up JDK
         uses: actions/setup-java@v6
