@@ -37,6 +37,10 @@ public class DbgUtils {
 				c -> Smali.disassemble(topCls));
 	}
 
+	public static void resetSmaliCache() {
+		smaliCache = Collections.emptyMap();
+	}
+
 	public static String getSmaliCode(ClassNode topCls) {
 		Smali smali = getSmali(topCls);
 		if (smali != null) {
