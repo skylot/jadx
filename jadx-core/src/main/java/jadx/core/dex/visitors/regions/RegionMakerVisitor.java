@@ -30,6 +30,7 @@ public class RegionMakerVisitor extends AbstractVisitor {
 		ProcessTryCatchRegions.process(mth);
 		PostProcessRegions.process(mth);
 		CleanRegions.process(mth);
+		LostJumpRestore.process(mth);
 		if (mth.getAccessFlags().isSynchronized()) {
 			SynchronizedRegionMaker.removeSynchronized(mth);
 		}

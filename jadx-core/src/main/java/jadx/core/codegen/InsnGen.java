@@ -372,6 +372,10 @@ public class InsnGen {
 				break;
 
 			case BREAK:
+				if (insn.contains(AType.REGION_LABEL)) {
+					code.add("break ").add(mgen.getNameGen().getRegionLabel(insn.get(AType.REGION_LABEL)));
+					break;
+				}
 				code.add("break");
 				LoopLabelAttr labelAttr = insn.get(AType.LOOP_LABEL);
 				if (labelAttr != null) {

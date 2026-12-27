@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 
 import jadx.core.deobf.NameMapper;
 import jadx.core.dex.attributes.nodes.LoopLabelAttr;
+import jadx.core.dex.attributes.nodes.RegionLabelAttr;
 import jadx.core.dex.instructions.args.CodeVar;
 import jadx.core.dex.instructions.args.NamedArg;
 import jadx.core.dex.instructions.args.RegisterArg;
@@ -82,6 +83,12 @@ public class NameGen {
 	// TODO: avoid name collision with variables names
 	public String getLoopLabel(LoopLabelAttr attr) {
 		String name = "loop" + attr.getLoop().getId();
+		varNames.add(name);
+		return name;
+	}
+
+	public String getRegionLabel(RegionLabelAttr attr) {
+		String name = "label" + attr.getId();
 		varNames.add(name);
 		return name;
 	}
