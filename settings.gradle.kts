@@ -26,6 +26,7 @@ if (!JavaVersion.current().isJava11Compatible) {
 rootProject.name = "jadx"
 
 include("jadx-core")
+include("jadx-test-infrastructure")
 include("jadx-cli")
 include("jadx-gui-api")
 include("jadx-gui")
