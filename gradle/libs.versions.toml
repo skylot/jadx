@@ -27,7 +27,6 @@ apksig = "com.android.tools.build:apksig:9.5.3"
 asm = "org.ow2.asm:asm:9.11.1"
 #noinspection UnusedVersionCatalogEntry
 assertj = "org.assertj:assertj-core:3.27.7"
-async-profiler = "tools.profiler:async-profiler:4.6"
 bined-data = { module = "org.exbin.auxiliary:binary_data", version.ref = "bined" }
 bined-data-array = { module = "org.exbin.auxiliary:binary_data-array", version.ref = "bined" }
 bined-highlight-swing = { module = "org.exbin.bined:bined-highlight-swing", version.ref = "bined" }
