@@ -7,7 +7,7 @@ flatlaf = "3.8"
 # @pin not compatible version
 j2v8 = "4.6.0"
 kotlin = "2.5.0"
-moderndocking = "1.4.9"
+moderndocking = "1.4.10"
 raung = "0.1.1"
 smali = "3.0.10"
 
@@ -18,7 +18,7 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 launch4j = "edu.sc.seis.launch4j:4.0.0"
 shadow = "com.gradleup.shadow:9.6.1"
 spotless = "com.diffplug.spotless:8.12.0"
-version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.2"
+version-catalog-update = "nl.littlerobots.version-catalog-update:1.1.3"
 
 [libraries]
 # @pin from 9.3 compiled with Java 17
@@ -47,7 +47,7 @@ flatlaf-extras = { module = "com.formdev:flatlaf-extras", version.ref = "flatlaf
 flatlaf-fonts-inter = "com.formdev:flatlaf-fonts-inter:4.1"
 flatlaf-fonts-jetbrains-mono = "com.formdev:flatlaf-fonts-jetbrains-mono:2.304"
 flatlaf-intellij-themes = { module = "com.formdev:flatlaf-intellij-themes", version.ref = "flatlaf" }
-fontchooser = "org.drjekyll:fontchooser:3.1.0"
+fontchooser = "org.drjekyll:fontchooser:3.1.2"
 graphviz = "guru.nidi:graphviz-java:0.18.1"
 gson = "com.google.code.gson:gson:2.15.0"
 guava-jre = "com.google.guava:guava:23.0"
@@ -64,7 +64,7 @@ jetbrains-annotations = "org.jetbrains:annotations:26.1.0"
 #noinspection UnusedVersionCatalogEntry
 junit = "org.junit.jupiter:junit-jupiter:5.14.4"
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
-logback-classic = "ch.qos.logback:logback-classic:1.6.8"
+logback-classic = "ch.qos.logback:logback-classic:1.6.10"
 mapping-io = "net.fabricmc:mapping-io:0.9.2"
 mockwebserver = "com.squareup.okhttp3:mockwebserver3:5.5.1"
 moderndocking-single-app = { module = "io.github.andrewauclair:modern-docking-single-app", version.ref = "moderndocking" }
@@ -72,10 +72,10 @@ moderndocking-ui = { module = "io.github.andrewauclair:modern-docking-ui", versi
 oshai-kotlin-logging-jvm = "io.github.oshai:kotlin-logging-jvm:8.0.7"
 # @pin from 4.0 conflict with `aapt2-proto`
 protobuf-java = "com.google.protobuf:protobuf-java:3.25.9"
-r8 = "com.android.tools:r8:9.5.33"
+r8 = "com.android.tools:r8:9.6.3"
 raung-asm = { module = "io.github.skylot:raung-asm", version.ref = "raung" }
 raung-disasm = { module = "io.github.skylot:raung-disasm", version.ref = "raung" }
-rsta = "com.fifesoft:rsyntaxtextarea:4.0.2"
+rsta = "com.fifesoft:rsyntaxtextarea:4.1.0"
 rsta-autocomplete = "com.fifesoft:autocomplete:4.0.0"
 rxjava = "io.reactivex.rxjava3:rxjava:3.1.12"
 rxjava-swing = "com.github.akarnokd:rxjava3-swing:3.1.1"
