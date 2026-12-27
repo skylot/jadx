@@ -12,6 +12,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.JavaClass;
 import jadx.api.JavaPackage;
 import jadx.core.dex.info.PackageInfo;
 import jadx.core.utils.ListUtils;
@@ -169,7 +170,7 @@ public class PackageHelper {
 	}
 
 	private JPackage buildJPackage(JavaPackage javaPkg, boolean synthetic) {
-		boolean pkgEnabled = isPkgEnabled(javaPkg.getRawFullName(), excludedPackages);
+		boolean pkgEnabled = isIncluded(javaPkg.getRawFullName(), excludedPackages);
 		List<JClass> classes;
 		if (synthetic) {
 			classes = Collections.emptyList();
@@ -180,8 +181,17 @@ public class PackageHelper {
 		return nodeCache.newJPackage(javaPkg, synthetic, pkgEnabled, classes);
 	}
 
-	private static boolean isPkgEnabled(String fullPkgName, List<String> excludedPackages) {
-		return excludedPackages.isEmpty() || excludedPackages.stream().noneMatch(p -> isPkgMatch(fullPkgName, p));
+	public static boolean isClassIncluded(JavaClass cls, List<String> excludedPackages) {
+		return excludedPackages.isEmpty() || isIncluded(cls.getFullName(), excludedPackages);
+	}
+
+	private static boolean isIncluded(String fullName, List<String> excludedPackages) {
+		for (String exclude : excludedPackages) {
+			if (isPkgMatch(fullName, exclude)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean isPkgMatch(String fullPkgName, String filterPkg) {

@@ -2,8 +2,6 @@ package jadx.gui;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -44,6 +42,7 @@ import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.CacheObject;
+import jadx.gui.utils.pkgs.PackageHelper;
 
 import static jadx.core.dex.nodes.ProcessState.GENERATED_AND_UNLOADED;
 import static jadx.core.dex.nodes.ProcessState.NOT_LOADED;
@@ -191,39 +190,24 @@ public class JadxWrapper {
 	 * Get all classes that are not excluded by the excluded packages settings
 	 */
 	public List<JavaClass> getIncludedClasses() {
-		List<JavaClass> classList = getDecompiler().getClasses();
-		List<String> excludedPackages = getExcludedPackages();
-		if (excludedPackages.isEmpty()) {
-			return classList;
-		}
-		return classList.stream()
-				.filter(cls -> isClassIncluded(excludedPackages, cls))
-				.collect(Collectors.toList());
+		return filterIncludedClasses(getDecompiler().getClasses());
 	}
 
 	/**
 	 * Get all classes that are not excluded by the excluded packages settings including inner classes
 	 */
 	public List<JavaClass> getIncludedClassesWithInners() {
-		List<JavaClass> classes = getDecompiler().getClassesWithInners();
+		return filterIncludedClasses(getDecompiler().getClassesWithInners());
+	}
+
+	private List<JavaClass> filterIncludedClasses(List<JavaClass> classes) {
 		List<String> excludedPackages = getExcludedPackages();
 		if (excludedPackages.isEmpty()) {
 			return classes;
 		}
 		return classes.stream()
-				.filter(cls -> isClassIncluded(excludedPackages, cls))
+				.filter(cls -> PackageHelper.isClassIncluded(cls, excludedPackages))
 				.collect(Collectors.toList());
-	}
-
-	private static boolean isClassIncluded(List<String> excludedPackages, JavaClass cls) {
-		for (String exclude : excludedPackages) {
-			String clsFullName = cls.getFullName();
-			if (clsFullName.equals(exclude)
-					|| clsFullName.startsWith(exclude + '.')) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	public List<List<JavaClass>> buildDecompileBatches(List<JavaClass> classes) {
@@ -232,11 +216,7 @@ public class JadxWrapper {
 
 	// TODO: move to CLI and filter classes in JadxDecompiler
 	public List<String> getExcludedPackages() {
-		String excludedPackages = getSettings().getExcludedPackages().trim();
-		if (excludedPackages.isEmpty()) {
-			return Collections.emptyList();
-		}
-		return Arrays.asList(excludedPackages.split(" +"));
+		return getSettings().getExcludedPackagesList();
 	}
 
 	public void setExcludedPackages(List<String> packagesToExclude) {

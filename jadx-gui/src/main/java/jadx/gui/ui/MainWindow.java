@@ -1984,6 +1984,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		return guiPluginsManager;
 	}
 
+	@Override
 	public JadxSettings getSettings() {
 		return settings;
 	}
