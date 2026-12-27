@@ -131,8 +131,8 @@ public class InstallPluginDialog extends JDialog {
 					JOptionPane.ERROR_MESSAGE);
 			return;
 		}
-		pluginsSettings.install(locationId);
 		dispose();
+		pluginsSettings.install(locationId, null);
 	}
 
 	static @Nullable String checkLocationId(String text) {
