@@ -2,7 +2,11 @@ package jadx.gui.plugins.apiscan;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,8 +28,10 @@ import jadx.api.plugins.pass.types.JadxPreparePass;
 import jadx.core.dex.nodes.ClassNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.utils.files.FileUtils;
 import jadx.zip.IZipEntry;
 import jadx.zip.ZipContent;
+import jadx.zip.ZipReader;
 
 /**
  * Scan opened jadx plugin for dangerous API usage to help with plugin code review
@@ -49,20 +55,60 @@ public class PluginApiScan implements JadxPlugin {
 	 */
 	private static @Nullable List<String> getPluginEntryClasses(JadxDecompiler decompiler) {
 		List<File> inputFiles = decompiler.getArgs().getInputFiles();
-		if (inputFiles.size() == 1) {
-			File inputFile = inputFiles.get(0);
-			if (inputFile.getName().toLowerCase(Locale.ROOT).endsWith(".jar")) {
-				try (ZipContent jar = decompiler.getZipReader().open(inputFile)) {
-					IZipEntry serviceFile = jar.searchEntry(PLUGIN_SERVICE_FILE);
-					if (serviceFile != null) {
-						return parseServiceFile(serviceFile);
+		if (inputFiles.size() != 1) {
+			return null;
+		}
+		File inputFile = inputFiles.get(0);
+		String fileName = inputFile.getName().toLowerCase(Locale.ROOT);
+		try {
+			if (fileName.endsWith(".jar")) {
+				return searchServiceFile(decompiler.getZipReader(), inputFile);
+			}
+			if (fileName.endsWith(".zip")) {
+				return searchInPluginZip(decompiler.getZipReader(), inputFile);
+			}
+		} catch (IOException e) {
+			LOG.warn("Failed to load input file: {}", inputFile, e);
+		}
+		return null;
+	}
+
+	private static @Nullable List<String> searchServiceFile(ZipReader zipReader, File jarFile) throws IOException {
+		try (ZipContent jar = zipReader.open(jarFile)) {
+			IZipEntry serviceFile = jar.searchEntry(PLUGIN_SERVICE_FILE);
+			return serviceFile != null ? parseServiceFile(serviceFile) : null;
+		}
+	}
+
+	/**
+	 * Plugin zip is unpacked on install and only jars from its root are loaded
+	 */
+	private static @Nullable List<String> searchInPluginZip(ZipReader zipReader, File zipFile) throws IOException {
+		List<String> entryClasses = null;
+		try (ZipContent zip = zipReader.open(zipFile)) {
+			for (IZipEntry entry : zip.getEntries()) {
+				String name = entry.getName();
+				if (name.indexOf('/') != -1 || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
+					continue;
+				}
+				Path jar = FileUtils.createTempFile(".jar");
+				try {
+					try (InputStream in = entry.getInputStream()) {
+						Files.copy(in, jar, StandardCopyOption.REPLACE_EXISTING);
 					}
-				} catch (IOException e) {
-					LOG.warn("Failed to load input jar: {}", inputFile, e);
+					List<String> classes = searchServiceFile(zipReader, jar.toFile());
+					if (classes != null) {
+						if (entryClasses == null) {
+							entryClasses = new ArrayList<>();
+						}
+						entryClasses.addAll(classes);
+					}
+				} finally {
+					Files.deleteIfExists(jar);
 				}
 			}
 		}
-		return null;
+		return entryClasses;
 	}
 
 	private static List<String> parseServiceFile(IZipEntry serviceFile) {
