@@ -51,13 +51,7 @@ dependencies {
 	// Library for rendering GraphViz DOT files
 	implementation(libs.bundles.graphviz)
 
-	testImplementation(
-		project
-			.project(":jadx-core")
-			.sourceSets
-			.getByName("test")
-			.output,
-	)
+	testImplementation(project(":jadx-test-infrastructure"))
 }
 
 val jadxVersion = rootProject.extra["jadxVersion"] as String

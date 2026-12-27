@@ -8,15 +8,12 @@ dependencies {
 
 	implementation(libs.gson)
 
+	testImplementation(project(":jadx-test-infrastructure"))
 	testImplementation(project(":jadx-plugins:jadx-dex-input"))
 	testImplementation(project(":jadx-plugins:jadx-smali-input"))
 	testImplementation(project(":jadx-plugins:jadx-java-convert"))
 	testImplementation(project(":jadx-plugins:jadx-java-input"))
 	testImplementation(project(":jadx-plugins:jadx-raung-input"))
-
-	testImplementation(libs.commons.lang3)
-	testImplementation(libs.eclipse.jdt.ecj)
-	testImplementation(libs.async.profiler)
 }
 
 val jadxTestJavaVersion = getTestJavaVersion()
