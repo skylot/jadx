@@ -567,6 +567,10 @@ public class SimplifyVisitor extends AbstractVisitor {
 				if (litArg.isNegative()) {
 					LiteralArg negLitArg = litArg.negate();
 					if (negLitArg != null) {
+						if (arith.getArg(0).getType() == ArgType.CHAR) {
+							// negative literal can't be a char, restore type to print "c - '0'"
+							negLitArg.setType(ArgType.CHAR);
+						}
 						RegisterArg resArg = InsnNode.duplicateArg(arith.getResult());
 						ArithNode newInsn = new ArithNode(ArithOp.SUB, resArg, arith.getArg(0).duplicate(), negLitArg);
 						newInsn.copyAttributesFrom(arith);

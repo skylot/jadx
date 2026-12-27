@@ -75,7 +75,7 @@ public final class FillArrayData extends InsnNode {
 				break;
 			case 2:
 				for (short b : (short[]) array) {
-					list.add(InsnArg.lit(b, type));
+					list.add(InsnArg.lit(type == ArgType.CHAR ? (char) b : b, type));
 				}
 				break;
 			case 4:

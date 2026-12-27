@@ -37,6 +37,35 @@ public final class LiteralArg extends InsnArg {
 		return new LiteralArg(1, ArgType.BOOLEAN);
 	}
 
+	/**
+	 * Other args can suggest a type which is too narrow for a literal, like 'byte' for 255 in
+	 * {@code b & 255}.
+	 * In source code such literal is always int or long.
+	 */
+	private static ArgType widenToFit(long value, ArgType type) {
+		if (!type.isPrimitive() || isFit(value, type.getPrimitiveType())) {
+			return type;
+		}
+		return value == (int) value ? ArgType.INT : ArgType.LONG;
+	}
+
+	private static boolean isFit(long value, PrimitiveType type) {
+		switch (type) {
+			case BOOLEAN:
+				return value == 0 || value == 1;
+			case BYTE:
+				return value == (byte) value;
+			case SHORT:
+				return value == (short) value;
+			case CHAR:
+				return value == (char) value;
+			case INT:
+				return value == (int) value;
+			default:
+				return true;
+		}
+	}
+
 	private final long literal;
 
 	private LiteralArg(long value, ArgType type) {
@@ -44,7 +73,7 @@ public final class LiteralArg extends InsnArg {
 			throw new JadxRuntimeException("Wrong literal type: " + type + " for value: " + value);
 		}
 		this.literal = value;
-		this.type = type;
+		this.type = widenToFit(value, type);
 	}
 
 	public long getLiteral() {
@@ -53,7 +82,7 @@ public final class LiteralArg extends InsnArg {
 
 	@Override
 	public void setType(ArgType type) {
-		super.setType(type);
+		super.setType(widenToFit(literal, type));
 	}
 
 	@Override
@@ -98,7 +127,8 @@ public final class LiteralArg extends InsnArg {
 	public LiteralArg negate() {
 		long neg;
 		if (isInteger()) {
-			neg = -literal;
+			// keep int overflow for Integer.MIN_VALUE
+			neg = type == ArgType.INT ? -(int) literal : -literal;
 		} else if (type == ArgType.FLOAT) {
 			float val = Float.intBitsToFloat(((int) literal));
 			neg = Float.floatToIntBits(-val);
