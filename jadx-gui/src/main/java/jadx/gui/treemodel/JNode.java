@@ -15,7 +15,11 @@ import org.jetbrains.annotations.Nullable;
 
 import jadx.api.ICodeInfo;
 import jadx.api.JavaNode;
-import jadx.api.gui.tree.ITreeNode;
+import jadx.api.gui.IMainWindow;
+import jadx.api.gui.code.JadxContentPanel;
+import jadx.api.gui.tree.ICodeTreeNode;
+import jadx.api.gui.tree.ILoadableTreeNode;
+import jadx.api.gui.tree.ITreeNodeDetails;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.resources.ResourceContentType;
 import jadx.core.utils.ListUtils;
@@ -23,11 +27,12 @@ import jadx.gui.ui.MainWindow;
 import jadx.gui.ui.panel.ContentPanel;
 import jadx.gui.ui.tab.TabbedPane;
 
-public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode, Comparable<JNode> {
+public abstract class JNode extends DefaultMutableTreeNode
+		implements ICodeTreeNode, ITreeNodeDetails, ILoadableTreeNode, Comparable<JNode> {
 
 	private static final long serialVersionUID = -5154479091781041008L;
 
-	public abstract JClass getJParent();
+	public abstract @Nullable JClass getJParent();
 
 	/**
 	 * Return top level JClass or self if already at top.
@@ -36,20 +41,29 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 		return null;
 	}
 
-	public JavaNode getJavaNode() {
+	public @Nullable JavaNode getJavaNode() {
+		return null;
+	}
+
+	public @Nullable ICodeNodeRef getCodeNodeRef() {
 		return null;
 	}
 
 	@Override
-	public ICodeNodeRef getCodeNodeRef() {
-		return null;
-	}
-
 	public boolean hasContent() {
 		return false;
 	}
 
+	@Deprecated
 	public @Nullable ContentPanel getContentPanel(TabbedPane tabbedPane) {
+		return null;
+	}
+
+	@Override
+	public @Nullable JadxContentPanel getContentPanel(IMainWindow mainWindow) {
+		if (mainWindow instanceof MainWindow) {
+			return getContentPanel(((MainWindow) mainWindow).getTabbedPane());
+		}
 		return null;
 	}
 
@@ -59,6 +73,11 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 
 	public ICodeInfo getCodeInfo() {
 		return ICodeInfo.EMPTY;
+	}
+
+	@Override
+	public void loadNode() {
+		getCodeInfo();
 	}
 
 	public ResourceContentType getContentType() {
@@ -72,14 +91,18 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 	@Override
 	public String getName() {
 		JavaNode javaNode = getJavaNode();
-		if (javaNode == null) {
-			return null;
+		if (javaNode != null) {
+			return javaNode.getName();
 		}
-		return javaNode.getName();
+		return makeString();
 	}
 
-	public boolean supportsQuickTabs() {
-		return true;
+	@Override
+	public @Nullable JPopupMenu onTreePopupMenu(IMainWindow mainWindow) {
+		if (mainWindow instanceof MainWindow) {
+			return onTreePopupMenu((MainWindow) mainWindow);
+		}
+		return null;
 	}
 
 	public @Nullable JPopupMenu onTreePopupMenu(MainWindow mainWindow) {
@@ -93,14 +116,17 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 
 	public abstract String makeString();
 
+	@Override
 	public String makeStringHtml() {
 		return makeString();
 	}
 
+	@Override
 	public String makeDescString() {
 		return null;
 	}
 
+	@Override
 	public boolean hasDescString() {
 		return false;
 	}
@@ -109,10 +135,12 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 		return makeString();
 	}
 
+	@Override
 	public String makeLongStringHtml() {
 		return makeLongString();
 	}
 
+	@Override
 	public boolean disableHtml() {
 		return true;
 	}
@@ -125,6 +153,7 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 		return javaNode.getDefPos();
 	}
 
+	@Override
 	public String getTooltip() {
 		return makeLongStringHtml();
 	}
@@ -132,9 +161,12 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 	public @Nullable JNode searchNode(Predicate<JNode> filter) {
 		Enumeration<?> en = this.children();
 		while (en.hasMoreElements()) {
-			JNode node = (JNode) en.nextElement();
-			if (filter.test(node)) {
-				return node;
+			Object obj = en.nextElement();
+			if (obj instanceof JNode) {
+				JNode node = (JNode) obj;
+				if (filter.test(node)) {
+					return node;
+				}
 			}
 		}
 		return null;
@@ -143,9 +175,12 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 	public @Nullable JNode searchDepthNode(Predicate<JNode> filter) {
 		Enumeration<?> en = this.breadthFirstEnumeration();
 		while (en.hasMoreElements()) {
-			JNode node = (JNode) en.nextElement();
-			if (filter.test(node)) {
-				return node;
+			Object obj = en.nextElement();
+			if (obj instanceof JNode) {
+				JNode node = (JNode) obj;
+				if (filter.test(node)) {
+					return node;
+				}
 			}
 		}
 		return null;
@@ -157,10 +192,13 @@ public abstract class JNode extends DefaultMutableTreeNode implements ITreeNode,
 	public @Nullable JNode removeNode(Predicate<JNode> filter) {
 		Enumeration<?> en = this.children();
 		while (en.hasMoreElements()) {
-			JNode node = (JNode) en.nextElement();
-			if (filter.test(node)) {
-				this.remove(node);
-				return node;
+			Object obj = en.nextElement();
+			if (obj instanceof JNode) {
+				JNode node = (JNode) obj;
+				if (filter.test(node)) {
+					this.remove(node);
+					return node;
+				}
 			}
 		}
 		return null;
