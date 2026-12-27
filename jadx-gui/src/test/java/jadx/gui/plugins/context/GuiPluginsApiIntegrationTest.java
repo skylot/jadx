@@ -1,18 +1,24 @@
 package jadx.gui.plugins.context;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+
+import io.github.andrewauclair.moderndocking.app.Docking;
 
 import jadx.api.JadxDecompiler;
 import jadx.api.gui.IJadxSettings;
@@ -40,6 +46,7 @@ import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.ui.codearea.EditorViewState;
 import jadx.gui.ui.dock.DockingManager;
+import jadx.gui.ui.dock.PluginDock;
 import jadx.gui.ui.tab.PluginEventsTabStates;
 import jadx.gui.ui.tab.TabBlueprint;
 
@@ -182,11 +189,41 @@ class GuiPluginsApiIntegrationTest {
 
 	private static void attachDockingManager(MainWindow mainWindow) {
 		try {
+			// modern-docking registration requires a display, so use a stub manager that skips it.
+			// 'Docking.initialize' is still needed for dockable state queries (headless-safe)
+			Docking.initialize(mainWindow);
+			Class<?> unsafeCls = Class.forName("sun.misc.Unsafe");
+			Field theUnsafe = unsafeCls.getDeclaredField("theUnsafe");
+			theUnsafe.setAccessible(true);
+			Object unsafe = theUnsafe.get(null);
+			DockingManager docking = (DockingManager) unsafeCls.getMethod("allocateInstance", Class.class)
+					.invoke(unsafe, StubDockingManager.class);
 			var field = MainWindow.class.getDeclaredField("docking");
 			field.setAccessible(true);
-			field.set(mainWindow, new DockingManager(mainWindow, mainWindow.events()));
+			field.set(mainWindow, docking);
 		} catch (Exception e) {
 			throw new RuntimeException(e);
+		}
+	}
+
+	/**
+	 * Docking manager stub that skips modern-docking registration (requires a display).
+	 * Allocated without a constructor to bypass the panel registration in {@link DockingManager}'s
+	 * constructor.
+	 */
+	private static class StubDockingManager extends DockingManager {
+		StubDockingManager() {
+			super(null, null);
+		}
+
+		@Override
+		public PluginDock registerPlugin(String persistentId, DockableOptions options, Supplier<JComponent> content) {
+			return new PluginDock(this, persistentId, options, content);
+		}
+
+		@Override
+		public void onPluginDockChange(PluginDock dock, Consumer<Boolean> listener) {
+			listener.accept(dock.isShown());
 		}
 	}
 
