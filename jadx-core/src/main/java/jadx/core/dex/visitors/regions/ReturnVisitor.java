@@ -1,7 +1,12 @@
 package jadx.core.dex.visitors.regions;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
+import java.util.Set;
 
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.nodes.BlockNode;
@@ -25,11 +30,15 @@ public class ReturnVisitor extends AbstractVisitor {
 	@Override
 	public void visit(MethodNode mth) throws JadxException {
 		if (mth.isVoidReturn()) {
-			DepthRegionTraversal.traverse(mth, new ReturnRemoverVisitor());
+			ReturnRemoverVisitor visitor = new ReturnRemoverVisitor();
+			DepthRegionTraversal.traverse(mth, visitor);
+			visitor.removeReturns();
 		}
 	}
 
 	private static final class ReturnRemoverVisitor extends TracedRegionVisitor {
+		private final Map<BlockNode, List<IRegion>> unneeded = new LinkedHashMap<>();
+		private final Set<BlockNode> needed = new HashSet<>();
 
 		@Override
 		public boolean enterRegion(MethodNode mth, IRegion region) {
@@ -48,10 +57,30 @@ public class ReturnVisitor extends AbstractVisitor {
 				if (insns.size() == 1
 						&& blockNotInLoop(mth, block)
 						&& noTrailInstructions(block)) {
-					insns.remove(0);
-					block.remove(AFlag.RETURN);
+					unneeded.computeIfAbsent(block, b -> new ArrayList<>()).add(currentRegion);
+				} else {
+					needed.add(block);
 				}
 			}
+		}
+
+		/**
+		 * Same block can be used in several regions: keep instruction if it is needed in one of them
+		 */
+		private void removeReturns() {
+			unneeded.forEach((block, regions) -> {
+				if (needed.contains(block)) {
+					for (IRegion region : regions) {
+						// list of branches can't be changed, not needed 'return' is ok there
+						if (!(region instanceof IBranchRegion)) {
+							region.getSubBlocks().remove(block);
+						}
+					}
+				} else {
+					block.getInstructions().remove(0);
+					block.remove(AFlag.RETURN);
+				}
+			});
 		}
 
 		private boolean blockNotInLoop(MethodNode mth, BlockNode block) {
