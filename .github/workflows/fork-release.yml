@@ -154,7 +154,8 @@ jobs:
       contents: write
     steps:
       - name: Publish release
-        run: gh release edit "$TAG" --draft=false --latest
+        run: gh release edit "$TAG" --draft=false --latest --title "$VERSION"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
+          VERSION: ${{ needs.release-please.outputs.version }}
