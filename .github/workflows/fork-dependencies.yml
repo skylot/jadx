@@ -1,0 +1,27 @@
+name: Fork Dependencies
+
+# report shipped dependencies to GitHub for security alerts
+on:
+  push:
+    branches: [ master ]
+
+permissions:
+  contents: write
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Submit dependency graph
+        uses: gradle/actions/dependency-submission@v6
+        with:
+          dependency-graph-include-configurations: 'runtimeClasspath'
+          dependency-graph-exclude-projects: ':buildSrc|:jadx-test-infrastructure'

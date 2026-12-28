@@ -1,7 +1,52 @@
 version: 2
 updates:
-  # Set update schedule for GitHub Actions
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    # upstream updates most dependencies by itself, propose only what it leaves behind
+    cooldown:
+      default-days: 30
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    labels: [ "dependencies", "type: chore", "semver-patch" ]
+    groups:
+      minor-and-patch:
+        update-types: [ "minor", "patch" ]
+    ignore:
+      # same as '@pin' in gradle/libs.versions.toml
+      - dependency-name: "com.puppycrawl.tools:checkstyle"
+        versions: [ ">= 11" ]
+      - dependency-name: "com.eclipsesource.j2v8:*"
+      - dependency-name: "com.android.tools.build:aapt2-proto"
+        versions: [ ">= 9.3" ]
+      - dependency-name: "org.eclipse.jdt:ecj"
+        versions: [ ">= 3.34" ]
+      - dependency-name: "org.jcommander:jcommander"
+        versions: [ ">= 3" ]
+      - dependency-name: "org.junit.jupiter:*"
+        versions: [ ">= 6" ]
+      - dependency-name: "com.google.protobuf:protobuf-java"
+        versions: [ ">= 4" ]
+      # updated by upstream
+      - dependency-name: "gradle-wrapper"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    # these workflows are updated by upstream
+    exclude-paths:
+      - ".github/workflows/build-artifacts.yml"
+      - ".github/workflows/build-test.yml"
+      - ".github/workflows/release.yml"
+    cooldown:
+      default-days: 30
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    labels: [ "dependencies", "type: chore", "semver-patch" ]
+    groups:
+      github-actions:
+        patterns: [ "*" ]
