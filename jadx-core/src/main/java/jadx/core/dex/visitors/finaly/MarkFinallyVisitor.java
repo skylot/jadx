@@ -21,6 +21,7 @@ import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
+import jadx.core.dex.trycatch.CatchAttr;
 import jadx.core.dex.trycatch.ExceptionHandler;
 import jadx.core.dex.trycatch.TryCatchBlockAttr;
 import jadx.core.dex.trycatch.TryEdge;
@@ -406,6 +407,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				LOG.error("Could not search for finally duplicate instructions in path", e);
 				return null;
 			}
+			if (isCodeAfterTryMatched(tryInfo.tryBlock, handlerBlocks, pathResults)) {
+				return null;
+			}
 			Set<BlockNode> completeFinally = new HashSet<>();
 			Set<BlockNode> completeCandidate = new HashSet<>();
 			for (TraverserActivePathState pathResult : pathResults) {
@@ -436,6 +440,54 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			}
 		}
 		return matchingInsns;
+	}
+
+	/**
+	 * Check if the code after 'try' block was matched instead of a copy of the finally body.
+	 * The copy starts directly after the code covered by the exception handlers of this 'try' block,
+	 * so other not covered code can't be executed before it.
+	 */
+	private static boolean isCodeAfterTryMatched(TryCatchBlockAttr tryBlock, List<BlockNode> blocks,
+			List<TraverserActivePathState> pathResults) {
+		List<ExceptionHandler> tryHandlers = getHandlersForTryCatch(tryBlock);
+		Set<InsnNode> matchedInsns = new HashSet<>();
+		for (TraverserActivePathState pathResult : pathResults) {
+			for (Pair<InsnNode> matchingInsnPair : pathResult.getMatchedInsns()) {
+				matchedInsns.add(matchingInsnPair.getSecond());
+			}
+		}
+		List<BlockNode> matchedBlocks = ListUtils.filter(blocks,
+				block -> ListUtils.anyMatch(block.getInstructions(), matchedInsns::contains));
+		for (BlockNode block : blocks) {
+			boolean codeAfterTry = false;
+			for (InsnNode insn : block.getInstructions()) {
+				if (matchedInsns.contains(insn)) {
+					if (codeAfterTry) {
+						return true;
+					}
+				} else if (isOutsideOfTry(tryHandlers, insn)) {
+					codeAfterTry = true;
+				}
+			}
+			if (codeAfterTry && ListUtils.anyMatch(matchedBlocks,
+					matchedBlock -> matchedBlock != block && BlockUtils.isPathExists(block, matchedBlock))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isOutsideOfTry(List<ExceptionHandler> tryHandlers, InsnNode insn) {
+		if (insn.canReorder() || !insn.canThrowException()) {
+			// can be not covered by exception handler in any place
+			return false;
+		}
+		if (insn.getType() == InsnType.IGET || insn.getType() == InsnType.SGET) {
+			// skip field reads: compiler can reuse already loaded value in the copy of the finally body
+			return false;
+		}
+		CatchAttr catchAttr = insn.get(AType.EXC_CATCH);
+		return catchAttr == null || !ListUtils.anyMatch(catchAttr.getHandlers(), tryHandlers::contains);
 	}
 
 	private static void removeEmptyUpPath(List<BlockNode> handlerBlocks, BlockNode startBlock) {

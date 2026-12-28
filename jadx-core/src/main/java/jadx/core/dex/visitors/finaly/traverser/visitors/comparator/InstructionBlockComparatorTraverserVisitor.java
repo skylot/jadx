@@ -44,10 +44,9 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 			TraverserState finallyState,
 			TraverserState candidateState, BlockNode finallyBlock, BlockNode candidateBlock, int finallyInsnsSize,
 			int candidateInsnsSize) {
-		int maxIterateCount = Math.max(finallyInsnsSize, candidateInsnsSize);
 		boolean finallyOverruns = finallyInsnsSize > candidateInsnsSize;
+		int matchedInsnsCount = Math.min(finallyInsnsSize, candidateInsnsSize);
 
-		int insnsDelta;
 		TraverserStateFactory<?> newFinallyStateProducer;
 		TraverserStateFactory<?> newCandidateStateProducer;
 		TraverserBlockInfo adjustedBlockInfo;
@@ -60,7 +59,6 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 			finallyCentralityState.setAllowsCentral(false);
 			finallyCentralityState.setAllowsNonStartingNode(false);
 
-			insnsDelta = finallyInsnsSize - maxIterateCount;
 			newFinallyStateProducer = new DuplicatedTraverserStateFactory<>(finallyState);
 			adjustedBlockInfo = finallyState.getBlockInsnInfo();
 			newCandidateStateProducer = NoBlockTraverserState.getFactory(candidateCentralityState, candidateBlock);
@@ -73,13 +71,12 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 			candidateCentralityState.setAllowsCentral(false);
 			candidateCentralityState.setAllowsNonStartingNode(false);
 
-			insnsDelta = candidateInsnsSize - maxIterateCount;
 			candidateState.getCentralityState().setAllowsCentral(false);
 			newCandidateStateProducer = new DuplicatedTraverserStateFactory<>(candidateState);
 			adjustedBlockInfo = candidateState.getBlockInsnInfo();
 			newFinallyStateProducer = NoBlockTraverserState.getFactory(finallyCentralityState, finallyBlock);
 		}
-		adjustedBlockInfo.setBottomOffset(adjustedBlockInfo.getBottomOffset() + insnsDelta);
+		adjustedBlockInfo.setBottomOffset(adjustedBlockInfo.getBottomOffset() + matchedInsnsCount);
 
 		return TraverserActivePathState.produceFromFactories(previousState, newFinallyStateProducer, newCandidateStateProducer);
 	}
