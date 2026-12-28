@@ -21,3 +21,12 @@ jobs:
             echo "::error::PR title should look like 'fix(gui): short description'"
             exit 1
           fi
+
+  not-blocked:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check 'blocked' label
+        if: "contains(github.event.pull_request.labels.*.name, 'status: blocked')"
+        run: |
+          echo "::error::This PR has the 'status: blocked' label"
+          exit 1
