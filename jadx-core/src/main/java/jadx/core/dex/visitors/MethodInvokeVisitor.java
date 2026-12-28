@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -127,12 +128,16 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 				: Utils.mergeMaps(visibleClsTypeVars, argsTypeVars);
 		IMethodDetails effectiveMthDetails = resolveTypeVars(mthDetails, typeVarsMapping);
 		List<ArgType> clsArgTypes = eraseTypeParameters(mthDetails, clsTypeVars).getArgTypes();
+		boolean rawInstance = !invokeInsn.isStaticCall() && clsTypeVars.isEmpty()
+				&& !typeUtils.getClassGenerics(callMth.getDeclClass().getType()).isEmpty();
 		List<IMethodDetails> otherMethods = overloadMethods.stream()
 				// differs only in return type => bridge method
 				.filter(m -> !m.getMethodInfo().getArgumentsTypes().equals(callMth.getArgumentsTypes()))
 				.map(m -> eraseTypeParameters(m, clsTypeVars))
 				// same args with type variables of class resolved => overridden method
 				.filter(m -> !m.getArgTypes().equals(clsArgTypes))
+				// compiler ignores all type arguments in methods of a raw type
+				.map(m -> rawInstance ? withArgTypes(m, m.getMethodInfo().getArgumentsTypes()) : m)
 				.collect(Collectors.toList());
 		if (otherMethods.isEmpty()) {
 			return;
@@ -148,8 +153,10 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 		IMethodDetails erasedMthDetails = eraseTypeParameters(mthDetails, unknownArrayType ? clsTypeVars : typeVarsMapping);
 		if (isOtherMethodPreferred(erasedMthDetails, otherMethods, castTypes)) {
 			castTypes = erasedMthDetails.getArgTypes();
+			effectiveMthDetails = resolveTypeVars(mthDetails, useErasedTypes(typeVarsMapping, mthDetails, castTypes));
 		}
 		List<ArgType> resultCastTypes = expandTypes(parentMth, effectiveMthDetails, castTypes);
+		fixGenericCasts(invokeInsn, otherMethods, compilerVarTypes, resultCastTypes);
 		applyArgsCast(invokeInsn, argsOffset, compilerVarTypes, resultCastTypes);
 		if (invokeInsn.contains(AFlag.VARARG_CALL)
 				&& (isArrayOfUnknownClsType(Utils.last(mthDetails.getArgTypes()), mthDetails, clsTypeVars)
@@ -157,6 +164,195 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 			// keep array creation
 			invokeInsn.remove(AFlag.VARARG_CALL);
 		}
+	}
+
+	/**
+	 * If an arg is cast to the erased type of type variable, all other args should use the same type
+	 */
+	private static Map<ArgType, ArgType> useErasedTypes(Map<ArgType, ArgType> typeVarsMapping, IMethodDetails mthDetails,
+			List<ArgType> erasedTypes) {
+		Map<ArgType, ArgType> map = new HashMap<>(typeVarsMapping);
+		List<ArgType> argTypes = mthDetails.getArgTypes();
+		for (int i = 0; i < argTypes.size(); i++) {
+			if (argTypes.get(i).isGenericType()) {
+				map.put(argTypes.get(i), erasedTypes.get(i));
+			}
+		}
+		return map;
+	}
+
+	/**
+	 * Type arguments of a generic method call are inferred from the expected type, but not from a cast:
+	 * {@code Collections.singletonMap("k", "v")} is accepted as {@code Map<String, Object>},
+	 * but under a cast it is {@code Map<String, String>}, so a cast to the first type is an error.
+	 * Type arguments of a variable also can't be changed with a cast.
+	 * <br>
+	 * Remove such cast if it is not needed to select the method, otherwise add a cast to the raw type
+	 * before it.
+	 */
+	private void fixGenericCasts(BaseInvokeNode invokeInsn, List<IMethodDetails> otherMethods,
+			List<ArgType> compilerVarTypes, List<ArgType> castTypes) {
+		int argsOffset = invokeInsn.getFirstArgOffset();
+		// types without inferred type arguments, should be used to check other methods
+		List<ArgType> selectTypes = new ArrayList<>(castTypes);
+		for (int i = 0; i < castTypes.size(); i++) {
+			ArgType castType = castTypes.get(i);
+			ArgType compilerType = compilerVarTypes.get(i);
+			if (!castType.isGeneric() || castType.equals(compilerType)) {
+				continue;
+			}
+			InsnArg arg = invokeInsn.getArg(i + argsOffset);
+			if (isTypeInferred(arg, castType)) {
+				selectTypes.set(i, eraseTypeArgs(compilerType));
+				if (otherMethods.stream().noneMatch(m -> isApplicableWithBoxing(m.getArgTypes(), selectTypes))) {
+					castTypes.set(i, compilerType);
+					continue;
+				}
+				selectTypes.set(i, castType);
+			}
+			if (!isGenericCastAllowed(getSourceArg(arg), castType)) {
+				InsnArg castArg = InsnUtils.isWrapped(arg, InsnType.CHECK_CAST) ? ((InsnWrapArg) arg).getWrapInsn().getArg(0) : arg;
+				invokeInsn.setArg(i + argsOffset, wrapWithCast(castArg, eraseTypeArgs(castType)));
+			}
+		}
+	}
+
+	/**
+	 * Check if compiler infers type arguments for the expression result.
+	 * Constructors are not included: diamond operator is not used in method args.
+	 */
+	private boolean isTypeArgsInferred(InsnArg arg) {
+		InsnNode insn = InsnUtils.getWrappedInsn(arg);
+		if (insn == null) {
+			return false;
+		}
+		switch (insn.getType()) {
+			case INVOKE:
+				IMethodDetails mthDetails = root.getMethodUtils().getMethodDetails((BaseInvokeNode) insn);
+				return mthDetails != null && mthDetails.getReturnType().isGeneric()
+						&& mthDetails.getReturnType().visitTypes(t -> isTypeParameter(t, mthDetails) ? t : null) != null;
+			case TERNARY:
+				return isTypeArgsInferred(insn.getArg(0)) || isTypeArgsInferred(insn.getArg(1));
+			default:
+				return false;
+		}
+	}
+
+	private static boolean isTypeParameter(ArgType type, IMethodDetails mthDetails) {
+		return type.isGenericType() && mthDetails.getTypeParameters().stream().anyMatch(t -> t.getObject().equals(type.getObject()));
+	}
+
+	/**
+	 * Check if compiler can infer the expected type.
+	 * It can't if the arg was passed with an unchecked conversion.
+	 */
+	private boolean isTypeInferred(InsnArg arg, ArgType expectedType) {
+		if (!isTypeArgsInferred(arg)) {
+			return false;
+		}
+		InsnNode insn = ((InsnWrapArg) arg).getWrapInsn();
+		if (insn.getType() == InsnType.TERNARY) {
+			return isTypeInferred(insn.getArg(0), expectedType) && isTypeInferred(insn.getArg(1), expectedType);
+		}
+		BaseInvokeNode invokeInsn = (BaseInvokeNode) insn;
+		Map<ArgType, ArgType> typeVars = root.getTypeUtils().getTypeVarMappingForInvoke(invokeInsn, collectArgTypes(invokeInsn));
+		IMethodDetails mthDetails = root.getMethodUtils().getMethodDetails(invokeInsn);
+		ArgType type = root.getTypeUtils().replaceTypeVariablesUsingMap(mthDetails.getReturnType(), typeVars);
+		// type is null if args give nothing for type variables
+		return type == null || isTypeArgsMatch(type, expectedType,
+				(typeArg, expectedArg) -> expectedArg.getWildcardBound() == ArgType.WildcardBound.SUPER
+						|| isTypeApplicable(root.getTypeCompare().compareTypes(TypeUtils.boxType(typeArg), getBound(expectedArg))));
+	}
+
+	/**
+	 * Skip casts and methods which return own arg, like {@code <T> T checkNotNull(T obj)}
+	 */
+	private InsnArg getSourceArg(InsnArg arg) {
+		InsnNode insn = InsnUtils.getWrappedInsn(arg);
+		if (insn == null) {
+			return arg;
+		}
+		if (insn.getType() == InsnType.CHECK_CAST) {
+			return getSourceArg(insn.getArg(0));
+		}
+		if (insn.getType() == InsnType.INVOKE) {
+			BaseInvokeNode invokeInsn = (BaseInvokeNode) insn;
+			IMethodDetails mthDetails = root.getMethodUtils().getMethodDetails(invokeInsn);
+			if (mthDetails != null && mthDetails.getReturnType().isGenericType()) {
+				int argPos = mthDetails.getArgTypes().indexOf(mthDetails.getReturnType());
+				if (argPos != -1) {
+					return getSourceArg(invokeInsn.getArg(argPos + invokeInsn.getFirstArgOffset()));
+				}
+			}
+		}
+		return arg;
+	}
+
+	private boolean isGenericCastAllowed(InsnArg arg, ArgType castType) {
+		if (isTypeArgsInferred(arg)) {
+			// type is not known here, so allow only a cast which accepts any type arguments
+			List<ArgType> typeArgs = castType.getGenericTypes();
+			return typeArgs != null && typeArgs.stream().allMatch(t -> t.isWildcard()
+					&& t.getWildcardBound() != ArgType.WildcardBound.SUPER
+					&& t.getWildcardType().equals(ArgType.OBJECT));
+		}
+		return isTypeArgsMatch(getCompilerVarType(arg), castType, this::isTypeArgCastAllowed);
+	}
+
+	private boolean isTypeArgCastAllowed(ArgType typeArg, ArgType castTypeArg) {
+		if (typeArg.equals(castTypeArg) || typeArg.isGenericType() || castTypeArg.isGenericType()) {
+			return true;
+		}
+		TypeCompare typeCompare = root.getTypeCompare();
+		if (typeArg.isWildcard() && castTypeArg.isWildcard()) {
+			return !typeCompare.compareTypes(typeArg.getWildcardType(), castTypeArg.getWildcardType()).isConflict();
+		}
+		if (!typeArg.isWildcard() && !castTypeArg.isWildcard()) {
+			return false;
+		}
+		// compiler allows only a type from wildcard bounds
+		ArgType wildcard = typeArg.isWildcard() ? typeArg : castTypeArg;
+		ArgType exactType = typeArg.isWildcard() ? castTypeArg : typeArg;
+		if (wildcard.getWildcardBound() == ArgType.WildcardBound.SUPER) {
+			return isTypeApplicable(typeCompare.compareTypes(wildcard.getWildcardType(), exactType));
+		}
+		return isTypeApplicable(typeCompare.compareTypes(exactType, wildcard.getWildcardType()));
+	}
+
+	/**
+	 * Compare type arguments after conversion of both types to the same class
+	 */
+	private boolean isTypeArgsMatch(ArgType type, ArgType otherType, BiPredicate<ArgType, ArgType> check) {
+		if (!type.isObject()) {
+			// null
+			return true;
+		}
+		TypeUtils typeUtils = root.getTypeUtils();
+		ArgType firstType = typeUtils.getAsSuperType(type, otherType.getObject());
+		ArgType secondType = otherType;
+		if (firstType == null) {
+			firstType = type;
+			secondType = typeUtils.getAsSuperType(otherType, type.getObject());
+		}
+		List<ArgType> first = firstType.getGenericTypes();
+		List<ArgType> second = secondType == null ? null : secondType.getGenericTypes();
+		if (first == null || second == null || first.size() != second.size()) {
+			return true;
+		}
+		for (int i = 0; i < first.size(); i++) {
+			if (!check.test(first.get(i), second.get(i))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static ArgType getBound(ArgType type) {
+		return type.isWildcard() ? type.getWildcardType() : type;
+	}
+
+	private static ArgType eraseTypeArgs(ArgType type) {
+		return type.isGeneric() ? ArgType.object(type.getObject()) : type;
 	}
 
 	/**
@@ -295,12 +491,7 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 						if (Consts.DEBUG_TYPE_INFERENCE) {
 							LOG.info("Insert cast for invoke insn arg: {}, insn: {}", arg, invokeInsn);
 						}
-						InsnNode castInsn = new IndexInsnNode(InsnType.CAST, castType, 1);
-						castInsn.addArg(arg);
-						castInsn.add(AFlag.EXPLICIT_CAST);
-						InsnArg wrapCast = InsnArg.wrapArg(castInsn);
-						wrapCast.setType(castType);
-						invokeInsn.setArg(i, wrapCast);
+						invokeInsn.setArg(i, wrapWithCast(arg, castType));
 					}
 				} else {
 					// protect already existed cast
@@ -315,10 +506,22 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 		}
 	}
 
+	private static InsnArg wrapWithCast(InsnArg arg, ArgType castType) {
+		InsnNode castInsn = new IndexInsnNode(InsnType.CAST, castType, 1);
+		castInsn.addArg(arg);
+		castInsn.add(AFlag.EXPLICIT_CAST);
+		InsnArg wrapCast = InsnArg.wrapArg(castInsn);
+		wrapCast.setType(castType);
+		return wrapCast;
+	}
+
 	private IMethodDetails resolveTypeVars(IMethodDetails mthDetails, Map<ArgType, ArgType> typeVarsMapping) {
 		List<ArgType> argTypes = mthDetails.getArgTypes();
 		int argsCount = argTypes.size();
 		boolean fixed = false;
+		// primitive type can't be a type argument
+		Map<ArgType, ArgType> boxedTypesMapping = new HashMap<>(typeVarsMapping);
+		boxedTypesMapping.replaceAll((typeVar, type) -> TypeUtils.boxType(type));
 		List<ArgType> fixedArgTypes = new ArrayList<>(argsCount);
 		for (int argNum = 0; argNum < argsCount; argNum++) {
 			ArgType argType = argTypes.get(argNum);
@@ -327,7 +530,8 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 			}
 			if (argType.containsTypeVariable()) {
 				ArgType resolvedType = isAllTypeVarsKnown(argType, typeVarsMapping)
-						? root.getTypeUtils().replaceTypeVariablesUsingMap(argType, typeVarsMapping)
+						? root.getTypeUtils().replaceTypeVariablesUsingMap(argType,
+								argType.isGenericType() ? typeVarsMapping : boxedTypesMapping)
 						: null;
 				if (resolvedType == null || (argType.isGeneric() && resolvedType.equals(argType))) {
 					// type variables erased from method info by compiler
@@ -351,9 +555,14 @@ public class MethodInvokeVisitor extends AbstractVisitor {
 		if (!fixed) {
 			return mthDetails;
 		}
-		MutableMethodDetails mutableMethodDetails = new MutableMethodDetails(mthDetails);
-		mutableMethodDetails.setArgTypes(fixedArgTypes);
+		MutableMethodDetails mutableMethodDetails = withArgTypes(mthDetails, fixedArgTypes);
 		mutableMethodDetails.setRetType(returnType);
+		return mutableMethodDetails;
+	}
+
+	private static MutableMethodDetails withArgTypes(IMethodDetails mthDetails, List<ArgType> argTypes) {
+		MutableMethodDetails mutableMethodDetails = new MutableMethodDetails(mthDetails);
+		mutableMethodDetails.setArgTypes(argTypes);
 		return mutableMethodDetails;
 	}
 
