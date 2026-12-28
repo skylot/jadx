@@ -1,0 +1,75 @@
+name: Fork PR
+
+on:
+  pull_request:
+    branches: [ master ]
+    types: [ opened, edited, reopened, synchronize, labeled, unlabeled ]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      # PR title becomes the commit message and is used to choose the next version
+      - name: Check PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! grep -qE '^(feat|fix|perf|revert|docs|chore|refactor|test|build|ci)(\([^()]+\))?!?: [^ ]' <<< "$TITLE"; then
+            echo "::error::PR title should look like 'fix(gui): short description'"
+            exit 1
+          fi
+
+  not-blocked:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check 'blocked' label
+        if: "contains(github.event.pull_request.labels.*.name, 'status: blocked')"
+        run: |
+          echo "::error::This PR has the 'status: blocked' label"
+          exit 1
+
+  labels:
+    # token is read-only for PRs from other repositories
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'opened' || github.event.action == 'reopened' || github.event.changes.title)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set labels from PR title
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const typeLabels = {
+              feat: 'type: feature',
+              fix: 'type: bug',
+              perf: 'type: performance',
+              refactor: 'type: cleanup',
+              docs: 'area: documentation',
+              chore: 'type: chore',
+              build: 'type: chore',
+              ci: 'type: chore',
+              test: 'type: chore',
+            };
+            const labelsFor = title => {
+              const match = /^([a-z]+)(?:\([^()]+\))?(!)?: /.exec(title);
+              if (!match) return [];
+              const semver = match[2] ? 'semver-major' : match[1] === 'feat' ? 'semver-minor' : 'semver-patch';
+              return [typeLabels[match[1]], semver].filter(Boolean);
+            };
+            const pr = context.payload.pull_request;
+            const target = { ...context.repo, issue_number: pr.number };
+            const labels = labelsFor(pr.title);
+            // remove only labels set from the previous title, keep added by hand
+            const oldTitle = context.payload.changes?.title?.from ?? '';
+            for (const name of labelsFor(oldTitle).filter(label => !labels.includes(label))) {
+              await github.rest.issues.removeLabel({ ...target, name }).catch(e => {
+                if (e.status !== 404) throw e;
+              });
+            }
+            if (labels.length > 0) {
+              await github.rest.issues.addLabels({ ...target, labels });
+            }
