@@ -1,0 +1,29 @@
+name: Fork Issues
+
+on:
+  issues:
+    types: [ opened ]
+
+permissions:
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set labels for new issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            // title prefixes come from issue templates
+            const formLabels = {
+              '[core]': ['type: bug', 'area: core'],
+              '[gui]': ['type: bug', 'area: gui'],
+              '[feature]': ['type: feature'],
+            };
+            const prefix = /^\[\w+\]/.exec(context.payload.issue.title)?.[0].toLowerCase();
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: context.payload.issue.number,
+              labels: ['status: in triage', ...(formLabels[prefix] ?? [])],
+            });
