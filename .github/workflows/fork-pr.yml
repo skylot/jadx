@@ -1,0 +1,23 @@
+name: Fork PR
+
+on:
+  pull_request:
+    branches: [ master ]
+    types: [ opened, edited, reopened, synchronize, labeled, unlabeled ]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      # PR title becomes the commit message and is used to choose the next version
+      - name: Check PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! grep -qE '^(feat|fix|perf|revert|docs|chore|refactor|test|build|ci)(\([^()]+\))?!?: [^ ]' <<< "$TITLE"; then
+            echo "::error::PR title should look like 'fix(gui): short description'"
+            exit 1
+          fi
