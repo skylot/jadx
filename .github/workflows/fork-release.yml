@@ -1,53 +1,160 @@
 name: Fork Release
 
-# publish files from 'Build Artifacts' as a release, so build steps stay the same as in upstream
 on:
-  workflow_run:
-    workflows: [ "Build Artifacts" ]
-    types: [ completed ]
+  push:
     branches: [ master ]
+  workflow_dispatch:
 
 permissions:
-  actions: read
-  contents: write
+  contents: read
+
+env:
+  GH_REPO: ${{ github.repository }}
 
 jobs:
-  release:
-    if: github.event.workflow_run.event == 'push'
+  # keeps the release PR up to date, creates a draft release after that PR is merged
+  release-please:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ github.event.workflow_run.id }}
-      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - name: Download build artifacts
-        shell: bash
-        run: |
-          mkdir release
-          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | [.id, .name] | @tsv' > artifacts.tsv
-          while IFS=$'\t' read -r id name; do
-            echo "Download $name"
-            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > artifact.tmp
-            case "$name" in
-              *.zip) mv artifact.tmp "release/$name" ;;
-              *.msi) unzip -p artifact.tmp '*.msi' > "release/$name" ;;
-              *-mac-*) unzip -p artifact.tmp '*.dmg' > "release/$name.dmg" ;;
-              *) echo "Unknown artifact: $name"; exit 1 ;;
-            esac
-          done < artifacts.tsv
-          ls -l release
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: .github/release-please/config.json
+          manifest-file: .github/release-please/manifest.json
 
-      - name: Publish release
+  # build steps are the same as in release.yml
+  build:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      JADX_VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew dist -PjadxBundleType=app
+        env:
+          JADX_BUILD_JAVA_VERSION: 11
+
+      - name: Upload to release
+        run: gh release upload "$TAG" "build/jadx-$JADX_VERSION.zip" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+
+  build-win-bundle:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      JADX_VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: oracle-actions/setup-java@v1
+        with:
+          release: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build No-JRE bundle
+        run: ./gradlew dist -PjadxBundleType=win-no-jre
+
+      - name: Build JRE bundle
+        run: ./gradlew dist -PbundleJRE=true -PjadxBundleType=win-jre
+
+      # Prepare build for 'msi' bundle
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install WiX Toolset
+        run: |
+          dotnet tool install wix --global --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+          wix.exe --version
+
+      - name: Build msi bundle
+        run: ./gradlew :jadx-gui:jpackage -PjadxBundleType=msi
+
+      - name: Upload to release
         shell: bash
         run: |
-          VERSION="$(sed -nE 's/^[0-9]+\tjadx-(r[0-9]+\.[0-9a-f]+)\.zip$/\1/p' artifacts.tsv | head -n 1)"
-          # macOS files are optional: runners are not always available
-          for file in "jadx-$VERSION.zip" "jadx-gui-$VERSION-win.zip" "jadx-gui-$VERSION-with-jre-win.zip" "jadx-gui-$VERSION.msi"; do
-            [ -s "release/$file" ] || { echo "Missing file: $file"; exit 1; }
-          done
-          if gh release view "$VERSION" > /dev/null 2>&1; then
-            gh release upload "$VERSION" release/* --clobber
-          else
-            gh release create "$VERSION" release/* --target "$HEAD_SHA" --title "$VERSION" --notes "Build of $HEAD_SHA"
-          fi
+          gh release upload "$TAG" --clobber \
+            "build/distWin/jadx-gui-$JADX_VERSION-win.zip" \
+            "build/distWinWithJre/jadx-gui-$JADX_VERSION-with-jre-win.zip" \
+            "jadx-gui/build/jpackage/jadx-gui-$JADX_VERSION.msi"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+
+  # not required for publish: macOS runners are not always available
+  build-mac-bundle:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest, macos-15-intel ]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    env:
+      JADX_VERSION: ${{ needs.release-please.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew distMac -PjadxBundleType=dmg
+
+      - name: Upload to release
+        run: gh release upload "$TAG" build/distMac/*.dmg --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+
+  publish:
+    needs: [ release-please, build, build-win-bundle ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish release
+        run: gh release edit "$TAG" --draft=false --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}

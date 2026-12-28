@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.13.1/schemas/config.json",
+  "bootstrap-sha": "f0a1e9e31096636138140e554964f874bd3c72a3",
+  "release-type": "simple",
+  "draft": true,
+  "force-tag-creation": true,
+  "changelog-sections": [
+    { "type": "feat", "section": "🌟 Features" },
+    { "type": "fix", "section": "🩹 Fixes" },
+    { "type": "perf", "section": "⚡ Performance" },
+    { "type": "revert", "section": "⏪ Reverts" },
+    { "type": "docs", "section": "📚 Documentation" },
+    { "type": "chore", "section": "🧹 Chores" },
+    { "type": "refactor", "section": "🧹 Chores" },
+    { "type": "test", "section": "🧹 Chores" },
+    { "type": "build", "section": "🤖 Automation" },
+    { "type": "ci", "section": "🤖 Automation", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "component": "fork"
+    }
+  }
+}
