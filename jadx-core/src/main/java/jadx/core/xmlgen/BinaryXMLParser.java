@@ -317,7 +317,11 @@ public class BinaryXMLParser extends CommonBinaryParser {
 			writer.add(' ');
 		}
 		writer.add(attrFullName).add("=\"");
-		String decodedAttr = manifestAttributes.decode(attrFullName, attrValData);
+		String decodedAttr = null;
+		if (attrValDataType == TYPE_INT_DEC || attrValDataType == TYPE_INT_HEX) {
+			// enum and flag names can be used only for integer values
+			decodedAttr = manifestAttributes.decode(attrFullName, attrValData);
+		}
 		if (decodedAttr != null) {
 			memorizePackageName(attrName, decodedAttr);
 			if (isDeobfCandidateAttr(attrFullName)) {
