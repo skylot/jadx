@@ -25,7 +25,10 @@ import static jadx.core.xmlgen.ParserConstants.RES_XML_RESOURCE_MAP_TYPE;
 import static jadx.core.xmlgen.ParserConstants.RES_XML_START_ELEMENT_TYPE;
 import static jadx.core.xmlgen.ParserConstants.RES_XML_START_NAMESPACE_TYPE;
 import static jadx.core.xmlgen.ParserConstants.RES_XML_TYPE;
+import static jadx.core.xmlgen.ParserConstants.TYPE_ATTRIBUTE;
 import static jadx.core.xmlgen.ParserConstants.TYPE_INT_DEC;
+import static jadx.core.xmlgen.ParserConstants.TYPE_INT_HEX;
+import static jadx.core.xmlgen.ParserConstants.TYPE_REFERENCE;
 import static jadx.core.xmlgen.ParserConstants.TYPE_STRING;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,19 +36,20 @@ class BinaryXMLParserTest {
 	// string pool: attribute names with resource ids must come first
 	private static final int STR_NAME = 0; // android:name
 	private static final int STR_VERSION_CODE = 1; // android:versionCode
-	private static final int STR_MANIFEST = 2;
-	private static final int STR_PACKAGE = 3;
-	private static final int STR_USES_PERMISSION = 4;
-	private static final int STR_PKG_VALUE = 5;
-	private static final int STR_PERMISSION_VALUE = 6;
-	private static final int STR_ANDROID = 7;
-	private static final int STR_ANDROID_URL = 8;
+	private static final int STR_CONFIG_CHANGES = 2; // android:configChanges
+	private static final int STR_MANIFEST = 3;
+	private static final int STR_PACKAGE = 4;
+	private static final int STR_USES_PERMISSION = 5;
+	private static final int STR_PKG_VALUE = 6;
+	private static final int STR_PERMISSION_VALUE = 7;
+	private static final int STR_ANDROID = 8;
+	private static final int STR_ANDROID_URL = 9;
 
 	private static final List<String> STRINGS = List.of(
-			"name", "versionCode", "manifest", "package", "uses-permission",
+			"name", "versionCode", "configChanges", "manifest", "package", "uses-permission",
 			"com.example", "android.permission.INTERNET", "android", ANDROID_NS_URL);
 
-	private static final int[] RES_IDS = { 0x01010003, 0x0101021b };
+	private static final int[] RES_IDS = { 0x01010003, 0x0101021b, 0x0101001f };
 
 	@Test
 	void testStrippedAttributeNamespace() throws IOException {
@@ -72,6 +76,29 @@ class BinaryXMLParserTest {
 		assertThat(permission.getAttributeNS(ANDROID_NS_URL, "name")).isEqualTo("android.permission.INTERNET");
 	}
 
+	@Test
+	void testFlagAttribute() throws IOException {
+		assertThat(parseConfigChanges(TYPE_INT_HEX, 0x81)).isEqualTo("orientation|mcc");
+		assertThat(parseConfigChanges(TYPE_INT_DEC, 0x81)).isEqualTo("orientation|mcc");
+		// empty string is a correct value for flags without zero entry
+		assertThat(parseConfigChanges(TYPE_INT_HEX, 0)).isEmpty();
+	}
+
+	@Test
+	void testReferenceInFlagAttribute() throws IOException {
+		assertThat(parseConfigChanges(TYPE_REFERENCE, 0x010e0000)).isEqualTo("@android:integer/config_shortAnimTime");
+		assertThat(parseConfigChanges(TYPE_ATTRIBUTE, 0x01010001)).isEqualTo("?android:attr/label");
+	}
+
+	private static String parseConfigChanges(int dataType, int data) throws IOException {
+		String xml =
+				parse(buildXml(true, startElement(STR_MANIFEST, attr(STR_CONFIG_CHANGES, -1, dataType, data)), endElement(STR_MANIFEST)));
+		String prefix = "android:configChanges=\"";
+		assertThat(xml).containsOnlyOnce(prefix);
+		int start = xml.indexOf(prefix) + prefix.length();
+		return xml.substring(start, xml.indexOf('"', start));
+	}
+
 	private static String parse(byte[] data) throws IOException {
 		JadxArgs args = new JadxArgs();
 		args.setCodeNewLineStr("\n");
@@ -83,19 +110,26 @@ class BinaryXMLParserTest {
 	 * Manifest as written by obfuscators which strip namespace from attributes (namespace index is -1)
 	 */
 	private static byte[] buildManifest(boolean withNamespace) throws IOException {
+		return buildXml(withNamespace,
+				startElement(STR_MANIFEST,
+						attr(STR_VERSION_CODE, -1, TYPE_INT_DEC, 1),
+						attr(STR_PACKAGE, STR_PKG_VALUE, TYPE_STRING, STR_PKG_VALUE)),
+				startElement(STR_USES_PERMISSION,
+						attr(STR_NAME, STR_PERMISSION_VALUE, TYPE_STRING, STR_PERMISSION_VALUE)),
+				endElement(STR_USES_PERMISSION),
+				endElement(STR_MANIFEST));
+	}
+
+	private static byte[] buildXml(boolean withNamespace, byte[]... elements) throws IOException {
 		ByteArrayOutputStream body = new ByteArrayOutputStream();
 		body.write(stringPool());
 		body.write(resourceMap());
 		if (withNamespace) {
 			body.write(namespace(RES_XML_START_NAMESPACE_TYPE));
 		}
-		body.write(startElement(STR_MANIFEST,
-				attr(STR_VERSION_CODE, -1, TYPE_INT_DEC, 1),
-				attr(STR_PACKAGE, STR_PKG_VALUE, TYPE_STRING, STR_PKG_VALUE)));
-		body.write(startElement(STR_USES_PERMISSION,
-				attr(STR_NAME, STR_PERMISSION_VALUE, TYPE_STRING, STR_PERMISSION_VALUE)));
-		body.write(endElement(STR_USES_PERMISSION));
-		body.write(endElement(STR_MANIFEST));
+		for (byte[] element : elements) {
+			body.write(element);
+		}
 		if (withNamespace) {
 			body.write(namespace(RES_XML_END_NAMESPACE_TYPE));
 		}
