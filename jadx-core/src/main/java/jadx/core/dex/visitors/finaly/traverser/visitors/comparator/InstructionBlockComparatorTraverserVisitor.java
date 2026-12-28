@@ -1,15 +1,22 @@
 package jadx.core.dex.visitors.finaly.traverser.visitors.comparator;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import org.jetbrains.annotations.Nullable;
 
+import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.visitors.finaly.CentralityState;
 import jadx.core.dex.visitors.finaly.SameInstructionsStrategy;
 import jadx.core.dex.visitors.finaly.SameInstructionsStrategyImpl;
+import jadx.core.dex.visitors.finaly.TryCodePlacement;
 import jadx.core.dex.visitors.finaly.traverser.factory.DuplicatedTraverserStateFactory;
 import jadx.core.dex.visitors.finaly.traverser.factory.TraverserStateFactory;
 import jadx.core.dex.visitors.finaly.traverser.state.NoBlockTraverserState;
@@ -17,6 +24,7 @@ import jadx.core.dex.visitors.finaly.traverser.state.TerminalTraverserState;
 import jadx.core.dex.visitors.finaly.traverser.state.TraverserActivePathState;
 import jadx.core.dex.visitors.finaly.traverser.state.TraverserBlockInfo;
 import jadx.core.dex.visitors.finaly.traverser.state.TraverserState;
+import jadx.core.utils.ListUtils;
 import jadx.core.utils.Pair;
 
 public final class InstructionBlockComparatorTraverserVisitor extends AbstractTraverserComparatorVisitor {
@@ -170,6 +178,14 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 		boolean allMatched = matchedInsnsCount == maxIterateCount;
 		boolean noneMatched = matchedInsnsCount == 0;
 
+		if (!noneMatched && candidateState.getCentralityState().isCodeAfterFinally()
+				&& (state.getGlobalCommonState().getCodePlacement().isShared(candidateBlock)
+						|| isResultUsedOutside(state, matchingInsns))) {
+			// don't use a part of the finally body
+			state.getMatchedInsns().clear();
+			return createStateForTerminatorState(state);
+		}
+
 		state.getMatchedInsns().addAll(matchingInsns);
 
 		TraverserActivePathState newState;
@@ -193,6 +209,11 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 			// so the end-anchored comparison above cannot match it. Try matching the finally
 			// instructions against the start of the candidate block instead.
 			List<Pair<InsnNode>> blockStartMatches = matchInsnsAtBlockStart(finallyInsns, candidateInsns);
+			if (blockStartMatches != null
+					&& (!state.getFinallyGlobalState().isOnlyBlockWithCode(finallyBlock)
+							|| !canPlaceCodeAfterFinally(state, candidateBlock, blockStartMatches))) {
+				blockStartMatches = null;
+			}
 			if (blockStartMatches != null) {
 				state.getMatchedInsns().addAll(blockStartMatches);
 				state.registerWithBlockInfo(finallyBlockInfo, blockStartMatches.size());
@@ -233,12 +254,82 @@ public final class InstructionBlockComparatorTraverserVisitor extends AbstractTr
 		for (int i = 0; i < finallyInsns.size(); i++) {
 			InsnNode finallyInsn = finallyInsns.get(i);
 			InsnNode candidateInsn = candidateInsns.get(i);
-			if (!sameInstructionsStrategy.sameInsns(candidateInsn, finallyInsn)) {
+			if (finallyInsn.contains(AFlag.DONT_GENERATE)
+					|| !sameInstructionsStrategy.sameInsns(candidateInsn, finallyInsn)) {
 				return null;
 			}
 			matches.add(new Pair<>(finallyInsn, candidateInsn));
 		}
 		return matches;
+	}
+
+	/**
+	 * Only the matched instructions are removed from the candidate block, the code after them stays in
+	 * this block. If the block will be placed inside the 'try' block or a catch handler, this code
+	 * will be executed before the finally body, so it must be safe to reorder.
+	 */
+	private static boolean canPlaceCodeAfterFinally(TraverserActivePathState state, BlockNode candidateBlock,
+			List<Pair<InsnNode>> matches) {
+		List<InsnNode> matchedInsns = ListUtils.map(matches, Pair::getSecond);
+		TryCodePlacement codePlacement = state.getGlobalCommonState().getCodePlacement();
+		if (codePlacement.isShared(candidateBlock) || isResultUsedOutside(state, matches)) {
+			return false;
+		}
+		if (codePlacement.isAfterTry(candidateBlock)) {
+			return true;
+		}
+		return ListUtils.allMatch(candidateBlock.getInstructions(),
+				insn -> matchedInsns.contains(insn) || canMoveBefore(insn, matchedInsns))
+				&& !ListUtils.anyMatch(candidateBlock.getCleanSuccessors(), block -> !isExitFromTry(codePlacement, block));
+	}
+
+	private static boolean canMoveBefore(InsnNode insn, List<InsnNode> finallyInsns) {
+		if (insn.getType() == InsnType.RETURN) {
+			return true;
+		}
+		RegisterArg result = insn.getResult();
+		return insn.canReorder()
+				&& (result == null || !ListUtils.anyMatch(finallyInsns, finallyInsn -> usesRegister(finallyInsn, result.getRegNum())));
+	}
+
+	private static boolean usesRegister(InsnNode insn, int regNum) {
+		List<RegisterArg> regArgs = new ArrayList<>();
+		insn.getRegisterArgs(regArgs);
+		return ListUtils.anyMatch(regArgs, arg -> arg.getRegNum() == regNum);
+	}
+
+	private static boolean isExitFromTry(TryCodePlacement codePlacement, BlockNode block) {
+		return codePlacement.isShared(block)
+				|| codePlacement.isAfterTry(block)
+				|| !ListUtils.anyMatch(block.getInstructions(), insn -> insn.getType() != InsnType.RETURN)
+						&& !ListUtils.anyMatch(block.getCleanSuccessors(), next -> !isExitFromTry(codePlacement, next));
+	}
+
+	/**
+	 * Check if the code after the finally clause uses a value calculated in the duplicated finally body
+	 */
+	private static boolean isResultUsedOutside(TraverserActivePathState state, List<Pair<InsnNode>> matches) {
+		Set<InsnNode> finallyInsns = new HashSet<>();
+		Stream.concat(state.getMatchedInsns().stream(), matches.stream()).forEach(match -> {
+			finallyInsns.add(match.getFirst());
+			finallyInsns.add(match.getSecond());
+		});
+		return ListUtils.anyMatch(matches, match -> isUsedOutside(match.getSecond().getResult(), finallyInsns));
+	}
+
+	private static boolean isUsedOutside(@Nullable RegisterArg result, Set<InsnNode> insns) {
+		if (result == null) {
+			return false;
+		}
+		for (RegisterArg use : result.getSVar().getUseList()) {
+			InsnNode useInsn = use.getParentInsn();
+			// PHI is not a real usage, check where its result is used
+			if (useInsn == null || (insns.add(useInsn)
+					&& (useInsn.getType() != InsnType.PHI || isUsedOutside(useInsn.getResult(), insns)))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private boolean eitherStateAllowsBlockSkip(TraverserState finallyState, TraverserState candidateState) {

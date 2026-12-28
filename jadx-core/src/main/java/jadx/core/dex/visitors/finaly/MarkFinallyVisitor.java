@@ -276,7 +276,6 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 	 */
 	private static boolean extractFinally(MethodNode mth, TryExtractInfo tryInfo) {
 		// Get all handlers from this and inner try blocks.
-		boolean hasInnerBlocks = !tryInfo.tryBlock.getInnerTryBlocks().isEmpty();
 		List<ExceptionHandler> handlers = getHandlersForTryCatch(tryInfo.tryBlock);
 		if (handlers.isEmpty()) {
 			return false;
@@ -330,14 +329,8 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			candidateBlock.add(AFlag.DONT_GENERATE);
 		}
 
-		// If any scope has been merged with the fallthrough case of the try catch, don't merge inner trys.
-		// Otherwise, merge inner trys.
-		boolean mergedFallthroughScope =
-				ListUtils.anyMatch(tryInfo.scopeGroups.getMergedScopes(), scopePair -> scopePair.getFirst().isNotHandlerExit());
-		boolean mergeInnerTryBlocks = hasInnerBlocks && !mergedFallthroughScope;
-
 		tryInfo.finallyHandler.setFinally(true);
-		if (mergeInnerTryBlocks) {
+		if (isMergeInnerTryBlocks(tryInfo)) {
 			List<TryCatchBlockAttr> innerTryBlocks = tryInfo.tryBlock.getInnerTryBlocks();
 			for (TryCatchBlockAttr innerTryBlock : innerTryBlocks) {
 				tryInfo.tryBlock.getHandlers().addAll(innerTryBlock.getHandlers());
@@ -348,6 +341,15 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			innerTryBlocks.clear();
 		}
 		return true;
+	}
+
+	/**
+	 * If any scope has been merged with the fallthrough case of the try catch, don't merge inner trys.
+	 * Otherwise, merge inner trys.
+	 */
+	private static boolean isMergeInnerTryBlocks(TryExtractInfo tryInfo) {
+		return !tryInfo.tryBlock.getInnerTryBlocks().isEmpty()
+				&& !ListUtils.anyMatch(tryInfo.scopeGroups.getMergedScopes(), scopePair -> scopePair.getFirst().isNotHandlerExit());
 	}
 
 	/**
@@ -378,6 +380,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		if (finallyScopeTerminus == null) {
 			return null;
 		}
+		TryCatchBlockAttr tryBlock = tryInfo.tryBlock;
+		TryCodePlacement codePlacement = new TryCodePlacement(tryBlock.getTopSplitter(),
+				isMergeInnerTryBlocks(tryInfo) ? tryBlock.getMergedHandlers() : tryBlock.getHandlers());
 		Map<InsnNode, List<InsnNode>> matchingInsns = new HashMap<>();
 		for (TryEdge edge : tryInfo.handlerScopes.keySet()) {
 			if (edge.isHandlerExit() && edge.getExceptionHandler() == tryInfo.finallyHandler) {
@@ -396,7 +401,8 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				throw new JadxRuntimeException("Expected to find fallthrough terminus for handler " + edge);
 			}
 			TraverserActivePathState comparatorState =
-					new TraverserActivePathState(mth, new SameInstructionsStrategyImpl(), finallyScopeTerminus,
+					new TraverserActivePathState(mth, codePlacement, new SameInstructionsStrategyImpl(),
+							finallyScopeTerminus,
 							scopeTerminus, allHandlerBlocks, handlerBlocks);
 			TraverserController controller = new TraverserController();
 			List<TraverserActivePathState> pathResults;

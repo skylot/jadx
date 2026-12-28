@@ -85,7 +85,7 @@ public class ProcessTryCatchRegions extends AbstractRegionVisitor {
 		// should be inside the try block.
 		for (IContainer cont : subBlocks) {
 			if (RegionUtils.hasPathThroughBlock(dominator, cont)) {
-				if (isHandlerPath(tb, cont)) {
+				if (isHandlerPath(tb.getHandlers(), cont)) {
 					// this block/region has a path from an exception handler so is after the end of the try block
 					continue;
 				}
@@ -117,8 +117,11 @@ public class ProcessTryCatchRegions extends AbstractRegionVisitor {
 		return true;
 	}
 
-	private static boolean isHandlerPath(TryCatchBlockAttr tb, IContainer container) {
-		for (ExceptionHandler h : tb.getHandlers()) {
+	/**
+	 * Check if container is placed after try/catch: it can be reached from an exception handler
+	 */
+	public static boolean isHandlerPath(List<ExceptionHandler> handlers, IContainer container) {
+		for (ExceptionHandler h : handlers) {
 			BlockNode handlerBlock = h.getHandlerBlock();
 			if (handlerBlock != null
 					&& !handlerBlock.contains(AFlag.REMOVE)

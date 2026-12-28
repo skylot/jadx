@@ -8,14 +8,17 @@ import org.jetbrains.annotations.Nullable;
 
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.MethodNode;
+import jadx.core.dex.visitors.finaly.TryCodePlacement;
 import jadx.core.utils.Pair;
 
 public final class TraverserGlobalCommonState {
 	private final MethodNode mth;
+	private final TryCodePlacement codePlacement;
 	private final Map<Pair<BlockNode>, List<TraverserActivePathState>> searchedStates;
 
-	public TraverserGlobalCommonState(MethodNode mth) {
+	public TraverserGlobalCommonState(MethodNode mth, TryCodePlacement codePlacement) {
 		this.mth = mth;
+		this.codePlacement = codePlacement;
 		this.searchedStates = new HashMap<>();
 	}
 
@@ -37,5 +40,9 @@ public final class TraverserGlobalCommonState {
 
 	public MethodNode getMethodNode() {
 		return mth;
+	}
+
+	public TryCodePlacement getCodePlacement() {
+		return codePlacement;
 	}
 }
