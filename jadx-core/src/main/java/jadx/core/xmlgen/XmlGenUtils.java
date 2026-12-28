@@ -3,6 +3,7 @@ package jadx.core.xmlgen;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.HashSet;
 import java.util.Locale;
@@ -92,19 +93,20 @@ public class XmlGenUtils {
 	}
 
 	public static String doubleToString(double value) {
-		if (Double.compare(value, Math.floor(value)) == 0
-				&& !Double.isInfinite(value)) {
-			return Integer.toString((int) value);
-		}
 		// remove trailing zeroes
 		NumberFormat f = NumberFormat.getInstance(Locale.ROOT);
+		f.setGroupingUsed(false);
 		f.setMaximumFractionDigits(4);
 		f.setMinimumIntegerDigits(1);
 		return f.format(value);
 	}
 
 	public static String floatToString(float value) {
-		return doubleToString(value);
+		String str = Float.toString(value);
+		if (!Float.isFinite(value)) {
+			return str;
+		}
+		return new BigDecimal(str).stripTrailingZeros().toPlainString();
 	}
 
 	public static String getAttrTypeAsString(int type) {
