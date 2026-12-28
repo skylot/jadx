@@ -86,6 +86,24 @@ public final class IfCondition extends AttrNode {
 		return new IfCondition(mode, Arrays.asList(a, b));
 	}
 
+	/**
+	 * Make a deep copy: changes in the copied condition will not affect the original one.
+	 */
+	public IfCondition copy() {
+		IfCondition copy;
+		if (mode == Mode.COMPARE) {
+			copy = new IfCondition(compare.copy());
+		} else {
+			List<IfCondition> argsCopy = new ArrayList<>(args.size());
+			for (IfCondition arg : args) {
+				argsCopy.add(arg.copy());
+			}
+			copy = new IfCondition(mode, argsCopy);
+		}
+		copy.copyAttributesFrom(this);
+		return copy;
+	}
+
 	public Mode getMode() {
 		return mode;
 	}

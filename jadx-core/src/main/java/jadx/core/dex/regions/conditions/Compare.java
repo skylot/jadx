@@ -34,6 +34,10 @@ public final class Compare {
 		return this;
 	}
 
+	public Compare copy() {
+		return new Compare(insn.copyWithoutResult());
+	}
+
 	public void normalize() {
 		insn.normalize();
 	}
