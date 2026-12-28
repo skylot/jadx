@@ -4,9 +4,8 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-    # upstream updates most dependencies by itself, propose only what it leaves behind
     cooldown:
-      default-days: 30
+      default-days: 7
     commit-message:
       prefix: "chore"
       include: "scope"
@@ -29,20 +28,17 @@ updates:
         versions: [ ">= 6" ]
       - dependency-name: "com.google.protobuf:protobuf-java"
         versions: [ ">= 4" ]
-      # updated by upstream
-      - dependency-name: "gradle-wrapper"
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
-    # these workflows are updated by upstream
+    # not used in this fork
     exclude-paths:
       - ".github/workflows/build-artifacts.yml"
-      - ".github/workflows/build-test.yml"
       - ".github/workflows/release.yml"
     cooldown:
-      default-days: 30
+      default-days: 7
     commit-message:
       prefix: "ci"
       include: "scope"
