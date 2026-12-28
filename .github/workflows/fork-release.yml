@@ -1,0 +1,53 @@
+name: Fork Release
+
+# publish files from 'Build Artifacts' as a release, so build steps stay the same as in upstream
+on:
+  workflow_run:
+    workflows: [ "Build Artifacts" ]
+    types: [ completed ]
+    branches: [ master ]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Download build artifacts
+        shell: bash
+        run: |
+          mkdir release
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[] | [.id, .name] | @tsv' > artifacts.tsv
+          while IFS=$'\t' read -r id name; do
+            echo "Download $name"
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > artifact.tmp
+            case "$name" in
+              *.zip) mv artifact.tmp "release/$name" ;;
+              *.msi) unzip -p artifact.tmp '*.msi' > "release/$name" ;;
+              *-mac-*) unzip -p artifact.tmp '*.dmg' > "release/$name.dmg" ;;
+              *) echo "Unknown artifact: $name"; exit 1 ;;
+            esac
+          done < artifacts.tsv
+          ls -l release
+
+      - name: Publish release
+        shell: bash
+        run: |
+          VERSION="$(sed -nE 's/^[0-9]+\tjadx-(r[0-9]+\.[0-9a-f]+)\.zip$/\1/p' artifacts.tsv | head -n 1)"
+          # macOS files are optional: runners are not always available
+          for file in "jadx-$VERSION.zip" "jadx-gui-$VERSION-win.zip" "jadx-gui-$VERSION-with-jre-win.zip" "jadx-gui-$VERSION.msi"; do
+            [ -s "release/$file" ] || { echo "Missing file: $file"; exit 1; }
+          done
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" release/* --clobber
+          else
+            gh release create "$VERSION" release/* --target "$HEAD_SHA" --title "$VERSION" --notes "Build of $HEAD_SHA"
+          fi
