@@ -2,7 +2,9 @@ package jadx.gui.ui.codearea;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -68,6 +70,7 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 
 	private final JNode textNode;
 	private final SmaliModel model;
+	private int pendingDebugPos = -1;
 
 	SmaliArea(ContentPanel contentPanel, JClass node, boolean showBytecode) {
 		super(contentPanel, node);
@@ -146,9 +149,17 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		return new LoadTask<>(
 				model::loadCode,
 				code -> {
+					// tab selection can queue a second load, breakpoints toggle if set again
+					if (isDisposed() || isLoaded()) {
+						return;
+					}
 					model.loadUI(code);
 					setCaretPosition(0);
 					setLoaded();
+					if (pendingDebugPos != -1) {
+						// scroll needs a layout updated for the new text
+						SwingUtilities.invokeLater(this::showPendingDebugPos);
+					}
 				});
 	}
 
@@ -177,7 +188,21 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 	}
 
 	public void scrollToDebugPos(int pos) {
+		pendingDebugPos = pos;
+		if (isLoaded()) {
+			showPendingDebugPos();
+		}
+	}
+
+	private void showPendingDebugPos() {
+		int pos = pendingDebugPos;
+		if (pos == -1 || isDisposed()) {
+			return;
+		}
+		pendingDebugPos = -1;
+		getFoldManager().ensureOffsetNotInClosedFold(pos);
 		model.togglePosHighlight(pos);
+		scrollToPos(pos);
 	}
 
 	@Override
@@ -197,6 +222,10 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		}
 
 		void togglePosHighlight(int pos) {
+		}
+
+		boolean isRunningLine(int line) {
+			return false;
 		}
 	}
 
@@ -224,6 +253,7 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		private KeyStroke bpShortcut;
 		private Gutter gutter;
 		private Object runningHighlightTag = null; // running line
+		private int runningLine = -1;
 		private final SmaliV2Style smaliV2Style = new SmaliV2Style();
 		private final Map<Integer, BreakpointLine> bpMap = new HashMap<>();
 		private final PropertyChangeListener schemeListener = evt -> {
@@ -318,13 +348,20 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		public void togglePosHighlight(int pos) {
 			if (runningHighlightTag != null) {
 				removeLineHighlight(runningHighlightTag);
+				runningLine = -1;
 			}
 			try {
 				int line = getLineOfOffset(pos);
 				runningHighlightTag = addLineHighlight(line, DEBUG_LINE_COLOR);
+				runningLine = line;
 			} catch (BadLocationException e) {
 				LOG.error("Failed to get line by offset: {}", pos, e);
 			}
+		}
+
+		@Override
+		boolean isRunningLine(int line) {
+			return line == runningLine;
 		}
 
 		private void setBreakpointDisabled(int pos) {
@@ -433,6 +470,14 @@ public final class SmaliArea extends AbstractCodeArea implements CodeAreaSyncerA
 		// IconRowHeader won't fire an event when people click on it for adding/removing icons,
 		// so our poor breakpoints won't be set if we don't hijack IconRowHeader.
 		return new RSyntaxTextAreaUI(this) {
+			@Override
+			protected void paintCurrentLineHighlight(Graphics g, Rectangle visibleRect) {
+				// caret line highlight is painted over the running line
+				if (!model.isRunningLine(getCaretLineNumber())) {
+					super.paintCurrentLineHighlight(g, visibleRect);
+				}
+			}
+
 			@Override
 			public EditorKit getEditorKit(JTextComponent tc) {
 				return new RSyntaxTextAreaEditorKit() {

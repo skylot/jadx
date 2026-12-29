@@ -221,13 +221,17 @@ public class TabbedPane implements ITabStatesListener, DockingListener {
 			selectTab(panel);
 		}
 		ClassCodeContentPanel codePane = (ClassCodeContentPanel) panel;
-		codePane.showSmaliPane();
-		SmaliArea smaliArea = (SmaliArea) codePane.getSmaliCodeArea();
 		if (debugMode) {
-			smaliArea.scrollToDebugPos(pos);
+			codePane.showBytecodePane();
+			SmaliArea bytecodeArea = codePane.getBytecodeArea();
+			bytecodeArea.scrollToDebugPos(pos);
+			bytecodeArea.requestFocus();
+		} else {
+			codePane.showSmaliPane();
+			AbstractCodeArea smaliArea = codePane.getSmaliCodeArea();
+			smaliArea.scrollToPos(pos);
+			smaliArea.requestFocus();
 		}
-		smaliArea.scrollToPos(pos);
-		smaliArea.requestFocus();
 	}
 
 	public @Nullable JumpPosition getCurrentPosition() {

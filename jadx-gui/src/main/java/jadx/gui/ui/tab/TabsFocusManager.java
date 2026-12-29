@@ -46,6 +46,7 @@ class TabsFocusManager implements FocusListener {
 		if (pane instanceof ClassCodeContentPanel) {
 			((ClassCodeContentPanel) pane).getCodeArea().addFocusListener(INSTANCE);
 			((ClassCodeContentPanel) pane).getSmaliCodeArea().addFocusListener(INSTANCE);
+			((ClassCodeContentPanel) pane).getBytecodeArea().addFocusListener(INSTANCE);
 			return;
 		}
 		if (pane instanceof AbstractCodeContentPanel) {
