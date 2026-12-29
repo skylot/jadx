@@ -64,10 +64,20 @@ public class StringUtils {
 			return;
 		}
 		if (isEscapeNeededForCodePoint(codePoint)) {
-			res.append("\\u").append(String.format("%04x", codePoint));
+			if (Character.isSupplementaryCodePoint(codePoint)) {
+				// unicode escape allows only 4 hex digits, use surrogate pair
+				appendUnicodeEscape(res, Character.highSurrogate(codePoint));
+				appendUnicodeEscape(res, Character.lowSurrogate(codePoint));
+			} else {
+				appendUnicodeEscape(res, (char) codePoint);
+			}
 		} else {
 			res.appendCodePoint(codePoint);
 		}
+	}
+
+	private static void appendUnicodeEscape(StringBuilder res, char ch) {
+		res.append("\\u").append(String.format("%04x", (int) ch));
 	}
 
 	private boolean isEscapeNeededForCodePoint(int codePoint) {
