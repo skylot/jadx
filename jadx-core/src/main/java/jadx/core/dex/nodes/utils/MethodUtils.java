@@ -1,7 +1,14 @@
 package jadx.core.dex.nodes.utils;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -20,6 +27,7 @@ import jadx.core.dex.nodes.ClassNode;
 import jadx.core.dex.nodes.IMethodDetails;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.utils.ListUtils;
 import jadx.core.utils.Utils;
 
 public class MethodUtils {
@@ -158,6 +166,64 @@ public class MethodUtils {
 			return null;
 		}
 		return Utils.getOne(overrideAttr.getBaseMethods());
+	}
+
+	/**
+	 * Collect all methods from override hierarchy and methods linked by a bridge.
+	 * Methods called only by a bridge are skipped: they don't add new usage places.
+	 *
+	 * @return empty set if there are no related methods, otherwise provided method is also included
+	 */
+	public SortedSet<MethodNode> collectRelatedMethods(MethodNode mth) {
+		SortedSet<MethodNode> result = new TreeSet<>();
+		// override attributes share the same set, and it can be big => process every set only once
+		Set<Set<MethodNode>> processedSets = Collections.newSetFromMap(new IdentityHashMap<>());
+		Deque<MethodNode> queue = new ArrayDeque<>();
+		result.add(mth);
+		queue.add(mth);
+		while (!queue.isEmpty()) {
+			MethodNode relatedMth = queue.remove();
+			for (MethodNode linkedMth : getBridgeLinkedMethods(relatedMth)) {
+				if (!isUsedOnlyByBridge(linkedMth) && result.add(linkedMth)) {
+					queue.add(linkedMth);
+				}
+			}
+			MethodOverrideAttr overrideAttr = relatedMth.get(AType.METHOD_OVERRIDE);
+			if (overrideAttr != null && processedSets.add(overrideAttr.getRelatedMthNodes())) {
+				for (MethodNode overrideMth : overrideAttr.getRelatedMthNodes()) {
+					if (result.add(overrideMth)) {
+						queue.add(overrideMth);
+					}
+				}
+			}
+		}
+		return result.size() == 1 ? Collections.emptySortedSet() : result;
+	}
+
+	/**
+	 * Methods called by a bridge method or, for other methods, all its bridges.
+	 * <br>
+	 * Bridge can be merged with the called method, but this is known only after decompilation
+	 * and not saved in code cache, so search using usage info.
+	 */
+	public List<MethodNode> getBridgeLinkedMethods(MethodNode mth) {
+		if (mth.getAccessFlags().isBridge()) {
+			return ListUtils.filter(mth.getUsed(), usedMth -> isBridgeFor(mth, usedMth));
+		}
+		return ListUtils.filter(mth.getUseIn(), useMth -> isBridgeFor(useMth, mth));
+	}
+
+	private static boolean isUsedOnlyByBridge(MethodNode mth) {
+		List<MethodNode> useIn = mth.getUseIn();
+		return !useIn.isEmpty() && ListUtils.allMatch(useIn, useMth -> isBridgeFor(useMth, mth));
+	}
+
+	private static boolean isBridgeFor(MethodNode bridgeMth, MethodNode mth) {
+		return bridgeMth != mth
+				&& bridgeMth.getAccessFlags().isBridge()
+				&& !mth.getAccessFlags().isStatic()
+				&& bridgeMth.getParentClass().equals(mth.getParentClass())
+				&& bridgeMth.getMethodInfo().getArgsCount() == mth.getMethodInfo().getArgsCount();
 	}
 
 	public ClassInfo getMethodOriginDeclClass(MethodNode mth) {
