@@ -62,7 +62,7 @@ jdwp = "io.github.skylot:jdwp:2.0.0"
 jetbrains-annotations = "org.jetbrains:annotations:26.1.0"
 # @pin from version 6 compiled with Java 17
 #noinspection UnusedVersionCatalogEntry
-junit = "org.junit.jupiter:junit-jupiter:5.14.4"
+junit = "org.junit.jupiter:junit-jupiter:5.14.5"
 kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 logback-classic = "ch.qos.logback:logback-classic:1.6.10"
 mapping-io = "net.fabricmc:mapping-io:0.9.2"
