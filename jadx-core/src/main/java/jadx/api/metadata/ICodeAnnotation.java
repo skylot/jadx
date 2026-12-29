@@ -11,7 +11,8 @@ public interface ICodeAnnotation {
 		VAR_REF,
 		DECLARATION,
 		OFFSET,
-		END // class or method body end
+		END, // class or method body end
+		CODE_LABEL_REF
 	}
 
 	AnnType getAnnType();

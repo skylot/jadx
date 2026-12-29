@@ -76,6 +76,10 @@ public class CodeLinkGenerator implements LinkGenerator {
 
 	@Nullable
 	private JumpPosition getJumpBySourceOffset(int sourceOffset) {
+		int labelPos = codeArea.getGotoTarget(sourceOffset);
+		if (labelPos >= 0) {
+			return new JumpPosition(jNode, labelPos);
+		}
 		final JumpPosition defPos = codeArea.getDefPosForNodeAtOffset(sourceOffset);
 		if (defPos == null) {
 			return null;

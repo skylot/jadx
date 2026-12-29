@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxDocument;
@@ -26,6 +27,7 @@ import jadx.api.JavaClass;
 import jadx.api.JavaNode;
 import jadx.api.metadata.ICodeAnnotation;
 import jadx.api.metadata.ICodeMetadata;
+import jadx.api.metadata.annotations.CodeLabelRef;
 import jadx.gui.JadxWrapper;
 import jadx.gui.jobs.IBackgroundTask;
 import jadx.gui.jobs.LoadTask;
@@ -98,9 +100,7 @@ public final class CodeArea extends AbstractCodeArea implements CodeAreaSyncerAb
 		addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				if (e.isControlDown() || jumpOnDoubleClick(e)) {
-					navToDecl(e.getPoint());
-				}
+				navigateOnClick(e);
 			}
 		});
 
@@ -126,12 +126,39 @@ public final class CodeArea extends AbstractCodeArea implements CodeAreaSyncerAb
 		return e.getClickCount() == 2 && getMainWindow().getSettings().isJumpOnDoubleClick();
 	}
 
-	private void navToDecl(Point point) {
-		int offs = viewToModel2D(point);
-		JNode node = getJNodeAtOffset(adjustOffsetForWordToken(offs));
-		if (node != null) {
-			contentPanel.getTabsController().codeJump(node);
+	private void navigateOnClick(MouseEvent event) {
+		boolean jumpToLabel = isCodeNode() && SwingUtilities.isLeftMouseButton(event)
+				&& event.getClickCount() == 1 && !event.isShiftDown();
+		boolean jumpToDeclaration = event.isControlDown() || jumpOnDoubleClick(event);
+		if (!jumpToLabel && !jumpToDeclaration) {
+			return;
 		}
+		int offset = adjustOffsetForWordToken(viewToModel2D(event.getPoint()));
+		if (jumpToLabel) {
+			int target = getGotoTarget(offset);
+			if (target >= 0) {
+				scrollToPos(target);
+				return;
+			}
+		}
+		if (jumpToDeclaration) {
+			JNode target = getJNodeAtOffset(offset);
+			if (target != null) {
+				contentPanel.getTabsController().codeJump(target);
+			}
+		}
+	}
+
+	int getGotoTarget(int sourceOffset) {
+		if (sourceOffset < 0) {
+			return -1;
+		}
+		ICodeAnnotation annotation = getCodeInfo().getCodeMetadata().getAt(sourceOffset);
+		if (!(annotation instanceof CodeLabelRef)) {
+			return -1;
+		}
+		int target = sourceOffset + ((CodeLabelRef) annotation).getRelativeOffset();
+		return target >= 0 && target < getDocument().getLength() ? target : -1;
 	}
 
 	@Override
