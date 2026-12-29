@@ -112,7 +112,11 @@ public class RegionUtils {
 			return null;
 		}
 		if (container instanceof IConditionRegion) {
-			return ListUtils.firstOrNull(((IConditionRegion) container).getConditionBlocks());
+			BlockNode conditionBlock = ListUtils.firstOrNull(((IConditionRegion) container).getConditionBlocks());
+			if (conditionBlock != null) {
+				return conditionBlock;
+			}
+			// endless loop has no condition, search in loop body
 		}
 		if (container instanceof TryCatchRegion) {
 			return getFirstBlockNode(((TryCatchRegion) container).getTryRegion());
