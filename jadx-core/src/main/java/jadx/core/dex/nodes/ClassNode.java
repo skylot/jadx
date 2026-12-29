@@ -38,6 +38,7 @@ import jadx.core.Consts;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.InlinedAttr;
+import jadx.core.dex.attributes.nodes.MethodOverrideAttr;
 import jadx.core.dex.attributes.nodes.NotificationAttrNode;
 import jadx.core.dex.info.AccessInfo;
 import jadx.core.dex.info.AccessInfo.AFType;
@@ -133,6 +134,7 @@ public class ClassNode extends NotificationAttrNode
 			ListConsumer<IFieldData, FieldNode> fieldsConsumer = new ListConsumer<>(fld -> FieldNode.build(this, fld));
 			ListConsumer<IMethodData, MethodNode> methodsConsumer = new ListConsumer<>(mth -> MethodNode.build(this, mth));
 			cls.visitFieldsAndMethods(fieldsConsumer, methodsConsumer);
+			List<MethodNode> prevMethods = this.methods;
 			this.fields = fieldsConsumer.getResult();
 			this.methods = methodsConsumer.getResult();
 			if (reloading) {
@@ -142,6 +144,9 @@ public class ClassNode extends NotificationAttrNode
 			processAttributes(this);
 			processSpecialClasses(this);
 			buildCache();
+			if (reloading) {
+				restoreOverrideAttrs(prevMethods);
+			}
 
 			// TODO: implement module attribute parsing
 			if (this.accessFlags.isModuleInfo()) {
@@ -158,6 +163,22 @@ public class ClassNode extends NotificationAttrNode
 			usageInfoData.applyForClass(this);
 		} else {
 			LOG.warn("Can't restore usage data for class: {}", this);
+		}
+	}
+
+	/**
+	 * Override attribute is added to a base method on processing of classes which override it,
+	 * so it will not be created again on reload of this class only.
+	 */
+	private void restoreOverrideAttrs(List<MethodNode> prevMethods) {
+		for (MethodNode prevMth : prevMethods) {
+			MethodOverrideAttr overrideAttr = prevMth.get(AType.METHOD_OVERRIDE);
+			if (overrideAttr != null && overrideAttr.getBaseMethods().contains(prevMth)) {
+				MethodNode mth = searchMethod(prevMth.getMethodInfo());
+				if (mth != null) {
+					mth.addAttr(overrideAttr);
+				}
+			}
 		}
 	}
 
