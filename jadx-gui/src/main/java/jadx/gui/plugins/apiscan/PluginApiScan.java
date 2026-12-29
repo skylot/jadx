@@ -73,10 +73,10 @@ public class PluginApiScan implements JadxPlugin {
 				return searchServiceFile(decompiler.getZipReader(), inputFile);
 			}
 			if (fileName.endsWith(".zip")) {
-				return searchInPluginZip(decompiler.getZipReader(), inputFile);
+				return searchInPluginZip(decompiler, inputFile);
 			}
-		} catch (IOException e) {
-			LOG.warn("Failed to load input file: {}", inputFile, e);
+		} catch (Exception e) {
+			LOG.warn("Plugin scan skipped for file: {}", inputFile, e);
 		}
 		return null;
 	}
@@ -91,7 +91,10 @@ public class PluginApiScan implements JadxPlugin {
 	/**
 	 * Plugin zip is unpacked on install and only jars from its root are loaded
 	 */
-	private static @Nullable List<String> searchInPluginZip(ZipReader zipReader, File zipFile) throws IOException {
+	private static @Nullable List<String> searchInPluginZip(JadxDecompiler decompiler, File zipFile) throws IOException {
+		ZipReader zipReader = decompiler.getZipReader();
+		// temp dir is removed when the previous project is closed
+		Path tempDir = Files.createDirectories(decompiler.getArgs().getFilesGetter().getTempDir());
 		List<String> entryClasses = null;
 		try (ZipContent zip = zipReader.open(zipFile)) {
 			for (IZipEntry entry : zip.getEntries()) {
@@ -99,7 +102,7 @@ public class PluginApiScan implements JadxPlugin {
 				if (name.indexOf('/') != -1 || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
 					continue;
 				}
-				Path jar = FileUtils.createTempFile(".jar");
+				Path jar = Files.createTempFile(tempDir, FileUtils.JADX_TMP_PREFIX, ".jar");
 				try {
 					try (InputStream in = entry.getInputStream()) {
 						Files.copy(in, jar, StandardCopyOption.REPLACE_EXISTING);
@@ -111,6 +114,8 @@ public class PluginApiScan implements JadxPlugin {
 						}
 						entryClasses.addAll(classes);
 					}
+				} catch (Exception e) {
+					LOG.warn("Plugin scan skipped for jar in zip: {}", name, e);
 				} finally {
 					Files.deleteIfExists(jar);
 				}

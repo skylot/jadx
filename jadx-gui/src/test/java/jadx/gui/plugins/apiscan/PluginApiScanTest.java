@@ -1,5 +1,8 @@
 package jadx.gui.plugins.apiscan;
 
+import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -155,6 +158,74 @@ class PluginApiScanTest {
 			assertThat(result.getUsages())
 					.extracting(ApiUsage::getApi)
 					.contains("java.lang.Runtime.exec", "java.lang.System.exit");
+		}
+	}
+
+	@Test
+	void scanPluginZipAfterClose() throws Exception {
+		JadxArgs args = buildZipArgs("evil-plugin.jar");
+		File zip = args.getInputFiles().get(0);
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			jadx.load();
+		}
+		// temp files are removed on close
+		JadxArgs reopenArgs = new JadxArgs();
+		reopenArgs.setInputFile(zip);
+		try (JadxDecompiler jadx = new JadxDecompiler(reopenArgs)) {
+			assertThat(PluginApiScan.register(jadx)).isNotNull();
+			jadx.load();
+		}
+	}
+
+	@Test
+	void openDamagedPluginZip() throws Exception {
+		// wrong uncompressed size
+		checkOpenDamaged(buildZipArgs("evil-plugin.jar"), 24, 1);
+	}
+
+	@Test
+	void openDamagedPluginJar() throws Exception {
+		// wrong entry offset
+		checkOpenDamaged(buildArgs(PLUGIN_SRC, true), 42, Integer.MAX_VALUE);
+	}
+
+	private static void checkOpenDamaged(JadxArgs args, int headerField, int value) throws Exception {
+		Path file = args.getInputFiles().get(0).toPath();
+		ByteBuffer buf = ByteBuffer.wrap(Files.readAllBytes(file)).order(ByteOrder.LITTLE_ENDIAN);
+		for (int pos = buf.getInt(buf.capacity() - 6); buf.getInt(pos) == 0x02014b50;) {
+			buf.putInt(pos + headerField, value);
+			pos += 46 + buf.getShort(pos + 28) + buf.getShort(pos + 30) + buf.getShort(pos + 32);
+		}
+		Files.write(file, buf.array());
+
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			assertThat(PluginApiScan.register(jadx)).isNull();
+			jadx.load();
+		}
+	}
+
+	@Test
+	void scanPluginZipWithBrokenJars() throws Exception {
+		Path jar = buildJar(PLUGIN_SRC, true);
+		Path zip = tempDir.resolve("evil-plugin.zip");
+		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+			out.putNextEntry(new ZipEntry("a.jar"));
+			out.write("not a jar".getBytes(StandardCharsets.UTF_8));
+			out.putNextEntry(new ZipEntry("evil-plugin.jar"));
+			out.write(Files.readAllBytes(jar));
+			out.putNextEntry(new ZipEntry("z.jar"));
+			out.closeEntry();
+		}
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(zip.toFile());
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
+			jadx.load();
+			assertThat(apiScan.getResult()).isNotNull();
+			assertThat(apiScan.getResult().getUsages())
+					.extracting(ApiUsage::getApi)
+					.contains("java.lang.Runtime.exec");
 		}
 	}
 
