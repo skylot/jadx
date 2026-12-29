@@ -6,8 +6,6 @@ import java.util.stream.Collectors;
 
 import jadx.api.metadata.ICodeAnnotation;
 import jadx.api.metadata.ICodeNodeRef;
-import jadx.core.dex.attributes.AType;
-import jadx.core.dex.attributes.nodes.MethodOverrideAttr;
 import jadx.core.dex.info.AccessInfo;
 import jadx.core.dex.info.MethodInfo;
 import jadx.core.dex.instructions.args.ArgType;
@@ -87,13 +85,13 @@ public final class JavaMethod implements JavaNode {
 		return mth.callsSelf();
 	}
 
+	/**
+	 * Methods from the same override hierarchy, including methods linked by a bridge.
+	 * Current method included, empty if there are no other methods.
+	 */
 	public List<JavaMethod> getOverrideRelatedMethods() {
-		MethodOverrideAttr ovrdAttr = mth.get(AType.METHOD_OVERRIDE);
-		if (ovrdAttr == null) {
-			return Collections.emptyList();
-		}
 		JadxDecompiler decompiler = getDeclaringClass().getRootDecompiler();
-		return ovrdAttr.getRelatedMthNodes()
+		return mth.root().getMethodUtils().collectRelatedMethods(mth)
 				.stream()
 				.map(decompiler::convertMethodNode)
 				.collect(Collectors.toList());
@@ -107,13 +105,28 @@ public final class JavaMethod implements JavaNode {
 		return mth.getMethodInfo().isClassInit();
 	}
 
+	/**
+	 * Method linked to the definition in generated code:
+	 * bridge method if this method was merged with it, otherwise same method.
+	 */
+	public JavaMethod getDefinitionMethod() {
+		MethodNode bridgeMth = mth.root().getMethodUtils().getMergedBridge(getCurrentNode());
+		if (bridgeMth == null) {
+			return this;
+		}
+		return getDeclaringClass().getRootDecompiler().convertMethodNode(bridgeMth);
+	}
+
 	@Override
 	public int getDefPos() {
+		MethodNode currentMth = getCurrentNode();
+		MethodNode bridgeMth = mth.root().getMethodUtils().getMergedBridge(currentMth);
+		return bridgeMth == null ? currentMth.getDefPosition() : bridgeMth.getDefPosition();
+	}
+
+	private MethodNode getCurrentNode() {
 		MethodNode currentMth = mth.getParentClass().searchMethod(mth.getMethodInfo());
-		if (currentMth != null) {
-			return currentMth.getDefPosition();
-		}
-		return mth.getDefPosition();
+		return currentMth == null ? mth : currentMth;
 	}
 
 	public String getCodeStr() {
@@ -122,7 +135,7 @@ public final class JavaMethod implements JavaNode {
 
 	@Override
 	public void removeAlias() {
-		this.mth.getMethodInfo().removeAlias();
+		getDefinitionMethod().getCurrentNode().removeAlias();
 	}
 
 	@Override

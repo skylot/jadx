@@ -100,7 +100,7 @@ public class JMethod extends JNode implements JRenameNode {
 		if (mth.isClassInit()) {
 			return false;
 		}
-		return !mth.getMethodNode().contains(AFlag.DONT_RENAME);
+		return !mth.getDefinitionMethod().getMethodNode().contains(AFlag.DONT_RENAME);
 	}
 
 	@Override
@@ -120,7 +120,8 @@ public class JMethod extends JNode implements JRenameNode {
 				renames.remove(new JadxCodeRename(JadxNodeRef.forMth(relatedMethod), ""));
 			}
 		}
-		return new JadxCodeRename(JadxNodeRef.forMth(mth), newName);
+		// name of a method merged with its bridge is taken from the bridge
+		return new JadxCodeRename(JadxNodeRef.forMth(mth.getDefinitionMethod()), newName);
 	}
 
 	@Override
