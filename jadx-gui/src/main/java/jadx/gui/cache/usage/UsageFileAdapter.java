@@ -56,10 +56,10 @@ public class UsageFileAdapter extends DataAdapterHelper {
 				FileUtils.deleteFileIfExists(usageFile);
 				return null;
 			}
-			String usageVersion = buildUsageVersion(inputs);
+			String usageVersion = buildUsageVersion(root, inputs);
 			String fileUsageVersion = in.readUTF();
 			if (!usageVersion.equals(fileUsageVersion)) {
-				LOG.debug("Found usage data from other inputs or jadx version");
+				LOG.debug("Found usage data from other inputs, options or jadx version");
 				FileUtils.deleteFileIfExists(usageFile);
 				return null;
 			}
@@ -80,17 +80,16 @@ public class UsageFileAdapter extends DataAdapterHelper {
 		}
 	}
 
-	public static synchronized void save(IUsageInfoData data, Path usageFile, List<File> inputs) {
+	public static synchronized void save(RootNode root, IUsageInfoData data, Path usageFile, List<File> inputs) {
 		long start = System.currentTimeMillis();
 		FileUtils.makeDirsForFile(usageFile);
-		String usageVersion = buildUsageVersion(inputs);
 		RawUsageData usageData = new RawUsageData();
 		data.visitUsageData(new CollectUsageData(usageData));
 		try (OutputStream fileOutput = Files.newOutputStream(usageFile, WRITE, CREATE, TRUNCATE_EXISTING);
 				DataOutputStream out = new DataOutputStream(new BufferedOutputStream(fileOutput))) {
 			out.write(JADX_USAGE_HEADER);
 			out.writeInt(USAGE_DATA_VERSION);
-			out.writeUTF(usageVersion);
+			out.writeUTF(buildUsageVersion(root, inputs));
 			writeData(out, usageData);
 		} catch (Exception e) {
 			LOG.error("Failed to save usage data file", e);
@@ -356,11 +355,13 @@ public class UsageFileAdapter extends DataAdapterHelper {
 		}
 	}
 
-	private static String buildUsageVersion(List<File> inputs) {
+	private static String buildUsageVersion(RootNode root, List<File> inputs) {
 		List<Path> paths = inputs.stream()
 				.filter(f -> !f.getName().endsWith(".jadx.kts"))
 				.map(File::toPath)
 				.collect(Collectors.toList());
-		return Jadx.getVersion() + ":" + FileUtils.buildInputsHash(paths);
+		return Jadx.getVersion()
+				+ ":" + root.getArgs().makeCodeArgsHash(root.getDecompiler())
+				+ ":" + FileUtils.buildInputsHash(paths);
 	}
 }

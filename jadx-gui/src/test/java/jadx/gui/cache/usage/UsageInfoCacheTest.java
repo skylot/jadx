@@ -10,14 +10,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import jadx.api.usage.IUsageInfoData;
 import jadx.core.Jadx;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.plugins.PluginContext;
+import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.files.FileUtils;
 import jadx.tests.api.IntegrationTest;
 
@@ -59,6 +63,39 @@ class UsageInfoCacheTest extends IntegrationTest {
 		changeSavedHash(hash -> hash.replace(Jadx.getVersion(), "1.0.0"));
 		assertThat(loadUsageData()).isNull();
 		assertThat(usageFile).doesNotExist();
+	}
+
+	@Test
+	public void ignoreDataFromOtherOptions() {
+		getArgs().setMoveInnerClasses(false);
+		assertThat(loadUsageData()).isNull();
+		assertThat(usageFile).doesNotExist();
+	}
+
+	@Test
+	public void ignoreDataFromOtherPluginOptions() {
+		getArgs().setPluginOptions(Collections.singletonMap("java-convert.d8-desugar", "yes"));
+		assertThat(loadUsageData()).isNull();
+		assertThat(usageFile).doesNotExist();
+	}
+
+	@Test
+	public void keepDataIfSaveFailed() {
+		IUsageInfoData data = getArgs().getUsageInfoCache().get(root);
+		getPluginContext().registerInputsHashSupplier(() -> {
+			throw new IllegalStateException("Test plugin error");
+		});
+		UsageInfoCache cache = new UsageInfoCache(tempDir, inputs);
+		cache.set(root, data);
+		assertThat(cache.get(root)).isSameAs(data);
+		assertThat(usageFile).doesNotExist();
+	}
+
+	private PluginContext getPluginContext() {
+		return root.getDecompiler().getPluginManager().getResolvedPlugins().stream()
+				.map(PluginRuntime::getPluginContext)
+				.filter(Objects::nonNull)
+				.findFirst().orElseThrow();
 	}
 
 	private Object loadUsageData() {

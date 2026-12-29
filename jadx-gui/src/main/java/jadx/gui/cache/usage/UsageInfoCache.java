@@ -44,7 +44,7 @@ public class UsageInfoCache implements IUsageInfoCache {
 	@Override
 	public void set(RootNode root, IUsageInfoData data) {
 		memCache.set(root, data);
-		UsageFileAdapter.save(data, usageFile, inputs);
+		UsageFileAdapter.save(root, data, usageFile, inputs);
 	}
 
 	@Override
