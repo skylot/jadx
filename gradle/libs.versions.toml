@@ -75,7 +75,7 @@ protobuf-java = "com.google.protobuf:protobuf-java:3.25.9"
 r8 = "com.android.tools:r8:9.6.3"
 raung-asm = { module = "io.github.skylot:raung-asm", version.ref = "raung" }
 raung-disasm = { module = "io.github.skylot:raung-disasm", version.ref = "raung" }
-rsta = "com.fifesoft:rsyntaxtextarea:4.1.0"
+rsta = "com.fifesoft:rsyntaxtextarea:4.2.0"
 rsta-autocomplete = "com.fifesoft:autocomplete:4.0.0"
 rxjava = "io.reactivex.rxjava3:rxjava:3.1.12"
 rxjava-swing = "com.github.akarnokd:rxjava3-swing:3.1.1"
