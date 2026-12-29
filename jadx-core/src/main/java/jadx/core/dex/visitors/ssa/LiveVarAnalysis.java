@@ -17,14 +17,16 @@ public class LiveVarAnalysis {
 	private static final Logger LOG = LoggerFactory.getLogger(LiveVarAnalysis.class);
 
 	private final MethodNode mth;
+	private final ThrowEdges throwEdges;
 
 	private BitSet[] uses;
 	private BitSet[] defs;
 	private BitSet[] liveIn;
 	private BitSet[] assignBlocks;
 
-	public LiveVarAnalysis(MethodNode mth) {
+	public LiveVarAnalysis(MethodNode mth, ThrowEdges throwEdges) {
 		this.mth = mth;
+		this.throwEdges = throwEdges;
 	}
 
 	public void runAnalysis() {
@@ -97,6 +99,9 @@ public class LiveVarAnalysis {
 				}
 				newIn.andNot(defs[blockId]);
 				newIn.or(uses[blockId]);
+				for (BlockNode handler : throwEdges.getHandlers(block)) {
+					newIn.or(liveInBlocks[handler.getId()]);
+				}
 				if (!prevIn.equals(newIn)) {
 					changed = true;
 					liveInBlocks[blockId] = newIn;

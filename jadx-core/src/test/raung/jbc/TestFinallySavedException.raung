@@ -1,0 +1,41 @@
+.version 50  # Java 6, no StackMapTable
+.class public super jbc/TestFinallySavedException
+
+# Common code for try-with-resources compiled by Eclipse:
+# handler stores exception directly into variable used by outer handler
+.method public static test(Ljava/lang/String;Ljava/lang/Runnable;)Ljava/lang/String;
+    .max stack 2
+    .max locals 4
+
+    aconst_null
+    astore 2
+  :try_start
+    aload 0
+    invokevirtual java/lang/String trim ()Ljava/lang/String;
+  :try_end
+    aload 1
+    ifnull :end
+    aload 1
+    invokeinterface java/lang/Runnable run ()V
+  :end
+    areturn
+
+  :handler
+    .catch all :try_start .. :try_end goto :handler
+    astore 2
+    aload 1
+    ifnull :rethrow
+    aload 1
+    invokeinterface java/lang/Runnable run ()V
+  :rethrow
+    aload 2
+    athrow
+
+  :outer_handler
+    .catch all :try_start .. :end goto :outer_handler
+    .catch all :handler .. :outer_handler goto :outer_handler
+    astore 3
+    aload 2
+    invokestatic java/lang/String valueOf (Ljava/lang/Object;)Ljava/lang/String;
+    areturn
+.end method

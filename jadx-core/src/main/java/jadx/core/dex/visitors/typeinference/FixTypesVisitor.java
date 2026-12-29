@@ -3,8 +3,10 @@ package jadx.core.dex.visitors.typeinference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -714,18 +716,27 @@ public final class FixTypesVisitor extends AbstractVisitor {
 	}
 
 	private int insertMovesForPhi(MethodNode mth, PhiInsn phiInsn, boolean apply) {
+		BlockNode phiBlock = BlockUtils.getBlockByInsn(mth, phiInsn);
+		boolean inHandler = phiBlock != null && phiBlock.contains(AType.EXC_HANDLER);
+		Map<SSAVar, SSAVar> handlerMoves = new HashMap<>();
 		int argsCount = phiInsn.getArgsCount();
 		int count = 0;
 		for (int argIndex = 0; argIndex < argsCount; argIndex++) {
 			RegisterArg reg = phiInsn.getArg(argIndex);
 			BlockNode startBlock = phiInsn.getBlockByArgIndex(argIndex);
-			BlockNode blockNode = checkBlockForInsnInsert(startBlock);
+			// exception can be thrown before the end of block => insert after assign
+			BlockNode blockNode = inHandler ? getAssignBlock(mth, reg) : checkBlockForInsnInsert(startBlock);
 			if (blockNode == null) {
 				mth.addDebugComment("Failed to insert an additional move for type inference into block " + startBlock);
 				return 0;
 			}
 			boolean add = true;
 			SSAVar var = reg.getSVar();
+			SSAVar movedVar = handlerMoves.get(var);
+			if (movedVar != null) {
+				phiInsn.replaceArg(reg, reg.duplicate(reg.getRegNum(), movedVar));
+				continue;
+			}
 			InsnNode assignInsn = var.getAssign().getAssignInsn();
 			if (assignInsn != null) {
 				InsnType assignType = assignInsn.getType();
@@ -737,14 +748,38 @@ public final class FixTypesVisitor extends AbstractVisitor {
 			if (add) {
 				count++;
 				if (apply) {
-					insertMove(mth, blockNode, phiInsn, reg);
+					SSAVar newVar = insertMove(mth, blockNode, phiInsn, reg, inHandler);
+					if (inHandler) {
+						handlerMoves.put(var, newVar);
+					}
 				}
 			}
 		}
 		return count;
 	}
 
-	private void insertMove(MethodNode mth, BlockNode blockNode, PhiInsn phiInsn, RegisterArg reg) {
+	private static @Nullable BlockNode getAssignBlock(MethodNode mth, RegisterArg reg) {
+		InsnNode assignInsn = reg.getSVar().getAssignInsn();
+		if (assignInsn == null) {
+			return mth.getEnterBlock(); // method argument
+		}
+		return BlockUtils.getBlockByInsn(mth, assignInsn);
+	}
+
+	private static int getIndexAfterAssign(BlockNode block, SSAVar var) {
+		List<InsnNode> insns = block.getInstructions();
+		int index = insns.indexOf(var.getAssignInsn()) + 1;
+		while (index < insns.size()) {
+			InsnType type = insns.get(index).getType();
+			if (type != InsnType.PHI && type != InsnType.MOVE_EXCEPTION) {
+				break;
+			}
+			index++;
+		}
+		return index;
+	}
+
+	private SSAVar insertMove(MethodNode mth, BlockNode blockNode, PhiInsn phiInsn, RegisterArg reg, boolean afterAssign) {
 		SSAVar var = reg.getSVar();
 		int regNum = reg.getRegNum();
 		RegisterArg resultArg = reg.duplicate(regNum, null);
@@ -755,9 +790,11 @@ public final class FixTypesVisitor extends AbstractVisitor {
 		moveInsn.setResult(resultArg);
 		moveInsn.addArg(arg);
 		moveInsn.add(AFlag.SYNTHETIC);
-		blockNode.getInstructions().add(moveInsn);
+		List<InsnNode> insns = blockNode.getInstructions();
+		insns.add(afterAssign ? getIndexAfterAssign(blockNode, var) : insns.size(), moveInsn);
 
 		phiInsn.replaceArg(reg, reg.duplicate(regNum, newSsaVar));
+		return newSsaVar;
 	}
 
 	@Nullable

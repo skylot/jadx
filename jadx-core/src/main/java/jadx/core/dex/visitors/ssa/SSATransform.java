@@ -49,14 +49,16 @@ public class SSATransform extends AbstractVisitor {
 		if (!mth.getSVars().isEmpty()) {
 			return;
 		}
-		LiveVarAnalysis la = new LiveVarAnalysis(mth);
+		ThrowEdges throwEdges = ThrowEdges.collect(mth);
+		LiveVarAnalysis la = new LiveVarAnalysis(mth, throwEdges);
 		la.runAnalysis();
 		int regsCount = mth.getRegsCount();
 		for (int i = 0; i < regsCount; i++) {
-			placePhi(mth, i, la);
+			placePhi(mth, i, la, throwEdges);
 		}
-		renameVariables(mth);
-		fixLastAssignInTry(mth);
+		renameVariables(mth, throwEdges);
+		throwEdges.addMissingPhiArgs();
+		fixLastAssignInTry(mth, throwEdges);
 		removeBlockerInsns(mth);
 		tryToFixUselessPhi(mth);
 		markThisArgs(mth.getThisArg());
@@ -64,7 +66,7 @@ public class SSATransform extends AbstractVisitor {
 		removeUnusedInvokeResults(mth);
 	}
 
-	private static void placePhi(MethodNode mth, int regNum, LiveVarAnalysis la) {
+	private static void placePhi(MethodNode mth, int regNum, LiveVarAnalysis la, ThrowEdges throwEdges) {
 		List<BlockNode> blocks = mth.getBasicBlocks();
 		int blocksCount = blocks.size();
 		BitSet hasPhi = new BitSet(blocksCount);
@@ -78,7 +80,7 @@ public class SSATransform extends AbstractVisitor {
 		}
 		while (!workList.isEmpty()) {
 			BlockNode block = workList.pop();
-			BitSet domFrontier = block.getDomFrontier();
+			BitSet domFrontier = throwEdges.getDomFrontier(block);
 			for (int id = domFrontier.nextSetBit(0); id >= 0; id = domFrontier.nextSetBit(id + 1)) {
 				if (!hasPhi.get(id) && la.isLive(id, regNum)) {
 					BlockNode df = blocks.get(id);
@@ -120,7 +122,7 @@ public class SSATransform extends AbstractVisitor {
 		return phiInsn;
 	}
 
-	private static void renameVariables(MethodNode mth) {
+	private static void renameVariables(MethodNode mth, ThrowEdges throwEdges) {
 		RenameState initState = RenameState.init(mth);
 		initPhiInEnterBlock(initState);
 
@@ -128,7 +130,7 @@ public class SSATransform extends AbstractVisitor {
 		stack.push(initState);
 		while (!stack.isEmpty()) {
 			RenameState state = stack.pop();
-			renameVarsInBlock(mth, state);
+			renameVarsInBlock(mth, state, throwEdges);
 			for (BlockNode dominated : state.getBlock().getDominatesOn()) {
 				stack.push(RenameState.copyFrom(state, dominated));
 			}
@@ -144,7 +146,7 @@ public class SSATransform extends AbstractVisitor {
 		}
 	}
 
-	private static void renameVarsInBlock(MethodNode mth, RenameState state) {
+	private static void renameVarsInBlock(MethodNode mth, RenameState state, ThrowEdges throwEdges) {
 		BlockNode block = state.getBlock();
 		for (InsnNode insn : block.getInstructions()) {
 			if (insn.getType() != InsnType.PHI) {
@@ -163,6 +165,7 @@ public class SSATransform extends AbstractVisitor {
 					var.use(reg);
 				}
 			}
+			throwEdges.saveVars(state, insn);
 			RegisterArg result = insn.getResult();
 			if (result != null) {
 				state.startVar(result);
@@ -193,26 +196,28 @@ public class SSATransform extends AbstractVisitor {
 	/**
 	 * Fix last try/catch assign instruction
 	 */
-	private static void fixLastAssignInTry(MethodNode mth) {
+	private static void fixLastAssignInTry(MethodNode mth, ThrowEdges throwEdges) {
 		for (BlockNode block : mth.getBasicBlocks()) {
 			PhiListAttr phiList = block.get(AType.PHI_LIST);
 			if (phiList != null) {
 				ExcHandlerAttr handlerAttr = block.get(AType.EXC_HANDLER);
 				if (handlerAttr != null) {
 					for (PhiInsn phi : phiList.getList()) {
-						fixPhiInTryCatch(mth, phi, handlerAttr);
+						fixPhiInTryCatch(mth, phi, handlerAttr, throwEdges);
 					}
 				}
 			}
 		}
 	}
 
-	private static void fixPhiInTryCatch(MethodNode mth, PhiInsn phi, ExcHandlerAttr handlerAttr) {
+	private static void fixPhiInTryCatch(MethodNode mth, PhiInsn phi, ExcHandlerAttr handlerAttr, ThrowEdges throwEdges) {
 		int argsCount = phi.getArgsCount();
 		int k = 0;
-		while (k < argsCount) {
+		while (k < argsCount && argsCount != 1) {
 			RegisterArg arg = phi.getArg(k);
-			if (shouldSkipInsnResult(mth, arg.getAssignInsn(), handlerAttr)) {
+			if (!throwEdges.isVarVisible(phi, arg.getSVar())
+					&& (shouldSkipInsnResult(mth, arg.getAssignInsn(), handlerAttr)
+							|| throwEdges.isTypeConflict(mth, phi, arg.getSVar()))) {
 				phi.removeArg(arg);
 				argsCount--;
 			} else {
