@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +45,7 @@ import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.files.FileUtils;
 import jadx.zip.IZipEntry;
 import jadx.zip.ZipContent;
+import jadx.zip.ZipReader;
 
 /**
  * Scan opened jadx plugin for dangerous API usage to help with plugin code review
@@ -53,10 +55,12 @@ public class PluginApiScan implements JadxPlugin {
 	private static final String PLUGIN_SERVICE_FILE = "META-INF/services/jadx.api.plugins.JadxPlugin";
 	private static final String PLUGIN_SERVICE_NAME = "jadx.api.plugins.jadxplugin"; // in lower case
 	private static final Pattern NOT_PRINTABLE_ASCII = Pattern.compile("[^!-~]");
-	private static final Pattern FILE_NAME_END = Pattern.compile("[. ]+$"); // removed by Windows
+	private static final Pattern FILE_NAME_END = Pattern.compile("(?<![. ])[. ]++$"); // removed by Windows
 	private static final Pattern CURRENT_DIR = Pattern.compile("(?:[a-z]:)?[.\\\\]*");
 
 	private final List<String> entryClasses;
+	private final ZipReader zipReader;
+	private volatile List<String> hiddenClasses = Collections.emptyList();
 	private @Nullable JadxGuiContextExt guiContextExt;
 	private volatile @Nullable ApiScanResult result;
 
@@ -65,7 +69,7 @@ public class PluginApiScan implements JadxPlugin {
 		if (entryClasses == null) {
 			return null;
 		}
-		PluginApiScan plugin = new PluginApiScan(entryClasses);
+		PluginApiScan plugin = new PluginApiScan(entryClasses, decompiler.getZipReader());
 		decompiler.registerPlugin(plugin);
 		return plugin;
 	}
@@ -187,7 +191,8 @@ public class PluginApiScan implements JadxPlugin {
 
 	private static @Nullable List<String> searchInFile(IZipEntry entry, Path tempDir) throws IOException {
 		try (InputStream in = entry.getInputStream()) {
-			if (!containsServiceFileName(in)) {
+			// file names in jar are not compressed, so other files can be skipped without unpacking
+			if (!contains(in, PLUGIN_SERVICE_FILE.getBytes(StandardCharsets.US_ASCII))) {
 				return null;
 			}
 		}
@@ -206,23 +211,21 @@ public class PluginApiScan implements JadxPlugin {
 	}
 
 	/**
-	 * File names in jar are not compressed, so other files can be skipped without unpacking
+	 * First byte of the searched data must be unique in it
 	 */
-	private static boolean containsServiceFileName(InputStream in) throws IOException {
-		byte[] name = PLUGIN_SERVICE_FILE.getBytes(StandardCharsets.US_ASCII);
+	static boolean contains(InputStream in, byte[] data) throws IOException {
 		byte[] buf = new byte[32 * 1024];
 		int matched = 0;
 		int len;
 		while ((len = in.read(buf)) != -1) {
 			for (int i = 0; i < len; i++) {
-				if (buf[i] == name[matched]) {
+				if (buf[i] == data[matched]) {
 					matched++;
-					if (matched == name.length) {
+					if (matched == data.length) {
 						return true;
 					}
 				} else {
-					// first char is unique
-					matched = buf[i] == name[0] ? 1 : 0;
+					matched = buf[i] == data[0] ? 1 : 0;
 				}
 			}
 		}
@@ -255,8 +258,9 @@ public class PluginApiScan implements JadxPlugin {
 		return new ArrayList<>(classes);
 	}
 
-	private PluginApiScan(List<String> entryClasses) {
+	private PluginApiScan(List<String> entryClasses, ZipReader zipReader) {
 		this.entryClasses = entryClasses;
+		this.zipReader = zipReader;
 	}
 
 	@Override
@@ -286,12 +290,19 @@ public class PluginApiScan implements JadxPlugin {
 		return result;
 	}
 
+	/**
+	 * Code which java can load from this plugin, but it is not shown and not scanned
+	 */
+	public List<String> getHiddenClasses() {
+		return hiddenClasses;
+	}
+
 	private void showResults() {
 		ApiScanResult scanResult = result;
 		if (scanResult == null || guiContextExt == null) {
 			return;
 		}
-		ApiScanNode scanResultsNode = new ApiScanNode(guiContextExt, scanResult);
+		ApiScanNode scanResultsNode = new ApiScanNode(guiContextExt, scanResult, hiddenClasses);
 		IJadxTree tree = guiContextExt.getMainWindow().getTree();
 		tree.addNode(BaseTreeNodeEnum.ROOT, scanResultsNode);
 		tree.openTreeNodeContent(scanResultsNode);
@@ -307,6 +318,7 @@ public class PluginApiScan implements JadxPlugin {
 
 		@Override
 		public void init(RootNode root) {
+			hiddenClasses = HiddenClassSearch.search(root, zipReader, root.getArgs().getInputFiles().get(0));
 			result = new ApiScanner(root, entryClasses).scan();
 			showResults();
 		}

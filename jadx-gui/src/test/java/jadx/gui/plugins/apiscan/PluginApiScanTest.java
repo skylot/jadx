@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -38,9 +40,11 @@ import static jadx.gui.plugins.apiscan.ApiCategory.PROCESS;
 import static jadx.gui.plugins.apiscan.ApiCategory.REFLECTION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class PluginApiScanTest {
 	private static final String PLUGIN_SERVICE_FILE = "META-INF/services/jadx.api.plugins.JadxPlugin";
+	private static final String PLUGIN_CLASS_FILE = "evil/EvilPlugin.class";
 	private static final String EXEC_COMMENT = "Dangerous API: java.lang.Runtime.exec (Process execution)";
 
 	private static final List<String> PLUGIN_SRC = Arrays.asList(
@@ -69,6 +73,19 @@ class PluginApiScanTest {
 			"}");
 
 	/**
+	 * Dex file with empty class 'evil.EvilPlugin'
+	 */
+	private static final String SAFE_PLUGIN_DEX = ""
+			+ "ZGV4CjAzOADkXWAKUdaJFfSWMS7GboSNtV4baStYUYwsAgAAcAAAAHhWNBIAAAAAAAAAALABAAAFAAAAcAAAAAMAAACEAAAAAQAA"
+			+ "AJAAAAAAAAAAAAAAAAIAAACcAAAAAQAAAKwAAABgAQAAzAAAAOQAAADsAAAA/wAAABMBAAAWAQAAAQAAAAIAAAADAAAAAwAAAAIA"
+			+ "AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAABAAAAAQAAAAAAAAD/////AAAAAKUBAAAAAAAAAQABAAEAAAAAAAAABAAAAHAQAQAA"
+			+ "AA4ABjxpbml0PgARTGV2aWwvRXZpbFBsdWdpbjsAEkxqYXZhL2xhbmcvT2JqZWN0OwABVgCMAX5+RDh7ImJhY2tlbmQiOiJkZXgi"
+			+ "LCJjb21waWxhdGlvbi1tb2RlIjoicmVsZWFzZSIsImhhcy1jaGVja3N1bXMiOmZhbHNlLCJtaW4tYXBpIjoyNiwibWluLWFwaS1t"
+			+ "YWpvciI6MjYsIm1pbi1hcGktbWlub3IiOjAsInZlcnNpb24iOiI5LjYuMyJ9AAAAAQAAgYAEzAEACgAAAAAAAAABAAAAAAAAAAEA"
+			+ "AAAFAAAAcAAAAAIAAAADAAAAhAAAAAMAAAABAAAAkAAAAAUAAAACAAAAnAAAAAYAAAABAAAArAAAAAEgAAABAAAAzAAAAAIgAAAF"
+			+ "AAAA5AAAAAAgAAABAAAApQEAAAAQAAABAAAAsAEAAA==";
+
+	/**
 	 * Plugin can be found by implemented interface, class name from service file not needed
 	 */
 	private static final List<String> TYPED_PLUGIN_SRC = Arrays.asList(
@@ -79,6 +96,11 @@ class PluginApiScanTest {
 			"	}",
 			"}",
 			"abstract class Base implements jadx.api.plugins.JadxPlugin {",
+			"}");
+
+	private static final List<String> SAFE_PLUGIN_SRC = Arrays.asList(
+			"package evil;",
+			"public class EvilPlugin {",
 			"}");
 
 	private static final List<String> REACH_PLUGIN_SRC = Arrays.asList(
@@ -354,7 +376,8 @@ class PluginApiScanTest {
 				"class Pass implements jadx.api.plugins.JadxPlugin {}"), "Base");
 		byte[] pass = Files.readAllBytes(tempDir.resolve("classes/evil/Pass.class"));
 		byte[] safeJar = Files.readAllBytes(buildZip("evil/Base.class", base, "evil/Pass.class", pass));
-		checkScanned(buildZip("z.jar", safeJar, "jadx.api.plugins.JadxPlugin.jar", jar));
+		checkScanned(buildZip("z.jar", safeJar, "jadx.api.plugins.JadxPlugin.jar", jar),
+				"jadx.api.plugins.JadxPlugin.jar: evil/Base.class");
 	}
 
 	@Test
@@ -366,7 +389,20 @@ class PluginApiScanTest {
 		byte[] pass = Files.readAllBytes(tempDir.resolve("classes/evil/Pass.class"));
 		byte[] safeJar = Files.readAllBytes(buildZip("evil/Base.class", safeBase, "evil/Pass.class", pass));
 		checkScanned(buildZip("z.jar", safeJar, "a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Base.class", base,
-				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin.", new byte[0]));
+				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin.", new byte[0]),
+				"a.jar/evil/Base.class");
+	}
+
+	@Test
+	void openZipWithLongFileName() throws Exception {
+		String name = "jadx.api.plugins.JadxPlugin" + ".".repeat(60_000);
+		byte[] empty = new byte[0];
+		Path zip = buildZip("a.jar", empty, name + "a", empty, name + "b", empty, name + "c", empty, name + "d", empty, name + "e", empty);
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(zip.toFile());
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			assertTimeoutPreemptively(Duration.ofSeconds(5), () -> PluginApiScan.register(jadx));
+		}
 	}
 
 	@Test
@@ -451,7 +487,7 @@ class PluginApiScanTest {
 		checkScanned(jar);
 	}
 
-	private void checkScanned(Path file) {
+	private void checkScanned(Path file, String... expectedHidden) {
 		JadxArgs args = new JadxArgs();
 		args.setInputFile(file.toFile());
 		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
@@ -464,7 +500,229 @@ class PluginApiScanTest {
 					.filteredOn(result::isReachable)
 					.extracting(ApiUsage::getApi)
 					.contains("java.lang.Runtime.exec");
+			assertThat(apiScan.getHiddenClasses()).containsExactly(expectedHidden);
 		}
+	}
+
+	@Test
+	void findClassWithWrongLocalHeader() throws Exception {
+		checkHidden(buildZip("evil-plugin.jar", buildJarWithWrongSize(PLUGIN_CLASS_FILE)),
+				"evil-plugin.jar: " + PLUGIN_CLASS_FILE);
+	}
+
+	@Test
+	void findClassForOtherJavaVersion() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] safeCls = buildPluginClass(SAFE_PLUGIN_SRC);
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, safeCls,
+				"META-INF/versions/9/" + PLUGIN_CLASS_FILE, cls,
+				"META-INF/versions/9/module-info.class", buildModuleInfo(),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		checkHidden(buildZip("evil-plugin.jar", jar), "evil-plugin.jar: META-INF/versions/9/" + PLUGIN_CLASS_FILE);
+	}
+
+	@Test
+	void findClassWithModuleInfoName() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				"META-INF/versions/9/evil/module-info.class", cls,
+				"META-INF/versions/9/module-info.class", buildModuleInfo(),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		checkHidden(buildZip("evil-plugin.jar", jar), "evil-plugin.jar: META-INF/versions/9/evil/module-info.class");
+
+		// module flag is ignored in classes for old java versions
+		byte[] oldClass = buildModuleInfo();
+		oldClass[7] = 52;
+		byte[] jarWithOldClass = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				"META-INF/versions/9/module-info.class", oldClass,
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		checkHidden(buildZip("evil-plugin.jar", jarWithOldClass), "evil-plugin.jar: META-INF/versions/9/module-info.class");
+	}
+
+	@Test
+	void findUnpackedClassInSkippedDirectory() throws Exception {
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		checkHidden(buildZip("evil-plugin.jar", jar, "META-INF/versions/" + PLUGIN_CLASS_FILE + ".", cls),
+				"META-INF/versions/" + PLUGIN_CLASS_FILE + ".");
+	}
+
+	@Test
+	void findClassAfterDamagedFile() throws Exception {
+		byte[] jar = Files.readAllBytes(buildZip(
+				"META-INF/INDEX.LIST", new byte[1],
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				"META-INF/versions/9/" + PLUGIN_CLASS_FILE, buildPluginClass(PLUGIN_SRC),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		ByteBuffer buf = ByteBuffer.wrap(jar).order(ByteOrder.LITTLE_ENDIAN);
+		int centralDir = buf.getInt(buf.capacity() - 6);
+		buf.putInt(centralDir + 42, buf.getInt(centralDir + 42) + 1); // wrong entry offset
+		checkHidden(buildZip("evil-plugin.jar", jar),
+				"evil-plugin.jar: META-INF/INDEX.LIST",
+				"evil-plugin.jar: META-INF/versions/9/" + PLUGIN_CLASS_FILE);
+	}
+
+	private byte[] buildModuleInfo() throws Exception {
+		return buildModuleInfo("evil");
+	}
+
+	private byte[] buildModuleInfo(String name) throws Exception {
+		Path src = tempDir.resolve("module/module-info.java");
+		Files.createDirectories(src.getParent());
+		Files.writeString(src, "module " + name + " {}");
+		assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", src.getParent().toString(), src.toString())).isZero();
+		return Files.readAllBytes(src.resolveSibling("module-info.class"));
+	}
+
+	@Test
+	void findClassReplacedByDex() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] dex = Base64.getDecoder().decode(SAFE_PLUGIN_DEX);
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		byte[] jar = Files.readAllBytes(buildZip(PLUGIN_CLASS_FILE, cls, PLUGIN_SERVICE_FILE, serviceFile));
+		checkHidden(buildZip("evil-plugin.jar", jar, "classes.dex", dex), "evil-plugin.jar: " + PLUGIN_CLASS_FILE);
+
+		byte[] jarWithDex = Files.readAllBytes(buildZip(PLUGIN_CLASS_FILE, cls, PLUGIN_SERVICE_FILE, serviceFile, "classes.dex", dex));
+		checkHidden(Files.write(tempDir.resolve("evil-plugin.jar"), jarWithDex), "evil-plugin.jar: " + PLUGIN_CLASS_FILE);
+	}
+
+	@Test
+	void findClassWithDirectoryName() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		byte[] jar = Files.readAllBytes(buildZip(PLUGIN_CLASS_FILE + "/", cls, PLUGIN_SERVICE_FILE, serviceFile));
+		checkHidden(buildZip("evil-plugin.jar", jar), "evil-plugin.jar: " + PLUGIN_CLASS_FILE + "/");
+	}
+
+	@Test
+	void findUnpackedClassWithOtherName() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		// short file name for Windows
+		checkHidden(buildZip("evil-plugin.jar", jar, "META-INF/versions/x/evil/EVILPL~1.CLA", cls),
+				"META-INF/versions/x/evil/EVILPL~1.CLA");
+	}
+
+	@Test
+	void findCodeNearPluginJar() throws Exception {
+		checkReferences("META-INF/MANIFEST.MF", "Class-Path: readme.txt missing.jar  evil-plugin.jar\n", "code from readme.txt");
+		checkReferences("META-INF/INDEX.LIST", "JarIndex-Version: 1.0\n\nevil-plugin.jar\nevil\n\nread me.jar\nevil\n",
+				"code from read me.jar");
+	}
+
+	@Test
+	void findCodeByChangedReference() throws Exception {
+		// part after '#' is ignored in urls
+		checkReferences("META-INF/MANIFEST.MF", "Class-Path: readme.txt#x\n", "code from readme.txt#x");
+		checkReferences("META-INF/MANIFEST.MF", "Class-Path: \u0001readme.txt\n", "code from readme.txt");
+		// same as in class names: java also search names with slash
+		checkReferences("META-INF/INDEX.LIST/", "evil-plugin.jar\nevil\n\nhttp://host/e.jar\nevil\n", "code from http://host/e.jar");
+		// bytes of one symbol on different lines
+		String text = new String("http://host/é.jar".getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+		String manifest = "Class-Path: " + text.substring(0, 13) + "\r\n " + text.substring(13) + "\r\n";
+		checkReferences("META-INF/MANIFEST.MF", manifest, "code from http://host/é.jar");
+	}
+
+	private void checkReferences(String fileName, String content, String expected) throws Exception {
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(PLUGIN_SRC),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8),
+				fileName, content.getBytes(StandardCharsets.ISO_8859_1)));
+		Path dir = Files.createDirectories(tempDir.resolve("single"));
+		for (String name : Arrays.asList("readme.txt", "read me.jar")) {
+			Files.writeString(dir.resolve(name), "");
+		}
+		checkHidden(Files.write(dir.resolve("evil-plugin.jar"), jar), "evil-plugin.jar: " + expected);
+	}
+
+	@Test
+	void skipModuleInfoFromSeveralJars() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(PLUGIN_SRC, true));
+		byte[] firstLib = Files.readAllBytes(buildZip("module-info.class", buildModuleInfo("first")));
+		byte[] secondLib = Files.readAllBytes(buildZip("module-info.class", buildModuleInfo("second")));
+		checkHidden(buildZip("evil-plugin.jar", jar, "first.jar", firstLib, "second.jar", secondLib));
+	}
+
+	@Test
+	void findTooBigClass() throws Exception {
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(PLUGIN_SRC),
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8),
+				"evil/Big.class", new byte[40 * 1024 * 1024]));
+		checkHidden(buildZip("evil-plugin.jar", jar), "evil-plugin.jar: evil/Big.class");
+	}
+
+	@Test
+	void showIncompleteCheckForConvertedCode() throws Exception {
+		String warning = "Check is incomplete: disable option 'Use dx/d8 to convert java bytecode' and reload";
+		Path jar = buildJar(PLUGIN_SRC, true);
+		checkHiddenWithDx(jar, warning);
+		// jars in zip are not converted and not shown
+		checkHiddenWithDx(buildZip("evil-plugin.jar", Files.readAllBytes(jar)), warning, "evil-plugin.jar: " + PLUGIN_CLASS_FILE);
+	}
+
+	private static void checkHiddenWithDx(Path file, String... expected) {
+		JadxArgs args = new JadxArgs();
+		args.setUseDxInput(true);
+		args.getPluginOptions().put("java-convert.mode", "D8"); // dx don't close input file
+		checkHidden(args, file, expected);
+	}
+
+	@Test
+	void findClassesWithSameName() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(PLUGIN_SRC, true));
+		byte[] sameJar = Files.readAllBytes(buildZip(PLUGIN_CLASS_FILE, buildPluginClass(PLUGIN_SRC)));
+		checkHidden(buildZip("b.jar", sameJar, "a.jar", jar));
+
+		byte[] safeJar = Files.readAllBytes(buildZip(PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC)));
+		checkHidden(buildZip("b.jar", safeJar, "a.jar", jar),
+				"a.jar: " + PLUGIN_CLASS_FILE);
+	}
+
+	@Test
+	void findCodeOutsideOfPluginFile() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		String manifest = "Manifest-Version: 1.0\r\n"
+				+ "Class-Path: lib/a.jar file://host/share/b.jar\r\n  ../c.jar //host/d.\r\n jar\r\n"
+				+ "Other: http://host/other\r\n";
+		String index = "JarIndex-Version: 1.0\n\nevil-plugin.jar\nevil\n\nhttp://host/e.jar\nevil/other\n";
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, cls,
+				PLUGIN_SERVICE_FILE, serviceFile,
+				"META-INF/MANIFEST.MF", manifest.getBytes(StandardCharsets.UTF_8),
+				"META-INF/INDEX.LIST", index.getBytes(StandardCharsets.UTF_8)));
+		checkHidden(buildZip("evil-plugin.jar", jar),
+				"evil-plugin.jar: code from ../c.jar",
+				"evil-plugin.jar: code from //host/d.jar",
+				"evil-plugin.jar: code from file://host/share/b.jar",
+				"evil-plugin.jar: code from http://host/e.jar");
+	}
+
+	private static void checkHidden(Path file, String... expected) {
+		checkHidden(new JadxArgs(), file, expected);
+	}
+
+	private static void checkHidden(JadxArgs args, Path file, String... expected) {
+		args.setInputFile(file.toFile());
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
+			jadx.load();
+			assertThat(apiScan.getHiddenClasses()).containsExactly(expected);
+		}
+	}
+
+	private byte[] buildPluginClass(List<String> src) throws Exception {
+		buildJar(src, true);
+		return Files.readAllBytes(tempDir.resolve("classes").resolve(PLUGIN_CLASS_FILE));
 	}
 
 	/**

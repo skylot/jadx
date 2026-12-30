@@ -31,9 +31,9 @@ public class ApiScanNode extends JadxTreeNode {
 	private final List<MethodNode> links = new ArrayList<>();
 	private final String html;
 
-	ApiScanNode(JadxGuiContextExt guiContextExt, ApiScanResult result) {
+	ApiScanNode(JadxGuiContextExt guiContextExt, ApiScanResult result, List<String> hiddenClasses) {
 		this.guiContextExt = guiContextExt;
-		this.html = buildHtml(result);
+		this.html = buildHtml(result, hiddenClasses);
 	}
 
 	@Override
@@ -62,7 +62,7 @@ public class ApiScanNode extends JadxTreeNode {
 		return true;
 	}
 
-	private String buildHtml(ApiScanResult result) {
+	private String buildHtml(ApiScanResult result, List<String> hiddenClasses) {
 		StringEscapeUtils.Builder builder = StringEscapeUtils.builder(StringEscapeUtils.ESCAPE_HTML4);
 		builder.append("<html><body>");
 		builder.append("<h1>Dangerous API usage</h1>");
@@ -70,6 +70,10 @@ public class ApiScanNode extends JadxTreeNode {
 		builder.append("Calls reachable from plugin entry classes are listed first,"
 				+ " but malicious code can be added into any class, so check other code too.<br>");
 		builder.append("This is a simple scan: it can miss calls hidden by reflection or obfuscation.</p>");
+		if (!hiddenClasses.isEmpty()) {
+			builder.append("<p><b>Warning: some code of this plugin is not shown in jadx and not scanned (")
+					.append(Integer.toString(hiddenClasses.size())).append("), see the list at the end.</b></p>");
+		}
 		List<ApiUsage> reachable = new ArrayList<>();
 		List<ApiUsage> other = new ArrayList<>();
 		for (ApiUsage usage : result.getUsages()) {
@@ -81,6 +85,13 @@ public class ApiScanNode extends JadxTreeNode {
 		}
 		addSection(builder, "Reachable from plugin entry", reachable);
 		addSection(builder, "Other code", other);
+		if (!hiddenClasses.isEmpty()) {
+			builder.append("<h2>Not shown in jadx</h2>");
+			builder.append("<p>Java can load these classes from plugin, check them with other tools:</p>");
+			builder.append("<ul>");
+			hiddenClasses.forEach(cls -> builder.append("<li>").escape(cls).append("</li>"));
+			builder.append("</ul>");
+		}
 		builder.append("</body></html>");
 		return builder.toString();
 	}
