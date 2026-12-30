@@ -4,17 +4,18 @@ import java.io.Closeable;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -868,16 +869,38 @@ public class JadxArgs implements Closeable {
 		return FileUtils.md5Sum(argStr);
 	}
 
+	/**
+	 * Copy of all args which can change code or resources, including args not used in the code hash.
+	 * Compare results to find changes made by a plugin.
+	 */
+	@ApiStatus.Internal
+	public List<Object> copyCodeArgs() {
+		return Arrays.asList(
+				makeCodeArgsHash(null),
+				new ArrayList<>(inputFiles),
+				usageInfoCache, codeWriterProvider, codeData, codeNewLineStr, codeIndentStr, outputFormat,
+				classFilter, includeDependencies, loadJadxClsSetFile,
+				userRenamesMappingsPath, userRenamesMappingsMode,
+				generatedRenamesMappingFile, generatedRenamesMappingFileMode,
+				aliasProvider, renameCondition,
+				skipResources, skipSources, skipXmlPrettyPrint, security, runDebugChecks,
+				new ArrayList<>(disabledPasses), new HashSet<>(disabledPlugins), new HashMap<>(pluginOptions));
+	}
+
 	private static String buildPluginsHash(@Nullable JadxDecompiler decompiler) {
 		if (decompiler == null) {
 			return "";
 		}
 		return decompiler.getPluginManager().getResolvedPlugins()
 				.stream()
-				.map(PluginRuntime::getPluginContext)
-				.filter(Objects::nonNull)
-				.map(PluginContext::getInputsHash)
+				.filter(PluginRuntime::canChangeCode)
+				.map(JadxArgs::buildPluginHash)
 				.collect(Collectors.joining(":"));
+	}
+
+	private static String buildPluginHash(PluginRuntime plugin) {
+		PluginContext context = plugin.getPluginContext();
+		return plugin.getPluginId() + '=' + (context != null ? context.getInputsHash() : "failed");
 	}
 
 	@Override

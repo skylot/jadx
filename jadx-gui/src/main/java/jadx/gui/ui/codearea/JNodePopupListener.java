@@ -21,6 +21,10 @@ public final class JNodePopupListener implements PopupMenuListener {
 		actions.add(action);
 	}
 
+	public void removeAction(JNodeAction action) {
+		actions.remove(action);
+	}
+
 	private void updateNode(JNode node) {
 		for (JNodeAction action : actions) {
 			action.changeNode(node);

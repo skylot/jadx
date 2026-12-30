@@ -93,6 +93,10 @@ public final class ResourcesLoader implements IResourcesLoader {
 		resTableParserProviders.add(resTableParserProvider);
 	}
 
+	int getExtensionsCount() {
+		return resContainerFactories.size() + resTableParserProviders.size();
+	}
+
 	public static <T> T decodeStream(ResourceFile rf, ResourceDecoder<T> decoder) throws JadxException {
 		try {
 			IZipEntry zipEntry = rf.getZipEntry();

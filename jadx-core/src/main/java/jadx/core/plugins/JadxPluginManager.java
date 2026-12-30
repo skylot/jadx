@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -35,9 +36,14 @@ public class JadxPluginManager {
 	private final JadxArgs jadxArgs;
 	private final Set<String> disabledPlugins;
 	private final JadxPluginsData pluginsData;
-	private final SortedSet<PluginRuntime> allPlugins = new TreeSet<>();
-	private final SortedSet<PluginRuntime> resolvedPlugins = new TreeSet<>();
+	private final SortedSet<PluginRuntime> allPlugins = new ConcurrentSkipListSet<>();
+	private final SortedSet<PluginRuntime> resolvedPlugins = new ConcurrentSkipListSet<>();
 	private final Map<String, String> provideSuggestions = new TreeMap<>();
+
+	/**
+	 * Args are not restored on passes reload, so changes can be found only on first init
+	 */
+	private final Set<String> argsChangedByPlugins = new HashSet<>();
 
 	private final List<Consumer<PluginRuntime>> addPluginListeners = new ArrayList<>();
 
@@ -251,11 +257,12 @@ public class JadxPluginManager {
 				if (pluginRuntime.getAppContext() == null) {
 					pluginRuntime.setAppContext(defAppContext);
 				}
-				pluginRuntime.init(new PluginContext(decompiler, pluginsData, pluginRuntime));
+				initPlugin(decompiler, pluginRuntime);
 			} catch (Exception e) {
 				LOG.error("Failed to init plugin: {}", pluginRuntime.getPluginId(), e);
 			}
 		}
+		markDependentPlugins(orderedPlugins);
 		for (PluginRuntime pluginRuntime : orderedPlugins) {
 			PluginContext context = pluginRuntime.getPluginContext();
 			if (context != null) {
@@ -263,6 +270,36 @@ public class JadxPluginManager {
 				if (options != null) {
 					verifyOptions(context, options);
 				}
+			}
+		}
+	}
+
+	private void initPlugin(JadxDecompiler decompiler, PluginRuntime pluginRuntime) {
+		PluginContext pluginContext = new PluginContext(decompiler, pluginsData, pluginRuntime);
+		// plugins can also use decompiler and args directly, so compare state instead of tracking context
+		// calls
+		int extensionsCount = decompiler.getExtensionsCount();
+		List<Object> codeArgs = decompiler.getArgs().copyCodeArgs();
+		pluginRuntime.init(pluginContext);
+		if (!decompiler.getArgs().copyCodeArgs().equals(codeArgs)) {
+			argsChangedByPlugins.add(pluginRuntime.getPluginId());
+		}
+		pluginRuntime.setCanChangeCode(pluginContext.canChangeCode()
+				|| decompiler.getExtensionsCount() != extensionsCount
+				|| argsChangedByPlugins.contains(pluginRuntime.getPluginId()));
+	}
+
+	/**
+	 * Plugins can also change code with help of plugins they depend on
+	 */
+	private static void markDependentPlugins(List<PluginRuntime> orderedPlugins) {
+		Set<String> codePlugins = new HashSet<>();
+		for (PluginRuntime plugin : orderedPlugins) {
+			if (!Collections.disjoint(codePlugins, collectRequiredPluginIds(plugin.getPluginInfo()))) {
+				plugin.setCanChangeCode(true);
+			}
+			if (plugin.canChangeCode()) {
+				codePlugins.add(plugin.getPluginId());
 			}
 		}
 	}

@@ -52,6 +52,28 @@ class JumpManagerTest {
 	}
 
 	@Test
+	public void testRemove() {
+		JumpPosition pos1 = makeJumpPos();
+		JumpPosition pos2 = makeJumpPos();
+		JumpPosition pos3 = makeJumpPos();
+		jm.addPosition(pos1);
+		jm.addPosition(pos2);
+		jm.addPosition(pos3);
+
+		jm.removeIf(pos -> pos == pos2);
+		assertThat(jm.getCurrent()).isSameAs(pos3);
+		assertThat(jm.getPrev()).isSameAs(pos1);
+
+		jm.removeIf(pos -> pos == pos1);
+		assertThat(jm.getCurrent()).isSameAs(pos3);
+
+		jm.removeIf(pos -> true);
+		assertThat(jm.size()).isZero();
+		assertThat(jm.getPrev()).isNull();
+		assertThat(jm.getNext()).isNull();
+	}
+
+	@Test
 	public void testNavigation() {
 		JumpPosition pos1 = makeJumpPos();
 		jm.addPosition(pos1);

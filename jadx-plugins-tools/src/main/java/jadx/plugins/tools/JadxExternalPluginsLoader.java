@@ -130,6 +130,7 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 		JadxPluginInfo info = plugin.getPluginInfo();
 		if (info != null) {
 			loadedClassLoaders.remove(info.getPluginId(), pluginClsLoader);
+			externalParentClassLoaders.remove(info.getPluginId(), pluginClsLoader);
 		}
 		Iterator<URLClassLoader> it = classLoaders.iterator();
 		while (it.hasNext()) {

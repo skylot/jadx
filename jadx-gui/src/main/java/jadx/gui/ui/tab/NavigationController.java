@@ -1,7 +1,10 @@
 package jadx.gui.ui.tab;
 
+import java.util.function.Predicate;
+
 import org.jetbrains.annotations.Nullable;
 
+import jadx.api.gui.tree.ITreeNode;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.JumpManager;
 import jadx.gui.utils.JumpPosition;
@@ -46,6 +49,10 @@ public class NavigationController implements ITabStatesListener {
 	@Override
 	public void onTabSmaliJump(TabBlueprint blueprint, int pos, boolean debugMode) {
 		// TODO: save smali jump
+	}
+
+	public void removeNodes(Predicate<ITreeNode> nodeFilter) {
+		jumps.removeIf(pos -> nodeFilter.test(pos.getNode()));
 	}
 
 	public void reset() {

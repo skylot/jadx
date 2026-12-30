@@ -131,7 +131,9 @@ public class JadxGuiAction extends ActionHandler implements IShortcutAction {
 			if (addedKeyStroke != null) {
 				UiUtils.removeKeyBinding(shortcutComponent, addedKeyStroke, id);
 			}
-			UiUtils.addKeyBinding(shortcutComponent, keyStroke, id, this::performAction);
+			if (keyStroke != null) {
+				UiUtils.addKeyBinding(shortcutComponent, keyStroke, id, this::performAction);
+			}
 			addedKeyStroke = keyStroke;
 		}
 	}

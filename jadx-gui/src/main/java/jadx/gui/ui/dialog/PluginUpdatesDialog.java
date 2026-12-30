@@ -21,6 +21,7 @@ import javax.swing.table.AbstractTableModel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.gui.plugins.PluginChanges;
 import jadx.gui.plugins.review.PluginInstaller;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
@@ -117,16 +118,10 @@ public class PluginUpdatesDialog extends JDialog {
 				}
 			}
 			if (!updatedIds.isEmpty()) {
-				for (String id : updatedIds) {
-					mainWindow.getGuiPluginsManager().scheduleGlobalUnload(id);
-					mainWindow.getGuiPluginsManager().scheduleGlobalLoad(id);
+				if (onUpdatesApplied != null) {
+					SwingUtilities.invokeLater(onUpdatesApplied);
 				}
-				SwingUtilities.invokeLater(() -> {
-					if (onUpdatesApplied != null) {
-						onUpdatesApplied.run();
-					}
-					mainWindow.reopen();
-				});
+				new PluginChanges(mainWindow).added(updatedIds);
 			}
 		});
 	}

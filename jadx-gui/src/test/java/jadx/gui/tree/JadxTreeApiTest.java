@@ -82,6 +82,11 @@ class JadxTreeApiTest {
 			assertThat(jadxTree.getTreeRoot().childrenList())
 					.filteredOn(n -> n instanceof PluginTreeNode)
 					.containsExactly(preInit, replacement);
+
+			jadxTree.removeNodes(node -> node == replacement);
+			assertThat(jadxTree.getTreeRoot().childrenList())
+					.filteredOn(n -> n instanceof PluginTreeNode)
+					.containsExactly(preInit);
 		}
 	}
 

@@ -8,6 +8,7 @@ import java.awt.DisplayMode;
 import java.awt.Font;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.awt.dnd.DnDConstants;
 import java.awt.dnd.DropTarget;
 import java.awt.event.ActionEvent;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;
@@ -512,6 +514,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		}
 		UiUtils.bgRun(() -> {
 			closeAll();
+			guiPluginsManager.runScheduledGlobalChanges();
 			updateProject(new JadxProject(this));
 		});
 	}
@@ -623,6 +626,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 		saveAll();
 		UiUtils.bgRun(() -> {
 			closeAll();
+			guiPluginsManager.runScheduledGlobalChanges();
 			if (paths.size() == 1 && openSingleFile(paths.get(0), onFinish)) {
 				return;
 			}
@@ -797,6 +801,17 @@ public class MainWindow extends JFrame implements IMainWindow {
 				tabsController.codeJump(singleCls, true);
 				selectNodeInTree(singleCls);
 			}
+		});
+	}
+
+	/**
+	 * Remove matching nodes from tree, tabs and jumps history
+	 */
+	public void removeTreeNodes(Predicate<ITreeNode> nodeFilter) {
+		UiUtils.uiRunAndWait(() -> {
+			tabsController.closeTabs(nodeFilter);
+			navController.removeNodes(nodeFilter);
+			jadxTree.removeNodes(nodeFilter);
 		});
 	}
 
@@ -1549,6 +1564,26 @@ public class MainWindow extends JFrame implements IMainWindow {
 		}
 	}
 
+	/**
+	 * Show changes in loaded plugins if settings window is open
+	 */
+	public void refreshSettings() {
+		UiUtils.uiRun(() -> {
+			JadxSettingsWindow window = settingsWindow;
+			if (window != null) {
+				window.refreshPlugins();
+			}
+		});
+	}
+
+	/**
+	 * Settings window blocks main window while open
+	 */
+	public Window getActiveDialogParent() {
+		JadxSettingsWindow window = settingsWindow;
+		return window != null ? window : this;
+	}
+
 	public void loadSettings() {
 		// queue update to not interrupt current UI tasks
 		UiUtils.uiRun(this::updateUiSettings);
@@ -1682,6 +1717,10 @@ public class MainWindow extends JFrame implements IMainWindow {
 		this.loadListeners.add(loadListener);
 		// set initial value
 		loadListener.update(loaded);
+	}
+
+	public boolean isLoaded() {
+		return loaded;
 	}
 
 	public void notifyLoadListeners(boolean loaded) {

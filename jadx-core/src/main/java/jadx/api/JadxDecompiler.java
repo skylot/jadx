@@ -758,6 +758,17 @@ public final class JadxDecompiler implements Closeable {
 		return customResourcesLoaders;
 	}
 
+	/**
+	 * Count of added passes and loaders
+	 */
+	@ApiStatus.Internal
+	public int getExtensionsCount() {
+		return customPasses.values().stream().mapToInt(List::size).sum()
+				+ customCodeLoaders.size()
+				+ customResourcesLoaders.size()
+				+ resourcesLoader.getExtensionsCount();
+	}
+
 	public void addCustomPass(JadxPass pass) {
 		customPasses.computeIfAbsent(pass.getPassType(), l -> new ArrayList<>()).add(pass);
 	}

@@ -2,6 +2,7 @@ package jadx.gui.utils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -86,6 +87,17 @@ public class JumpManager {
 		}
 		currentPos = newPos;
 		return position;
+	}
+
+	public void removeIf(Predicate<JumpPosition> filter) {
+		for (int i = list.size() - 1; i >= 0; i--) {
+			if (filter.test(list.get(i))) {
+				list.remove(i);
+				if (i <= currentPos && currentPos > 0) {
+					currentPos--;
+				}
+			}
+		}
 	}
 
 	public void reset() {

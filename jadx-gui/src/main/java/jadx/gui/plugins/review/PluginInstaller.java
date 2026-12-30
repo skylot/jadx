@@ -2,6 +2,7 @@ package jadx.gui.plugins.review;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -16,11 +17,11 @@ import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Level;
 
-import jadx.api.plugins.events.types.ReloadProject;
 import jadx.commons.app.JadxCommonFiles;
 import jadx.core.utils.Utils;
 import jadx.core.utils.files.FileUtils;
 import jadx.gui.logs.LogOptions;
+import jadx.gui.plugins.PluginChanges;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
@@ -113,15 +114,15 @@ public class PluginInstaller {
 		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.installing"), () -> {
 			try {
 				List<JadxPluginMetadata> installed = installTask.call();
+				List<String> pluginIds = new ArrayList<>();
 				for (JadxPluginMetadata metadata : installed) {
 					LOG.info("Plugin installed: {}", metadata);
-					mainWindow.getGuiPluginsManager().scheduleGlobalUnload(metadata.getPluginId());
-					mainWindow.getGuiPluginsManager().scheduleGlobalLoad(metadata.getPluginId());
+					pluginIds.add(metadata.getPluginId());
 				}
 				if (onInstall != null) {
 					UiUtils.uiRunAndWait(onInstall);
 				}
-				mainWindow.events().send(ReloadProject.EVENT);
+				new PluginChanges(mainWindow).added(pluginIds);
 			} catch (PluginInstallCanceledException e) {
 				LOG.info("Plugin install canceled: {}", e.getMessage());
 			} catch (PluginNotCompatibleException e) {

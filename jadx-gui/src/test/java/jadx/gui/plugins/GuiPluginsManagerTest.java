@@ -340,6 +340,9 @@ public class GuiPluginsManagerTest {
 			JadxPlugin childPlugin = loaded.get(0);
 			assertThat(childPlugin.getClass().getClassLoader().getParent())
 					.isSameAs(globalPlugin.getClass().getClassLoader());
+
+			projectLoader.closeClassLoader(globalPlugin);
+			assertThat(projectLoader.loadPluginsFromPath(childJar)).isEmpty();
 		}
 	}
 

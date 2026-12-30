@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.ICodeCache;
 import jadx.api.ICodeInfo;
 import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
@@ -57,6 +58,7 @@ public class JadxWrapper {
 
 	private final MainWindow mainWindow;
 	private volatile @Nullable JadxDecompiler decompiler;
+	private volatile @Nullable ICodeCache codeCache;
 
 	public JadxWrapper(MainWindow mainWindow) {
 		this.mainWindow = mainWindow;
@@ -131,9 +133,10 @@ public class JadxWrapper {
 	 * To resolve this, register last 'prepare' pass for cache initialization.
 	 */
 	private void registerCodeCache(JadxDecompiler jadxDecompiler) {
+		codeCache = jadxDecompiler.getArgs().getCodeCache();
 		CodeCacheMode codeCacheMode = getSettings().getCodeCacheMode();
 		if (codeCacheMode == CodeCacheMode.MEMORY) {
-			jadxDecompiler.getArgs().setCodeCache(new InMemoryCodeCache());
+			setCodeCache(jadxDecompiler.getArgs(), new InMemoryCodeCache());
 			return;
 		}
 		jadxDecompiler.addCustomPass(new JadxPreparePass() {
@@ -146,14 +149,27 @@ public class JadxWrapper {
 			public void init(RootNode root) {
 				switch (getSettings().getCodeCacheMode()) {
 					case DISK_WITH_CACHE:
-						root.getArgs().setCodeCache(new CodeStringCache(buildBufferedDiskCache(root)));
+						setCodeCache(root.getArgs(), new CodeStringCache(buildBufferedDiskCache(root)));
 						break;
 					case DISK:
-						root.getArgs().setCodeCache(buildBufferedDiskCache(root));
+						setCodeCache(root.getArgs(), buildBufferedDiskCache(root));
 						break;
 				}
 			}
 		});
+	}
+
+	private void setCodeCache(JadxArgs jadxArgs, ICodeCache newCodeCache) {
+		jadxArgs.setCodeCache(newCodeCache);
+		codeCache = newCodeCache;
+	}
+
+	/**
+	 * Plugins can replace code cache in opened project
+	 */
+	public boolean isCodeCacheReplaced() {
+		JadxDecompiler jadx = decompiler;
+		return jadx != null && jadx.getArgs().getCodeCache() != codeCache;
 	}
 
 	private BufferCodeCache buildBufferedDiskCache(RootNode root) {

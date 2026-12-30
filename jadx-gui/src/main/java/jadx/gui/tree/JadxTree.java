@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -404,6 +405,20 @@ public class JadxTree implements IJadxTree {
 				insertCustomTreeNode(customTreeNode, true);
 			});
 		}
+	}
+
+	public void removeNodes(Predicate<ITreeNode> nodeFilter) {
+		List<CustomTreeNode> removed = new ArrayList<>();
+		synchronized (customTreeNodes) {
+			customTreeNodes.values().removeIf(customNode -> {
+				if (nodeFilter.test(customNode.getNode())) {
+					removed.add(customNode);
+					return true;
+				}
+				return false;
+			});
+		}
+		removed.forEach(this::removeCustomTreeNode);
 	}
 
 	private void removeCustomTreeNode(CustomTreeNode customTreeNode) {

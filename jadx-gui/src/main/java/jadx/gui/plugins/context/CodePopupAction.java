@@ -1,5 +1,8 @@
 package jadx.gui.plugins.context;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -11,12 +14,18 @@ import jadx.api.metadata.ICodeNodeRef;
 import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.action.JNodeAction;
 import jadx.gui.ui.codearea.CodeArea;
+import jadx.gui.ui.codearea.JNodePopupBuilder;
 
 public class CodePopupAction {
 	private final String name;
 	private final Function<ICodeNodeRef, Boolean> enabledCheck;
 	private final String keyBinding;
 	private final Consumer<ICodeNodeRef> action;
+
+	/**
+	 * Actions added to open code areas, changed only in UI thread
+	 */
+	private final Set<NodeAction> addedActions = Collections.newSetFromMap(new WeakHashMap<>());
 
 	public CodePopupAction(String name, Function<ICodeNodeRef, Boolean> enabled, String keyBinding, Consumer<ICodeNodeRef> action) {
 		this.name = name;
@@ -25,14 +34,25 @@ public class CodePopupAction {
 		this.action = action;
 	}
 
-	public JNodeAction buildAction(CodeArea codeArea) {
-		return new NodeAction(this, codeArea);
+	public void addTo(CodeArea codeArea, JNodePopupBuilder popup) {
+		NodeAction nodeAction = new NodeAction(this, codeArea, popup);
+		popup.add(nodeAction);
+		addedActions.add(nodeAction);
+	}
+
+	/**
+	 * Remove this action from already open code areas
+	 */
+	void removeFromPopups() {
+		addedActions.forEach(NodeAction::remove);
+		addedActions.clear();
 	}
 
 	private static class NodeAction extends JNodeAction {
 		private final CodePopupAction data;
+		private final JNodePopupBuilder popup;
 
-		public NodeAction(CodePopupAction data, CodeArea codeArea) {
+		public NodeAction(CodePopupAction data, CodeArea codeArea, JNodePopupBuilder popup) {
 			super(data.name, codeArea);
 			setName(data.name);
 			setShortcutComponent(codeArea);
@@ -44,6 +64,12 @@ public class CodePopupAction {
 				setKeyBinding(key);
 			}
 			this.data = data;
+			this.popup = popup;
+		}
+
+		private void remove() {
+			setKeyBinding(null);
+			popup.remove(this);
 		}
 
 		@Override

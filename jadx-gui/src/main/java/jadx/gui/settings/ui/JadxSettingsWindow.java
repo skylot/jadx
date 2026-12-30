@@ -17,8 +17,12 @@ import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -57,6 +61,8 @@ import jadx.api.args.UseSourceNameAsClassNameAlias;
 import jadx.api.plugins.events.JadxEvents;
 import jadx.api.plugins.events.types.ReloadSettingsWindow;
 import jadx.api.plugins.gui.ISettingsGroup;
+import jadx.core.plugins.PluginContext;
+import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.StringUtils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.gui.settings.JadxSettings;
@@ -91,6 +97,7 @@ public class JadxSettingsWindow extends JDialog {
 	private final transient JadxSettings settings;
 	private final transient String startSettings;
 	private transient String startSettingsHash;
+	private transient Map<String, String> startPluginsHash;
 	private final transient LangLocale prevLang;
 	private final transient Consumer<ReloadSettingsWindow> reloadListener;
 
@@ -103,7 +110,7 @@ public class JadxSettingsWindow extends JDialog {
 		this.mainWindow = mainWindow;
 		this.settings = settings;
 		this.startSettings = settings.getSettingsJsonString();
-		this.startSettingsHash = calcSettingsHash();
+		saveStartHashes();
 		this.prevLang = settings.getLangLocale();
 
 		initUI();
@@ -129,7 +136,15 @@ public class JadxSettingsWindow extends JDialog {
 
 	private void reloadUI() {
 		// project already reloaded with current settings and plugins
-		startSettingsHash = calcSettingsHash();
+		saveStartHashes();
+		refreshPlugins();
+	}
+
+	/**
+	 * Rebuild UI after changes in loaded plugins.
+	 * Project not reloaded, so changed settings still not applied.
+	 */
+	public void refreshPlugins() {
 		int[] selection = tree.getSelectionRows();
 		closeGroups(false);
 		getContentPane().removeAll();
@@ -836,7 +851,34 @@ public class JadxSettingsWindow extends JDialog {
 	}
 
 	private boolean shouldReload() {
-		return needReload || !startSettingsHash.equals(calcSettingsHash());
+		return needReload
+				|| !startSettingsHash.equals(calcSettingsHash())
+				|| isPluginsHashChanged();
+	}
+
+	private void saveStartHashes() {
+		startSettingsHash = calcSettingsHash();
+		startPluginsHash = calcPluginsHash();
+	}
+
+	/**
+	 * Check only loaded plugins, some can be already removed without project reload
+	 */
+	private boolean isPluginsHashChanged() {
+		return calcPluginsHash().entrySet().stream()
+				.anyMatch(e -> !e.getValue().equals(startPluginsHash.get(e.getKey())));
+	}
+
+	/**
+	 * Unlike code hash, includes options of plugins which can't change code
+	 */
+	private Map<String, String> calcPluginsHash() {
+		return mainWindow.getWrapper().getCurrentDecompiler()
+				.map(jadx -> jadx.getPluginManager().getResolvedPlugins().stream()
+						.map(PluginRuntime::getPluginContext)
+						.filter(Objects::nonNull)
+						.collect(Collectors.toMap(PluginContext::getPluginId, PluginContext::getInputsHash)))
+				.orElse(Collections.emptyMap());
 	}
 
 	@SuppressWarnings("resource")

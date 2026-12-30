@@ -1,6 +1,7 @@
 package jadx.gui.settings.ui.plugins;
 
 import java.awt.event.ItemEvent;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import jadx.api.plugins.events.types.ReloadProject;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.api.plugins.gui.JadxGuiContext;
 import jadx.api.plugins.options.JadxPluginOptions;
@@ -27,6 +27,7 @@ import jadx.api.plugins.options.OptionFlag;
 import jadx.api.plugins.options.OptionType;
 import jadx.core.plugins.AppContext;
 import jadx.core.plugins.PluginRuntime;
+import jadx.gui.plugins.PluginChanges;
 import jadx.gui.plugins.context.GuiPluginContext;
 import jadx.gui.plugins.review.InstallWarningDialog;
 import jadx.gui.settings.JadxProject;
@@ -66,10 +67,6 @@ public class PluginSettings {
 		new InstallPluginDialog(mainWindow, this).setVisible(true);
 	}
 
-	private void requestReload() {
-		mainWindow.events().send(ReloadProject.EVENT);
-	}
-
 	public void install(String locationId, @Nullable String name) {
 		new InstallWarningDialog(mainWindow, locationId, name).setVisible(true);
 	}
@@ -79,8 +76,7 @@ public class PluginSettings {
 			boolean success = JadxPluginsTools.getInstance().uninstall(pluginId);
 			if (success) {
 				LOG.info("Uninstall complete");
-				mainWindow.getGuiPluginsManager().scheduleGlobalUnload(pluginId);
-				requestReload();
+				new PluginChanges(mainWindow).removed(pluginId);
 			} else {
 				LOG.warn("Uninstall failed");
 			}
@@ -93,12 +89,11 @@ public class PluginSettings {
 				() -> {
 					JadxPluginsTools.getInstance().changeDisabledStatus(pluginId, disabled);
 					if (disabled) {
-						mainWindow.getGuiPluginsManager().scheduleGlobalUnload(pluginId);
+						new PluginChanges(mainWindow).removed(pluginId);
 					} else {
-						mainWindow.getGuiPluginsManager().scheduleGlobalLoad(pluginId);
+						new PluginChanges(mainWindow).added(Collections.singletonList(pluginId));
 					}
-				},
-				s -> requestReload());
+				});
 	}
 
 	private @Nullable ISettingsGroup addPluginGroup(PluginRuntime plugin) {

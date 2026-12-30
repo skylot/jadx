@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -146,9 +147,19 @@ class PluginSettingsGroup implements ISettingsGroup {
 		loadAvailablePlugins(listModel, nodes, installedSet);
 	}
 
-	private static void fillListModel(DefaultListModel<BasePluginListNode> listModel,
-			List<BasePluginListNode> nodes, List<AvailablePluginNode> available) {
+	private void fillListModel(DefaultListModel<BasePluginListNode> listModel,
+			List<BasePluginListNode> allNodes, List<AvailablePluginNode> available) {
+		Set<String> pendingPlugins = mainWindow.getGuiPluginsManager().getPendingPlugins();
+		Map<Boolean, List<BasePluginListNode>> nodesByPending = allNodes.stream()
+				.collect(Collectors.partitioningBy(n -> pendingPlugins.contains(n.getPluginId())));
+		List<BasePluginListNode> pendingNodes = nodesByPending.get(true);
+		List<BasePluginListNode> nodes = nodesByPending.get(false);
+
 		listModel.clear();
+		if (!pendingNodes.isEmpty()) {
+			listModel.addElement(new TitleNode(NLS.str("preferences.plugins.pending")));
+			pendingNodes.forEach(listModel::addElement);
+		}
 		listModel.addElement(new TitleNode("Installed"));
 		nodes.stream().filter(n -> n.getAction() == PluginAction.UNINSTALL).forEach(listModel::addElement);
 		listModel.addElement(new TitleNode("Available"));

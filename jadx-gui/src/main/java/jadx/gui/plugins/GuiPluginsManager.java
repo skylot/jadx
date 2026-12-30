@@ -20,6 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.JadxArgs;
+import jadx.api.JadxDecompiler;
 import jadx.api.gui.plugins.JadxGlobalGuiPlugin;
 import jadx.api.gui.plugins.JadxGuiContextExt;
 import jadx.api.plugins.JadxPlugin;
@@ -53,6 +54,11 @@ public class GuiPluginsManager {
 	private final JadxExternalPluginsLoader globalPluginsLoader;
 	private final Set<String> scheduledUnload = Collections.synchronizedSet(new LinkedHashSet<>());
 	private final Set<String> scheduledLoad = Collections.synchronizedSet(new LinkedHashSet<>());
+
+	/**
+	 * Changed plugins, project should be reloaded to apply these changes
+	 */
+	private final Set<String> pendingPlugins = Collections.synchronizedSet(new LinkedHashSet<>());
 
 	public GuiPluginsManager(MainWindow mainWindow) {
 		this(mainWindow, JadxPluginsTools.getInstance());
@@ -202,10 +208,108 @@ public class GuiPluginsManager {
 		scheduledLoad.add(pluginId);
 	}
 
-	public synchronized void runScheduledGlobalChanges() {
-		Set<String> unloadRequested = drainScheduled(scheduledUnload);
-		Set<String> loadRequested = drainScheduled(scheduledLoad);
+	public void addPendingPlugins(Collection<String> pluginIds) {
+		pendingPlugins.addAll(pluginIds);
+	}
 
+	public Set<String> getPendingPlugins() {
+		synchronized (pendingPlugins) {
+			return new HashSet<>(pendingPlugins);
+		}
+	}
+
+	/**
+	 * Unload plugin and plugins which depend on it from the opened project
+	 *
+	 * @return false if project reload is needed to remove plugin
+	 */
+	public synchronized boolean unloadFromProject(JadxDecompiler decompiler, String pluginId) {
+		JadxPluginManager projectPluginManager = decompiler.getPluginManager();
+		List<PluginRuntime> plugins = collectPluginsToUnload(projectPluginManager, pluginId);
+		if (!canUnloadFromProject(projectPluginManager, plugins)) {
+			return false;
+		}
+		for (PluginRuntime plugin : plugins) {
+			try {
+				plugin.unload();
+			} catch (Throwable e) {
+				LOG.warn("Failed to unload plugin: {}", plugin.getPluginId(), e);
+			}
+			projectPluginManager.unload(plugin.getPluginId());
+			guiPluginsContext.removeProjectPlugin(plugin);
+		}
+		removePluginNodes(plugins);
+		JadxPluginLoader pluginLoader = decompiler.getArgs().getPluginLoader();
+		if (pluginLoader instanceof GuiPluginsLoader) {
+			plugins.forEach(plugin -> ((GuiPluginsLoader) pluginLoader).removePlugin(plugin.getPluginInstance()));
+		}
+		scheduledUnload.remove(pluginId);
+		scheduledLoad.remove(pluginId);
+		pendingPlugins.remove(pluginId);
+		runGlobalChanges(new LinkedHashSet<>(Collections.singleton(pluginId)), new LinkedHashSet<>());
+		pluginsTools.deleteLeftoverFiles();
+		return true;
+	}
+
+	/**
+	 * Collect loaded plugins, dependent plugins first
+	 */
+	private static List<PluginRuntime> collectPluginsToUnload(JadxPluginManager pluginManager, String pluginId) {
+		Map<String, PluginRuntime> loadedPlugins = new HashMap<>();
+		Map<String, List<String>> loadedDeps = new HashMap<>();
+		for (PluginRuntime plugin : pluginManager.getAllPlugins()) {
+			loadedPlugins.put(plugin.getPluginId(), plugin);
+			loadedDeps.put(plugin.getPluginId(), collectRequiredIds(plugin.getPluginInfo()));
+		}
+		Set<String> ids = collectCascadeDependents(Collections.singleton(pluginId), loadedDeps);
+		List<String> ordered = sortPluginIdsByDependencies(ids, loadedDeps::get);
+		Collections.reverse(ordered);
+		return ordered.stream()
+				.map(loadedPlugins::get)
+				.filter(Objects::nonNull)
+				.collect(Collectors.toList());
+	}
+
+	private boolean canUnloadFromProject(JadxPluginManager pluginManager, List<PluginRuntime> plugins) {
+		// not resolved plugins are loaded, but never started
+		List<PluginRuntime> started = plugins.stream()
+				.filter(pluginManager.getResolvedPlugins()::contains)
+				.collect(Collectors.toList());
+		if (started.isEmpty()) {
+			return true;
+		}
+		if (mainWindow.getWrapper().isCodeCacheReplaced()) {
+			return false;
+		}
+		for (PluginRuntime plugin : started) {
+			if (!plugin.isInitialized() || plugin.canChangeCode() || guiPluginsContext.hasTreeInputs(plugin)) {
+				return false;
+			}
+		}
+		// plugin with same 'provides' value will be used instead and should be started
+		Set<String> provides = started.stream()
+				.map(plugin -> plugin.getPluginInfo().getProvides())
+				.collect(Collectors.toSet());
+		return pluginManager.getAllPlugins().stream()
+				.noneMatch(plugin -> !plugins.contains(plugin) && provides.contains(plugin.getPluginInfo().getProvides()));
+	}
+
+	private void removePluginNodes(List<PluginRuntime> plugins) {
+		Set<ClassLoader> classLoaders = plugins.stream()
+				.map(plugin -> plugin.getPluginInstance().getClass().getClassLoader())
+				.filter(classLoader -> classLoader != GuiPluginsManager.class.getClassLoader())
+				.collect(Collectors.toSet());
+		if (!classLoaders.isEmpty()) {
+			mainWindow.removeTreeNodes(node -> classLoaders.contains(node.getClass().getClassLoader()));
+		}
+	}
+
+	public synchronized void runScheduledGlobalChanges() {
+		pendingPlugins.clear();
+		runGlobalChanges(drainScheduled(scheduledUnload), drainScheduled(scheduledLoad));
+	}
+
+	private void runGlobalChanges(Set<String> unloadRequested, Set<String> loadRequested) {
 		boolean unloaded = false;
 		if (!unloadRequested.isEmpty()) {
 			Map<String, List<String>> loadedDeps = new HashMap<>();

@@ -1,6 +1,9 @@
 package jadx.gui.ui.codearea;
 
+import java.awt.Component;
+
 import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.event.PopupMenuListener;
 
@@ -36,6 +39,19 @@ public class JNodePopupBuilder {
 		}
 		menu.add(nodeAction);
 		popupListener.addActions(nodeAction);
+	}
+
+	public void remove(JNodeAction nodeAction) {
+		popupListener.removeAction(nodeAction);
+		for (Component item : menu.getComponents()) {
+			if (item instanceof JMenuItem && ((JMenuItem) item).getAction() == nodeAction) {
+				menu.remove(item);
+			}
+		}
+		int last = menu.getComponentCount() - 1;
+		if (last >= 0 && menu.getComponent(last) instanceof JPopupMenu.Separator) {
+			menu.remove(last);
+		}
 	}
 
 	public void add(JadxGuiAction action) {

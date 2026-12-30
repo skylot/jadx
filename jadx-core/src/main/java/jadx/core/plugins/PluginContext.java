@@ -27,6 +27,7 @@ import jadx.api.plugins.options.OptionDescription;
 import jadx.api.plugins.options.OptionFlag;
 import jadx.api.plugins.pass.JadxPass;
 import jadx.api.plugins.resources.IResourcesLoader;
+import jadx.core.plugins.events.PluginEvents;
 import jadx.core.plugins.files.JadxFilesData;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
@@ -37,14 +38,17 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 	private final JadxDecompiler decompiler;
 	private final PluginRuntime pluginRuntime;
 	private final JadxPluginsData pluginsData;
+	private final PluginEvents events;
 
 	private final List<JadxCodeInput> codeInputs = new ArrayList<>();
 	private @Nullable Supplier<String> inputsHashSupplier;
+	private boolean otherPluginsUsed;
 
 	PluginContext(JadxDecompiler decompiler, JadxPluginsData pluginsData, PluginRuntime pluginRuntime) {
 		this.decompiler = decompiler;
 		this.pluginsData = pluginsData;
 		this.pluginRuntime = pluginRuntime;
+		this.events = new PluginEvents(decompiler);
 	}
 
 	@Override
@@ -99,6 +103,10 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 		}
 	}
 
+	boolean canChangeCode() {
+		return !codeInputs.isEmpty() || inputsHashSupplier != null || otherPluginsUsed;
+	}
+
 	private String defaultOptionsHash() {
 		JadxPluginOptions options = pluginRuntime.getOptions();
 		if (options == null) {
@@ -116,7 +124,11 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 
 	@Override
 	public IJadxEvents events() {
-		return decompiler.events();
+		return events;
+	}
+
+	void removeListeners() {
+		events.removeAll();
 	}
 
 	@Override
@@ -152,6 +164,7 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 
 	@Override
 	public IJadxPlugins plugins() {
+		otherPluginsUsed = true;
 		return pluginsData;
 	}
 

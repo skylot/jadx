@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.jetbrains.annotations.Nullable;
@@ -220,6 +221,17 @@ public class TabsController {
 				closeTabForce(blueprint);
 			} else {
 				closeTabSoft(blueprint);
+			}
+		}
+	}
+
+	/**
+	 * Close all tabs with matching nodes, including pinned and bookmarked
+	 */
+	public void closeTabs(Predicate<ITreeNode> nodeFilter) {
+		for (TabBlueprint tab : getTabs()) {
+			if (nodeFilter.test(tab.getNode())) {
+				closeTabForce(tab);
 			}
 		}
 	}
