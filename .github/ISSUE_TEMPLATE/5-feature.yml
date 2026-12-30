@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest something new or an improvement
+title: '[feature] '
+labels:
+  - 'type: feature'
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: What would you like to do, and why is it not possible or too difficult now?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Suggested solution
+      description: How could it work? Other options you thought of are useful too.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of JADX
+      multiple: true
+      options:
+        - GUI
+        - Command line
+        - Decompiler
+        - Plugins or plugin API

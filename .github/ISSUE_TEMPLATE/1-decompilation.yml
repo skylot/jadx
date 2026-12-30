@@ -1,0 +1,56 @@
+name: Decompilation bug
+description: Wrong or missing code or resources, or an error while decompiling
+title: '[core] '
+labels:
+  - 'type: bug'
+  - 'area: core'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit**
+        - check the [Troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A)
+        - try the [latest release](https://github.com/mostafaNazari702/jadx/releases/latest), the bug may already be fixed
+        - search the [existing issues](https://github.com/mostafaNazari702/jadx/issues?q=is%3Aissue) by error message
+        - report security problems [privately](https://github.com/mostafaNazari702/jadx/security/policy), not here
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: What is wrong, and what did you expect instead?
+    validations:
+      required: true
+  - type: input
+    id: jadx-version
+    attributes:
+      label: JADX version
+      description: Shown by `jadx --version` and in the About window of jadx-gui.
+    validations:
+      required: true
+  - type: input
+    id: class-name
+    attributes:
+      label: Class or method
+      description: Full name of the class or method with the problem.
+      placeholder: com.example.Main.onCreate
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample file
+      description: |
+        Attach the file or add a link to it. Most decompilation bugs can't be fixed without one.
+        GitHub doesn't accept `.apk` files, so add `.zip` to the end of the file name. Use a link for files over 25 MB.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or stack trace
+      description: Paste it as it is, it will be formatted as code.
+      render: java
+  - type: dropdown
+    id: original-jadx
+    attributes:
+      label: Same problem in the original JADX?
+      description: Only if you have tried a release of skylot/jadx.
+      options:
+        - 'Yes'
+        - 'No'

@@ -1,0 +1,24 @@
+name: Documentation
+description: Something in the documentation is wrong, outdated, missing or unclear
+title: '[docs] '
+labels:
+  - 'area: documentation'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is for the documentation in this repository, like the README or the help text of the command line.
+        The wiki belongs to the [original project](https://github.com/skylot/jadx) and can't be changed here.
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: What is wrong or missing, and what should it say instead?
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Place
+      description: Link, file name or command.
+      placeholder: README.md, "Build from source"

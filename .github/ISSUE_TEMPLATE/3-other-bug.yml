@@ -1,0 +1,68 @@
+name: Other bug
+description: Bug in the command line, a plugin, the installation or the release files
+title: '[bug] '
+labels:
+  - 'type: bug'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit**
+        - check the [Troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A)
+        - try the [latest release](https://github.com/mostafaNazari702/jadx/releases/latest), the bug may already be fixed
+        - search the [existing issues](https://github.com/mostafaNazari702/jadx/issues?q=is%3Aissue) by error message
+        - report bugs in a plugin you installed to the author of that plugin first
+        - report security problems [privately](https://github.com/mostafaNazari702/jadx/security/policy), not here
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part of JADX
+      options:
+        - Command line
+        - Plugins
+        - Installation or release files
+        - Something else
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: |
+        What happens, what did you expect instead, and which steps lead to it?
+        Add the full command, the name and version of the plugin, or the name of the downloaded file.
+    validations:
+      required: true
+  - type: input
+    id: jadx-version
+    attributes:
+      label: JADX version
+      description: Shown by `jadx --version` and in the About window of jadx-gui.
+    validations:
+      required: true
+  - type: input
+    id: java-version
+    attributes:
+      label: Java version
+      description: Only needed if you installed Java yourself. Shown by `java -version`.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or stack trace
+      description: Paste it as it is, it will be formatted as code.
+      render: java
+  - type: dropdown
+    id: original-jadx
+    attributes:
+      label: Same problem in the original JADX?
+      description: Only if you have tried a release of skylot/jadx.
+      options:
+        - 'Yes'
+        - 'No'

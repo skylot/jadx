@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting Q&A
+    about: Known problems and workarounds, worth a look before you report a bug.
+    url: https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A
+  - name: Questions about using JADX
+    about: Discussions of the original project, for questions that are not about this fork.
+    url: https://github.com/skylot/jadx/discussions

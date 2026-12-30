@@ -1,0 +1,57 @@
+name: GUI bug
+description: Something in jadx-gui doesn't work or looks wrong
+title: '[gui] '
+labels:
+  - 'type: bug'
+  - 'area: gui'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit**
+        - check the [Troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A)
+        - try the [latest release](https://github.com/mostafaNazari702/jadx/releases/latest), the bug may already be fixed
+        - search the [existing issues](https://github.com/mostafaNazari702/jadx/issues?q=is%3Aissue) by error message
+        - report security problems [privately](https://github.com/mostafaNazari702/jadx/security/policy), not here
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: What happens, what did you expect instead, and which steps lead to it? Screenshots are welcome.
+    validations:
+      required: true
+  - type: input
+    id: jadx-version
+    attributes:
+      label: JADX version
+      description: Shown in the About window (Help menu, on macOS in the app menu).
+    validations:
+      required: true
+  - type: input
+    id: java-version
+    attributes:
+      label: Java version
+      description: Only needed if you installed Java yourself. Shown in the About window too.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or stack trace
+      description: See Help > Log Viewer. Paste it as it is, it will be formatted as code.
+      render: java
+  - type: dropdown
+    id: original-jadx
+    attributes:
+      label: Same problem in the original JADX?
+      description: Only if you have tried a release of skylot/jadx.
+      options:
+        - 'Yes'
+        - 'No'

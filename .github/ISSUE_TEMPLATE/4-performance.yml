@@ -1,0 +1,58 @@
+name: Performance problem
+description: JADX is slow, freezes or uses too much memory
+title: '[performance] '
+labels:
+  - 'type: performance'
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit**
+        - check the [Troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A), it also covers memory problems
+        - try the [latest release](https://github.com/mostafaNazari702/jadx/releases/latest), the problem may already be fixed
+  - type: textarea
+    id: details
+    attributes:
+      label: Description
+      description: What is slow or needs too much memory, and which steps lead to it?
+    validations:
+      required: true
+  - type: input
+    id: jadx-version
+    attributes:
+      label: JADX version
+      description: Shown by `jadx --version` and in the About window of jadx-gui.
+    validations:
+      required: true
+  - type: textarea
+    id: numbers
+    attributes:
+      label: Numbers
+      description: Rough values are fine. If an older version was faster, add its version number.
+      placeholder: |
+        Time:
+        Memory used by JADX:
+        Size of the opened file:
+        Number of classes:
+  - type: input
+    id: hardware
+    attributes:
+      label: Computer
+      placeholder: 16 GB of memory, 8 CPU cores
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - macOS
+  - type: dropdown
+    id: original-jadx
+    attributes:
+      label: Same problem in the original JADX?
+      description: Only if you have tried a release of skylot/jadx.
+      options:
+        - 'Yes'
+        - 'No'
