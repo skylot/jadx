@@ -714,7 +714,7 @@ public class BlockUtils {
 
 	/**
 	 *
-	 * Traverse succcessors until a node is found
+	 * Traverse successors until a node is found
 	 *
 	 * @param from    the source node to begin traversing
 	 * @param until   the destination node to halt traversing
@@ -756,7 +756,7 @@ public class BlockUtils {
 
 	/**
 	 *
-	 * Traverse succcessors until a node is found, collecting the path to the node
+	 * Traverse successors until a node is found, collecting the path to the node
 	 *
 	 * @param from  the source node to begin traversing
 	 * @param until the destination node to halt traversing
@@ -777,7 +777,7 @@ public class BlockUtils {
 
 	/**
 	 *
-	 * Traverse succcessors until a node is found, collecting the path to the node
+	 * Traverse successors until a node is found, collecting the path to the node
 	 *
 	 * @param from    the source node to begin traversing
 	 * @param until   the destination node to halt traversing

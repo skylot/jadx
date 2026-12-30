@@ -382,7 +382,7 @@ public class BlockExceptionHandler {
 		connectSplittersAndHandlers(tryCatchBlock, topSplitterBlock, bottomSplitterBlock);
 
 		// At this point, it's possible that a cross edge to the original bottom has been turned into a back
-		// edge by the insertion of the new bottom. This causes problems because back edges usually signifiy
+		// edge by the insertion of the new bottom. This causes problems because back edges usually signify
 		// loops, but this is not a loop. To fix this, predecessors of the bottom that also have a path from
 		// the bottom are rewritten to point to the original path crossing point (before synthetic blocks).
 		if (bottom != null && bottom.contains(AType.EXC_SPLIT_CROSS)) {
