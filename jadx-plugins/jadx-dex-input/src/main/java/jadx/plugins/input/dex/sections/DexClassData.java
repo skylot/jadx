@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.plugins.input.data.DisassembledCode;
 import jadx.api.plugins.input.data.IClassData;
 import jadx.api.plugins.input.data.IFieldData;
 import jadx.api.plugins.input.data.IMethodData;
@@ -216,6 +217,12 @@ public class DexClassData implements IClassData {
 	public String getDisassembledCode() {
 		byte[] dexBuf = in.getDexReader().getBuf().array();
 		return SmaliUtils.getSmaliCode(dexBuf, getClassDefOffset());
+	}
+
+	@Override
+	public DisassembledCode getDisassembledCodeInfo() {
+		byte[] dexBuf = in.getDexReader().getBuf().array();
+		return SmaliUtils.getAnnotatedSmaliCode(dexBuf, getClassDefOffset());
 	}
 
 	@Override

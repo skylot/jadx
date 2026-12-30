@@ -149,6 +149,10 @@ public class JClass extends JLoadableNode implements JRenameNode {
 		return cls.getSmali();
 	}
 
+	public ICodeInfo getSmaliCodeInfo() {
+		return cls.getSmaliCodeInfo();
+	}
+
 	@Override
 	public String getSyntaxName() {
 		return SyntaxConstants.SYNTAX_STYLE_JAVA;

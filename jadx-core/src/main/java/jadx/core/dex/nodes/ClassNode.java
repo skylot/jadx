@@ -3,6 +3,7 @@ package jadx.core.dex.nodes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +20,13 @@ import jadx.api.DecompilationMode;
 import jadx.api.ICodeCache;
 import jadx.api.ICodeInfo;
 import jadx.api.JavaClass;
+import jadx.api.impl.AnnotatedCodeWriter;
 import jadx.api.impl.SimpleCodeInfo;
 import jadx.api.impl.SimpleCodeWriter;
 import jadx.api.metadata.ICodeAnnotation;
 import jadx.api.metadata.annotations.NodeDeclareRef;
 import jadx.api.metadata.annotations.VarRef;
+import jadx.api.plugins.input.data.DisassembledCode;
 import jadx.api.plugins.input.data.IClassData;
 import jadx.api.plugins.input.data.IFieldData;
 import jadx.api.plugins.input.data.IMethodData;
@@ -85,7 +88,7 @@ public class ClassNode extends NotificationAttrNode
 	private List<ClassNode> inlinedClasses = Collections.emptyList();
 
 	// store smali
-	private String smali;
+	private ICodeInfo smaliCodeInfo;
 	// store parent for inner classes or 'this' otherwise
 	private ClassNode parentClass = this;
 
@@ -478,7 +481,7 @@ public class ClassNode extends NotificationAttrNode
 			unloadAttributes();
 			setState(NOT_LOADED);
 			this.loadStage = LoadStage.NONE;
-			this.smali = null;
+			this.smaliCodeInfo = null;
 		}
 	}
 
@@ -865,31 +868,148 @@ public class ClassNode extends NotificationAttrNode
 	}
 
 	public String getDisassembledCode() {
-		if (smali == null) {
-			SimpleCodeWriter code = new SimpleCodeWriter(root.getArgs());
+		return getDisassembledCodeInfo().getCodeStr();
+	}
+
+	public ICodeInfo getDisassembledCodeInfo() {
+		if (smaliCodeInfo == null) {
+			AnnotatedCodeWriter code = new AnnotatedCodeWriter(root.getArgs());
 			getDisassembledCode(code);
 			Set<ClassNode> allInlinedClasses = new LinkedHashSet<>();
 			getInnerAndInlinedClassesRecursive(allInlinedClasses);
 			for (ClassNode innerClass : allInlinedClasses) {
 				innerClass.getDisassembledCode(code);
 			}
-			smali = code.finish().getCodeStr();
+			smaliCodeInfo = code.finish();
 		}
-		return smali;
+		return smaliCodeInfo;
 	}
 
 	protected void getDisassembledCode(SimpleCodeWriter code) {
 		if (clsData == null) {
-			code.startLine(String.format("###### Class %s is created by jadx", getFullName()));
+			appendDisasmHeader(code, String.format("###### Class %s is created by jadx", getFullName()));
 			return;
 		}
-		code.startLine(String.format("###### Class %s (%s)", getFullName(), getRawName()));
+		appendDisasmHeader(code, String.format("###### Class %s (%s)", getFullName(), getRawName()));
 		try {
-			code.startLine(clsData.getDisassembledCode());
+			DisassembledCode disassembled = clsData.getDisassembledCodeInfo();
+			code.startLine();
+			int basePos = code.getLength();
+			code.add(disassembled.getCode());
+			if (code instanceof AnnotatedCodeWriter) {
+				AnnotatedCodeWriter annotated = (AnnotatedCodeWriter) code;
+				for (DisassembledCode.CodeRef ref : disassembled.getRefs()) {
+					ICodeAnnotation ann = resolveDisassembledRef(ref);
+					if (ann != null) {
+						annotated.attachAnnotation(ann, basePos + ref.getStartOffset());
+					}
+				}
+			}
 		} catch (Exception e) {
 			code.startLine("Failed to disassemble class:");
 			code.startLine(Utils.getStackTrace(e));
 		}
+	}
+
+	private static void appendDisasmHeader(SimpleCodeWriter code, String header) {
+		if (code.getLength() > 0) {
+			code.startLine(header);
+		} else {
+			code.add(header);
+		}
+	}
+
+	private @Nullable ICodeAnnotation resolveDisassembledRef(DisassembledCode.CodeRef ref) {
+		ClassNode owner = resolveClassByDescriptor(ref.getOwnerClass());
+		if (owner == null) {
+			return null;
+		}
+		switch (ref.getType()) {
+			case CLASS:
+				return owner;
+			case METHOD:
+				if (ref.getName() == null || ref.getDescriptor() == null) {
+					return null;
+				}
+				return searchMethodInHierarchy(owner, ref.getName() + ref.getDescriptor(), new HashSet<>());
+			case FIELD:
+				if (ref.getName() == null || ref.getDescriptor() == null) {
+					return null;
+				}
+				return searchFieldInHierarchy(owner, ref.getName() + ':' + ref.getDescriptor(), new HashSet<>());
+			default:
+				return null;
+		}
+	}
+
+	private @Nullable ClassNode resolveClassByDescriptor(String descriptor) {
+		if (descriptor == null || descriptor.length() < 3
+				|| descriptor.charAt(0) != 'L'
+				|| descriptor.charAt(descriptor.length() - 1) != ';') {
+			return null;
+		}
+		String rawFullName = descriptor.substring(1, descriptor.length() - 1).replace('/', '.');
+		return root.resolveRawClass(rawFullName);
+	}
+
+	private @Nullable MethodNode searchMethodInHierarchy(ClassNode cls, String shortId, Set<ClassNode> visited) {
+		if (!visited.add(cls)) {
+			return null;
+		}
+		MethodNode mth = cls.searchMethodByShortId(shortId);
+		if (mth != null) {
+			return mth;
+		}
+		ArgType superCls = cls.getSuperClass();
+		if (superCls != null) {
+			ClassNode superNode = root.resolveClass(superCls);
+			if (superNode != null) {
+				mth = searchMethodInHierarchy(superNode, shortId, visited);
+				if (mth != null) {
+					return mth;
+				}
+			}
+		}
+		for (ArgType iface : cls.getInterfaces()) {
+			ClassNode ifaceNode = root.resolveClass(iface);
+			if (ifaceNode != null) {
+				mth = searchMethodInHierarchy(ifaceNode, shortId, visited);
+				if (mth != null) {
+					return mth;
+				}
+			}
+		}
+		return null;
+	}
+
+	private @Nullable FieldNode searchFieldInHierarchy(ClassNode cls, String shortId, Set<ClassNode> visited) {
+		if (!visited.add(cls)) {
+			return null;
+		}
+		FieldNode fld = cls.searchFieldByShortId(shortId);
+		if (fld != null) {
+			return fld;
+		}
+		ArgType superCls = cls.getSuperClass();
+		if (superCls != null) {
+			ClassNode superNode = root.resolveClass(superCls);
+			if (superNode != null) {
+				fld = searchFieldInHierarchy(superNode, shortId, visited);
+				if (fld != null) {
+					return fld;
+				}
+			}
+		}
+		for (ArgType iface : cls.getInterfaces()) {
+			ClassNode ifaceNode = root.resolveClass(iface);
+			if (ifaceNode != null) {
+				fld = searchFieldInHierarchy(ifaceNode, shortId, visited);
+				if (fld != null) {
+					return fld;
+				}
+			}
+		}
+		return null;
 	}
 
 	/**

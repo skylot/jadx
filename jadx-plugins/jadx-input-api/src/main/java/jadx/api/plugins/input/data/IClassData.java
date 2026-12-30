@@ -27,4 +27,8 @@ public interface IClassData {
 	List<IJadxAttribute> getAttributes();
 
 	String getDisassembledCode();
+
+	default DisassembledCode getDisassembledCodeInfo() {
+		return DisassembledCode.plain(getDisassembledCode());
+	}
 }
