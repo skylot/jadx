@@ -1,15 +1,24 @@
 package jadx.gui.plugins.apiscan;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,7 +44,6 @@ import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.files.FileUtils;
 import jadx.zip.IZipEntry;
 import jadx.zip.ZipContent;
-import jadx.zip.ZipReader;
 
 /**
  * Scan opened jadx plugin for dangerous API usage to help with plugin code review
@@ -43,6 +51,10 @@ import jadx.zip.ZipReader;
 public class PluginApiScan implements JadxPlugin {
 	private static final Logger LOG = LoggerFactory.getLogger(PluginApiScan.class);
 	private static final String PLUGIN_SERVICE_FILE = "META-INF/services/jadx.api.plugins.JadxPlugin";
+	private static final String PLUGIN_SERVICE_NAME = "jadx.api.plugins.jadxplugin"; // in lower case
+	private static final Pattern NOT_PRINTABLE_ASCII = Pattern.compile("[^!-~]");
+	private static final Pattern FILE_NAME_END = Pattern.compile("[. ]+$"); // removed by Windows
+	private static final Pattern CURRENT_DIR = Pattern.compile("(?:[a-z]:)?[.\\\\]*");
 
 	private final List<String> entryClasses;
 	private @Nullable JadxGuiContextExt guiContextExt;
@@ -70,7 +82,7 @@ public class PluginApiScan implements JadxPlugin {
 		String fileName = inputFile.getName().toLowerCase(Locale.ROOT);
 		try {
 			if (fileName.endsWith(".jar")) {
-				return searchServiceFile(decompiler.getZipReader(), inputFile);
+				return searchServiceFile(inputFile);
 			}
 			if (fileName.endsWith(".zip")) {
 				return searchInPluginZip(decompiler, inputFile);
@@ -81,33 +93,36 @@ public class PluginApiScan implements JadxPlugin {
 		return null;
 	}
 
-	private static @Nullable List<String> searchServiceFile(ZipReader zipReader, File jarFile) throws IOException {
-		try (ZipContent jar = zipReader.open(jarFile)) {
-			IZipEntry serviceFile = jar.searchEntry(PLUGIN_SERVICE_FILE);
-			return serviceFile != null ? parseServiceFile(serviceFile) : null;
+	// plugin loader uses java classes to read jar, results of jadx zip reader can be different
+	private static @Nullable List<String> searchServiceFile(File jarFile) throws IOException {
+		try (ZipFile jar = new ZipFile(jarFile)) {
+			ZipEntry serviceFile = jar.getEntry(PLUGIN_SERVICE_FILE);
+			if (serviceFile == null) {
+				return null;
+			}
+			try (InputStream in = jar.getInputStream(serviceFile)) {
+				return parseServiceFile(in);
+			}
 		}
 	}
 
 	/**
-	 * Plugin zip is unpacked on install and only jars from its root are loaded
+	 * Plugin zip is unpacked on install and jars from its root are loaded,
+	 * these jars can also load any other unpacked file.
+	 * File names can be changed by file system on unpack, so names are checked in a loose way:
+	 * scan of not a plugin is better than a missed plugin.
 	 */
 	private static @Nullable List<String> searchInPluginZip(JadxDecompiler decompiler, File zipFile) throws IOException {
-		ZipReader zipReader = decompiler.getZipReader();
-		// temp dir is removed when the previous project is closed
-		Path tempDir = Files.createDirectories(decompiler.getArgs().getFilesGetter().getTempDir());
 		List<String> entryClasses = null;
-		try (ZipContent zip = zipReader.open(zipFile)) {
+		try (ZipContent zip = decompiler.getZipReader().open(zipFile)) {
+			if (zip.getEntries().stream().noneMatch(entry -> isInRootJar(entry.getName()))) {
+				return null;
+			}
+			// temp dir is removed when the previous project is closed
+			Path tempDir = Files.createDirectories(decompiler.getArgs().getFilesGetter().getTempDir());
 			for (IZipEntry entry : zip.getEntries()) {
-				String name = entry.getName();
-				if (name.indexOf('/') != -1 || !name.toLowerCase(Locale.ROOT).endsWith(".jar")) {
-					continue;
-				}
-				Path jar = Files.createTempFile(tempDir, FileUtils.JADX_TMP_PREFIX, ".jar");
 				try {
-					try (InputStream in = entry.getInputStream()) {
-						Files.copy(in, jar, StandardCopyOption.REPLACE_EXISTING);
-					}
-					List<String> classes = searchServiceFile(zipReader, jar.toFile());
+					List<String> classes = searchInZipEntry(entry, tempDir);
 					if (classes != null) {
 						if (entryClasses == null) {
 							entryClasses = new ArrayList<>();
@@ -115,26 +130,129 @@ public class PluginApiScan implements JadxPlugin {
 						entryClasses.addAll(classes);
 					}
 				} catch (Exception e) {
-					LOG.warn("Plugin scan skipped for jar in zip: {}", name, e);
-				} finally {
-					Files.deleteIfExists(jar);
+					LOG.warn("Plugin scan skipped for file in zip: {}", entry.getName(), e);
 				}
 			}
 		}
 		return entryClasses;
 	}
 
-	private static List<String> parseServiceFile(IZipEntry serviceFile) {
-		List<String> classes = new ArrayList<>();
-		String content = new String(serviceFile.getBytes(), StandardCharsets.UTF_8);
-		for (String line : content.split("\n")) {
-			int commentStart = line.indexOf('#');
-			String clsName = (commentStart == -1 ? line : line.substring(0, commentStart)).trim();
-			if (!clsName.isEmpty()) {
-				classes.add(clsName);
+	/**
+	 * Directory with '.jar' extension is also loaded
+	 */
+	private static boolean isInRootJar(String entryName) {
+		for (String part : entryName.split("/")) {
+			String name = toLooseName(part);
+			// skip references to the same directory
+			if (!CURRENT_DIR.matcher(name).matches()) {
+				return name.contains(".jar");
 			}
 		}
-		return classes;
+		return false;
+	}
+
+	/**
+	 * Remove differences which file system can ignore: letters case and special symbols
+	 */
+	private static String toLooseName(String name) {
+		return NOT_PRINTABLE_ASCII.matcher(name.toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT)).replaceAll("");
+	}
+
+	private static @Nullable List<String> searchInZipEntry(IZipEntry entry, Path tempDir) throws IOException {
+		if (toLooseName(entry.getName()).contains(PLUGIN_SERVICE_NAME)) {
+			// can be a service file, directory with class names or a jar: collect names from all variants
+			List<String> classes = new ArrayList<>();
+			for (String name : entry.getName().split("[/\\\\]")) {
+				classes.add(FILE_NAME_END.matcher(name).replaceFirst(""));
+			}
+			if (!entry.isDirectory()) {
+				try (InputStream in = entry.getInputStream()) {
+					classes.addAll(parseServiceFile(in));
+				} catch (Exception e) {
+					LOG.warn("Failed to read plugin service file: {}", entry.getName(), e);
+				}
+				try {
+					List<String> jarClasses = searchInFile(entry, tempDir);
+					if (jarClasses != null) {
+						classes.addAll(jarClasses);
+					}
+				} catch (Exception e) {
+					LOG.debug("Not a plugin jar: {}", entry.getName(), e);
+				}
+			}
+			return classes;
+		}
+		return entry.isDirectory() ? null : searchInFile(entry, tempDir);
+	}
+
+	private static @Nullable List<String> searchInFile(IZipEntry entry, Path tempDir) throws IOException {
+		try (InputStream in = entry.getInputStream()) {
+			if (!containsServiceFileName(in)) {
+				return null;
+			}
+		}
+		Path file = Files.createTempFile(tempDir, FileUtils.JADX_TMP_PREFIX, ".jar");
+		try {
+			try (InputStream in = entry.getInputStream()) {
+				Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
+			}
+			return searchServiceFile(file.toFile());
+		} catch (ZipException e) {
+			LOG.debug("Not a jar: {}", entry.getName(), e);
+			return null;
+		} finally {
+			Files.deleteIfExists(file);
+		}
+	}
+
+	/**
+	 * File names in jar are not compressed, so other files can be skipped without unpacking
+	 */
+	private static boolean containsServiceFileName(InputStream in) throws IOException {
+		byte[] name = PLUGIN_SERVICE_FILE.getBytes(StandardCharsets.US_ASCII);
+		byte[] buf = new byte[32 * 1024];
+		int matched = 0;
+		int len;
+		while ((len = in.read(buf)) != -1) {
+			for (int i = 0; i < len; i++) {
+				if (buf[i] == name[matched]) {
+					matched++;
+					if (matched == name.length) {
+						return true;
+					}
+				} else {
+					// first char is unique
+					matched = buf[i] == name[0] ? 1 : 0;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Keep only class names, comments and spaces can have any size
+	 */
+	private static List<String> parseServiceFile(InputStream in) throws IOException {
+		Set<String> classes = new LinkedHashSet<>();
+		StringBuilder clsName = new StringBuilder();
+		boolean comment = false;
+		Reader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+		int ch;
+		// file with many different classes will not be loaded
+		while ((ch = reader.read()) != -1 && classes.size() < 1000) {
+			if (ch == '\n' || ch == '\r') {
+				classes.add(clsName.toString());
+				clsName.setLength(0);
+				comment = false;
+			} else if (ch == '#') {
+				comment = true;
+			} else if (!comment && ch > ' ' && clsName.length() < 4096) {
+				clsName.append((char) ch);
+			}
+		}
+		classes.add(clsName.toString());
+		classes.remove("");
+		return new ArrayList<>(classes);
 	}
 
 	private PluginApiScan(List<String> entryClasses) {

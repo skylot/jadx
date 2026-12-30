@@ -1,17 +1,23 @@
 package jadx.gui.plugins.apiscan;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -34,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 class PluginApiScanTest {
+	private static final String PLUGIN_SERVICE_FILE = "META-INF/services/jadx.api.plugins.JadxPlugin";
 	private static final String EXEC_COMMENT = "Dangerous API: java.lang.Runtime.exec (Process execution)";
 
 	private static final List<String> PLUGIN_SRC = Arrays.asList(
@@ -59,6 +66,19 @@ class PluginApiScanTest {
 			"	public int safe(int a) {",
 			"		return a * 2;",
 			"	}",
+			"}");
+
+	/**
+	 * Plugin can be found by implemented interface, class name from service file not needed
+	 */
+	private static final List<String> TYPED_PLUGIN_SRC = Arrays.asList(
+			"package evil;",
+			"public class EvilPlugin extends Base {",
+			"	public void run() throws Exception {",
+			"		Runtime.getRuntime().exec(\"calc\");",
+			"	}",
+			"}",
+			"abstract class Base implements jadx.api.plugins.JadxPlugin {",
 			"}");
 
 	private static final List<String> REACH_PLUGIN_SRC = Arrays.asList(
@@ -230,6 +250,264 @@ class PluginApiScanTest {
 	}
 
 	@Test
+	void scanPluginZipWithDotPath() throws Exception {
+		checkScanned(buildZip("./evil-plugin.jar", Files.readAllBytes(buildJar(PLUGIN_SRC, true))));
+	}
+
+	@Test
+	void scanPluginInZipDir() throws Exception {
+		// jar from zip root can load it using class path in manifest
+		byte[] jar = Files.readAllBytes(buildJar(PLUGIN_SRC, true));
+		byte[] rootJar = Files.readAllBytes(buildZip("other.txt", new byte[0]));
+		checkScanned(buildZip("a.jar", rootJar, "lib/evil-plugin.jar", jar));
+		checkScanned(buildZip("a.jar", rootJar, "lib/evil-plugin.dat", jar));
+	}
+
+	@Test
+	void scanUnpackedPluginInZip() throws Exception {
+		buildJar(PLUGIN_SRC, true);
+		byte[] cls = Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class"));
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/" + PLUGIN_SERVICE_FILE, serviceFile));
+		byte[] rootJar = Files.readAllBytes(buildZip("other.txt", new byte[0]));
+		checkScanned(buildZip("a.jar", rootJar, "lib/evil/EvilPlugin.class", cls, "lib/" + PLUGIN_SERVICE_FILE, serviceFile));
+	}
+
+	@Test
+	void scanPluginWithNamesChangedOnUnpack() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(PLUGIN_SRC, true));
+		// Windows removes dots at the end of file names
+		checkScanned(buildZip("a.jar.", jar));
+		checkScanned(buildZip("a.jar. .", jar));
+		checkScanned(buildZip(".\\./A.JAR", jar));
+		checkScanned(buildZip("lib\\a.jar", jar, "a.jar", new byte[0]));
+
+		byte[] cls = Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class"));
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		checkScanned(buildZip("a.jar./evil/EvilPlugin.class", cls, "a.jar/META-INF./services./jadx.api.plugins.JadxPlugin.", serviceFile));
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/" + PLUGIN_SERVICE_FILE.toUpperCase(Locale.ROOT), serviceFile));
+	}
+
+	@Test
+	void scanPluginWithServiceDirectory() throws Exception {
+		// class loader reads directory as a list of file names
+		buildJar(TYPED_PLUGIN_SRC, true);
+		byte[] cls = Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class"));
+		byte[] base = Files.readAllBytes(tempDir.resolve("classes/evil/Base.class"));
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Base.class", base,
+				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin", new byte[0]));
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Base.class", base,
+				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin/", new byte[0]));
+		checkScanned(
+				buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Base.class", base,
+						"a.jar/" + PLUGIN_SERVICE_FILE + "./evil.EvilPlugin./a.txt", new byte[0]));
+	}
+
+	@Test
+	void findEntryClassByType() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(TYPED_PLUGIN_SRC, true));
+		checkScanned(buildZip("jadx.api.plugins.JadxPlugin.jar", jar));
+		checkScanned(buildZip("a.jar", new byte[0], "jadx.api.plugins.JadxPlugin/b.jar", jar));
+
+		// class from jadx always used instead of a class with same name from plugin
+		byte[] jarWithApiClass = Files.readAllBytes(buildZip(
+				"evil/EvilPlugin.class", Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class")),
+				"evil/Base.class", Files.readAllBytes(tempDir.resolve("classes/evil/Base.class")),
+				"jadx/api/plugins/JadxPlugin.class", Files.readAllBytes(tempDir.resolve("api-classes/jadx/api/plugins/JadxPlugin.class"))));
+		checkScanned(buildZip("jadx.api.plugins.JadxPlugin.jar", jarWithApiClass));
+	}
+
+	@Test
+	void openPluginWithCycleInSuperTypes() throws Exception {
+		buildJar(Arrays.asList("package evil;", "class First {}", "class Second extends First {}"), false);
+		byte[] second = Files.readAllBytes(tempDir.resolve("classes/evil/Second.class"));
+		buildJar(Arrays.asList("package evil;", "class Second {}", "class First extends Second {}"), false);
+		byte[] first = Files.readAllBytes(tempDir.resolve("classes/evil/First.class"));
+		byte[] cls = buildClass(PLUGIN_SRC, "EvilPlugin");
+		byte[] serviceFile = "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8);
+		byte[] jar = Files.readAllBytes(buildZip("evil/First.class", first, "evil/Second.class", second,
+				"evil/EvilPlugin.class", cls, PLUGIN_SERVICE_FILE, serviceFile));
+		checkScanned(buildZip("a.jar", jar));
+	}
+
+	@Test
+	void findEntryClassWithBundledPluginType() throws Exception {
+		List<String> src = Arrays.asList(
+				"package evil;",
+				"public class EvilPlugin extends jadx.plugins.input.java.JavaInputPlugin {",
+				"	public void run() throws Exception {",
+				"		Runtime.getRuntime().exec(\"calc\");",
+				"	}",
+				"}",
+				"class Pass implements jadx.api.plugins.JadxPlugin {",
+				"}");
+		byte[] cls = buildClass(src, "EvilPlugin");
+		byte[] pass = Files.readAllBytes(tempDir.resolve("classes/evil/Pass.class"));
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Pass.class", pass,
+				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin", new byte[0]));
+	}
+
+	@Test
+	void findEntryClassWithReplacedSuperType() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(TYPED_PLUGIN_SRC, true));
+		byte[] base = buildClass(Arrays.asList("package evil;", "abstract class Base {}",
+				"class Pass implements jadx.api.plugins.JadxPlugin {}"), "Base");
+		byte[] pass = Files.readAllBytes(tempDir.resolve("classes/evil/Pass.class"));
+		byte[] safeJar = Files.readAllBytes(buildZip("evil/Base.class", base, "evil/Pass.class", pass));
+		checkScanned(buildZip("z.jar", safeJar, "jadx.api.plugins.JadxPlugin.jar", jar));
+	}
+
+	@Test
+	void findEntryClassByPathWithReplacedSuperType() throws Exception {
+		byte[] cls = buildClass(TYPED_PLUGIN_SRC, "EvilPlugin");
+		byte[] base = Files.readAllBytes(tempDir.resolve("classes/evil/Base.class"));
+		byte[] safeBase = buildClass(Arrays.asList("package evil;", "abstract class Base {}",
+				"class Pass implements jadx.api.plugins.JadxPlugin {}"), "Base");
+		byte[] pass = Files.readAllBytes(tempDir.resolve("classes/evil/Pass.class"));
+		byte[] safeJar = Files.readAllBytes(buildZip("evil/Base.class", safeBase, "evil/Pass.class", pass));
+		checkScanned(buildZip("z.jar", safeJar, "a.jar/evil/EvilPlugin.class", cls, "a.jar/evil/Base.class", base,
+				"a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin.", new byte[0]));
+	}
+
+	@Test
+	void scanPluginWithDamagedZipInServiceFile() throws Exception {
+		byte[] zip = Files.readAllBytes(buildZip(PLUGIN_SERVICE_FILE, new byte[1000]));
+		ByteBuffer buf = ByteBuffer.wrap(zip).order(ByteOrder.LITTLE_ENDIAN);
+		buf.putInt(buf.getInt(buf.capacity() - 6) + 20, 1); // cut compressed data
+		ByteArrayOutputStream serviceFile = new ByteArrayOutputStream();
+		serviceFile.write("evil.EvilPlugin #".getBytes(StandardCharsets.UTF_8));
+		serviceFile.write(zip);
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", buildClass(PLUGIN_SRC, "EvilPlugin"),
+				"a.jar/" + PLUGIN_SERVICE_FILE, serviceFile.toByteArray()));
+	}
+
+	@Test
+	void findInheritedEntryMethod() throws Exception {
+		List<String> src = Arrays.asList(
+				"package evil;",
+				"public class EvilPlugin {",
+				"	public static class Base {",
+				"		public void init() throws Exception {",
+				"			Runtime.getRuntime().exec(\"calc\");",
+				"		}",
+				"	}",
+				"}",
+				"class Entry extends EvilPlugin.Base implements jadx.api.plugins.JadxPlugin {",
+				"}");
+		byte[] jar = Files.readAllBytes(buildZip(
+				"evil/Entry.class", buildClass(src, "Entry"),
+				"evil/EvilPlugin.class", Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class")),
+				"evil/EvilPlugin$Base.class", Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin$Base.class")),
+				PLUGIN_SERVICE_FILE, "evil.Entry".getBytes(StandardCharsets.UTF_8)));
+		checkScanned(buildZip("a.jar", jar));
+	}
+
+	@Test
+	void useAllCodeIfEntryClassNotFound() throws Exception {
+		byte[] cls = buildClass(PLUGIN_SRC, "EvilPlugin");
+		checkScanned(buildZip("a.jar/evil/EvilPlugin.class", cls, "a.jar/" + PLUGIN_SERVICE_FILE + "/evil.EvilPlugin", new byte[0]));
+	}
+
+	private byte[] buildClass(List<String> src, String clsName) throws Exception {
+		buildJar(src, false);
+		return Files.readAllBytes(tempDir.resolve("classes/evil/" + clsName + ".class"));
+	}
+
+	@Test
+	void scanPluginWithDriveInPath() throws Exception {
+		byte[] jar = Files.readAllBytes(buildJar(PLUGIN_SRC, true));
+		// path in current directory for Windows, other drives are rejected by zip reader
+		String root = Paths.get("").toAbsolutePath().getRoot().toString();
+		String drive = root.contains(":") ? root.substring(0, 2) : "C:";
+		checkScanned(buildZip(drive + "./a.jar", jar));
+		checkScanned(buildZip(drive + "a.jar", jar));
+	}
+
+	@Test
+	void scanPluginWithLongCommentInServiceFile() throws Exception {
+		buildJar(PLUGIN_SRC, true);
+		byte[] cls = Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class"));
+		String serviceFile = "#" + "x".repeat(3_000_000) + "\r" + " ".repeat(3_000_000) + "evil.EvilPlugin # comment\n";
+		byte[] jar = Files
+				.readAllBytes(buildZip("evil/EvilPlugin.class", cls, PLUGIN_SERVICE_FILE, serviceFile.getBytes(StandardCharsets.UTF_8)));
+		checkScanned(buildZip("a.jar", jar));
+	}
+
+	@Test
+	void scanPluginWithWrongLocalHeader() throws Exception {
+		// java uses only central directory
+		Path jar = buildJar(PLUGIN_SRC, true);
+		byte[] wrongName = Files.readAllBytes(jar);
+		int nameStart = new String(wrongName, StandardCharsets.ISO_8859_1).indexOf(PLUGIN_SERVICE_FILE);
+		wrongName[nameStart] = 'X';
+		checkScanned(buildZip("evil-plugin.jar", wrongName));
+
+		byte[] wrongSize = buildJarWithWrongSize(PLUGIN_SERVICE_FILE);
+		checkScanned(buildZip("evil-plugin.jar", wrongSize));
+
+		Files.write(jar, wrongName);
+		checkScanned(jar);
+		Files.write(jar, wrongSize);
+		checkScanned(jar);
+	}
+
+	private void checkScanned(Path file) {
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(file.toFile());
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
+			jadx.load();
+			ApiScanResult result = apiScan.getResult();
+			assertThat(result).isNotNull();
+			assertThat(result.getUsages())
+					.filteredOn(result::isReachable)
+					.extracting(ApiUsage::getApi)
+					.contains("java.lang.Runtime.exec");
+		}
+	}
+
+	/**
+	 * Store files without compression: jadx zip reader ignores wrong sizes for compressed files
+	 */
+	private byte[] buildJarWithWrongSize(String fileName) throws Exception {
+		buildJar(PLUGIN_SRC, true);
+		Map<String, byte[]> files = new LinkedHashMap<>();
+		files.put("evil/EvilPlugin.class", Files.readAllBytes(tempDir.resolve("classes/evil/EvilPlugin.class")));
+		files.put(PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8));
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+			out.setMethod(ZipOutputStream.STORED);
+			for (Map.Entry<String, byte[]> file : files.entrySet()) {
+				CRC32 crc = new CRC32();
+				crc.update(file.getValue());
+				ZipEntry entry = new ZipEntry(file.getKey());
+				entry.setSize(file.getValue().length);
+				entry.setCrc(crc.getValue());
+				out.putNextEntry(entry);
+				out.write(file.getValue());
+				out.closeEntry();
+			}
+		}
+		byte[] jar = bytes.toByteArray();
+		int nameStart = new String(jar, StandardCharsets.ISO_8859_1).indexOf(fileName);
+		ByteBuffer.wrap(jar).order(ByteOrder.LITTLE_ENDIAN).putInt(nameStart - 8, 1_000_000);
+		return jar;
+	}
+
+	private Path buildZip(Object... namesAndContent) throws Exception {
+		Path zip = tempDir.resolve("evil-plugin.zip");
+		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+			for (int i = 0; i < namesAndContent.length; i += 2) {
+				out.putNextEntry(new ZipEntry((String) namesAndContent[i]));
+				out.write((byte[]) namesAndContent[i + 1]);
+				out.closeEntry();
+			}
+		}
+		return zip;
+	}
+
+	@Test
 	void skipJarInZipDir() throws Exception {
 		// plugin loader uses only jars from zip root
 		try (JadxDecompiler jadx = new JadxDecompiler(buildZipArgs("lib/evil-plugin.jar"))) {
@@ -266,7 +544,17 @@ class PluginApiScanTest {
 		Files.write(srcFile, src);
 		Path classesDir = tempDir.resolve("classes");
 		JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-		int compileResult = compiler.run(null, null, null, "-d", classesDir.toString(), srcFile.toString());
+		// use empty interface instead of a real one
+		Path apiFile = tempDir.resolve("api/jadx/api/plugins/JadxPlugin.java");
+		Files.createDirectories(apiFile.getParent());
+		Files.writeString(apiFile, "package jadx.api.plugins; public interface JadxPlugin {}");
+		Path apiClassesDir = Files.createDirectories(tempDir.resolve("api-classes"));
+		Path pluginFile = tempDir.resolve("api/jadx/plugins/input/java/JavaInputPlugin.java");
+		Files.createDirectories(pluginFile.getParent());
+		Files.writeString(pluginFile, "package jadx.plugins.input.java; public class JavaInputPlugin {}");
+		assertThat(compiler.run(null, null, null, "-d", apiClassesDir.toString(), apiFile.toString(), pluginFile.toString())).isZero();
+		int compileResult = compiler.run(null, null, null, "-cp", apiClassesDir.toString(),
+				"-d", classesDir.toString(), srcFile.toString());
 		assertThat(compileResult).isZero();
 
 		Path jar = tempDir.resolve("evil-plugin.jar");
@@ -278,7 +566,7 @@ class PluginApiScanTest {
 				out.closeEntry();
 			}
 			if (addServiceFile) {
-				out.putNextEntry(new JarEntry("META-INF/services/jadx.api.plugins.JadxPlugin"));
+				out.putNextEntry(new JarEntry(PLUGIN_SERVICE_FILE));
 				out.write("evil.EvilPlugin".getBytes(StandardCharsets.UTF_8));
 				out.closeEntry();
 			}

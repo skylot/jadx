@@ -106,7 +106,7 @@ public final class ApiScanner {
 	}
 
 	/**
-	 * Methods reachable by calls from plugin entry classes.
+	 * Methods reachable by calls from plugin entry classes and other classes called by jadx.
 	 * Anonymous class constructor also reach all class methods to include callbacks.
 	 */
 	private Set<MethodNode> collectReachable() {
@@ -115,8 +115,17 @@ public final class ApiScanner {
 		for (String clsName : entryClasses) {
 			ClassNode cls = root.resolveRawClass(clsName);
 			if (cls != null) {
-				addClass(cls, reachable, queue);
+				addEntryClass(cls, reachable, queue);
 			}
+		}
+		for (ClassNode cls : root.getClasses()) {
+			if (isCalledByJadx(cls)) {
+				addEntryClass(cls, reachable, queue);
+			}
+		}
+		if (reachable.isEmpty()) {
+			LOG.warn("Plugin entry classes not found, any code can be reachable");
+			root.getClasses().forEach(cls -> addClass(cls, reachable, queue));
 		}
 		while (!queue.isEmpty()) {
 			for (MethodNode used : queue.poll().getUsed()) {
@@ -128,6 +137,29 @@ public final class ApiScanner {
 			}
 		}
 		return reachable;
+	}
+
+	/**
+	 * Check if class extends or implements type from jadx.
+	 * Ignore same types added into plugin: classes from jadx are always used instead.
+	 */
+	private boolean isCalledByJadx(ClassNode cls) {
+		return getSuperTypes(cls).stream().anyMatch(type -> type.startsWith("jadx."));
+	}
+
+	private void addEntryClass(ClassNode cls, Set<MethodNode> reachable, Deque<MethodNode> queue) {
+		addClass(cls, reachable, queue);
+		// inherited methods also can be called
+		for (String superType : getSuperTypes(cls)) {
+			ClassNode superCls = root.resolveRawClass(superType);
+			if (superCls != null) {
+				addClass(superCls, reachable, queue);
+			}
+		}
+	}
+
+	private Set<String> getSuperTypes(ClassNode cls) {
+		return root.getClsp().getSuperTypes(cls.getRawName());
 	}
 
 	private static void addClass(ClassNode cls, Set<MethodNode> reachable, Deque<MethodNode> queue) {
