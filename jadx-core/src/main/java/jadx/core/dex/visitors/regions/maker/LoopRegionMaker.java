@@ -16,6 +16,9 @@ import jadx.core.dex.attributes.nodes.EdgeInsnAttr;
 import jadx.core.dex.attributes.nodes.LoopInfo;
 import jadx.core.dex.attributes.nodes.LoopLabelAttr;
 import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.PhiInsn;
+import jadx.core.dex.instructions.args.RegisterArg;
+import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.Edge;
 import jadx.core.dex.nodes.IRegion;
@@ -82,7 +85,7 @@ final class LoopRegionMaker {
 		LoopRegion loopRegion = makeLoopRegion(curRegion, loop, exitBlocks);
 		if (loopRegion == null) {
 			BlockNode exit = makeEndlessLoop(curRegion, stack, loop, loopStart);
-			insertContinue(loop);
+			insertContinue(loop, false);
 			return exit;
 		}
 		curRegion.getSubBlocks().add(loopRegion);
@@ -179,7 +182,7 @@ final class LoopRegionMaker {
 			loopRegion.setBody(body);
 		}
 		stack.pop();
-		insertContinue(loop);
+		insertContinue(loop, true);
 		return out;
 	}
 
@@ -399,7 +402,7 @@ final class LoopRegionMaker {
 						// Do not accept if a predecessor to the loop end reachable from the exit would not have a
 						// continue inserted
 						if (BlockUtils.isPathExists(exitBlock, predecessor)
-								&& !canInsertContinue(predecessor, predecessors, loopEnd, outerLoop.getExitNodes())) {
+								&& !canInsertContinue(predecessor, predecessors, outerLoop, false)) {
 							return false;
 						}
 					}
@@ -742,23 +745,23 @@ final class LoopRegionMaker {
 		}
 	}
 
-	private static void insertContinue(LoopInfo loop) {
+	private void insertContinue(LoopInfo loop, boolean hasCondition) {
 		BlockNode loopEnd = loop.getEnd();
 		List<BlockNode> predecessors = loopEnd.getPredecessors();
 		if (predecessors.size() <= 1) {
 			return;
 		}
-		Set<BlockNode> loopExitNodes = loop.getExitNodes();
 		for (BlockNode pred : predecessors) {
-			if (canInsertContinue(pred, predecessors, loopEnd, loopExitNodes)) {
+			if (canInsertContinue(pred, predecessors, loop, hasCondition)) {
 				InsnNode cont = new InsnNode(InsnType.CONTINUE, 0);
 				pred.getInstructions().add(cont);
 			}
 		}
 	}
 
-	private static boolean canInsertContinue(BlockNode pred, List<BlockNode> predecessors, BlockNode loopEnd,
-			Set<BlockNode> loopExitNodes) {
+	private boolean canInsertContinue(BlockNode pred, List<BlockNode> predecessors, LoopInfo loop, boolean hasCondition) {
+		BlockNode loopEnd = loop.getEnd();
+		Set<BlockNode> loopExitNodes = loop.getExitNodes();
 		if (!pred.contains(AFlag.SYNTHETIC)
 				|| BlockUtils.checkLastInsnType(pred, InsnType.CONTINUE)) {
 			return false;
@@ -794,7 +797,60 @@ final class LoopRegionMaker {
 				break;
 			}
 		}
-		return gotoExit;
+		return gotoExit || (isMergedBeforeLoopEnd(codePred, loop) && canSkipLoopEnd(loop, hasCondition));
+	}
+
+	/**
+	 * Check if branch joins code from other branches before the loop end.
+	 * Such code will be placed after 'if', so 'continue' is required to skip it.
+	 */
+	private boolean isMergedBeforeLoopEnd(BlockNode branch, LoopInfo loop) {
+		for (BlockNode merge : BlockUtils.bitSetToBlocks(mth, branch.getDomFrontier())) {
+			if (merge != loop.getEnd()
+					&& !merge.contains(AFlag.LOOP_START)
+					&& loop.getLoopBlocks().contains(merge)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Instructions in the loop end block will not be executed after 'continue'.
+	 * Allow only index increment, it will be moved into 'for' header.
+	 */
+	private boolean canSkipLoopEnd(LoopInfo loop, boolean hasCondition) {
+		List<InsnNode> insns = loop.getEnd().getInstructions();
+		if (insns.isEmpty()) {
+			return true;
+		}
+		if (!hasCondition || insns.size() != 1 || insns.get(0).getType() != InsnType.ARITH) {
+			return false;
+		}
+		SSAVar incrVar = insns.get(0).getResult().getSVar();
+		if (incrVar.getUseCount() != 1 || incrVar.getUsedInPhi().size() != 1) {
+			return false;
+		}
+		PhiInsn phiInsn = incrVar.getUsedInPhi().get(0);
+		if (phiInsn.getArgsCount() != 2
+				|| phiInsn.getArg(0).getAssignInsn() == null
+				|| phiInsn.getArg(0).getSVar().getUseCount() != 1) {
+			return false;
+		}
+		BlockNode loopStart = loop.getStart();
+		BlockNode conditionBlock = loopStart.getInstructions().isEmpty() ? BlockUtils.getNextBlock(loopStart) : loopStart;
+		boolean usedInCondition = false;
+		for (RegisterArg useArg : phiInsn.getResult().getSVar().getUseList()) {
+			InsnNode useInsn = useArg.getParentInsn();
+			BlockNode useBlock = BlockUtils.getBlockByInsn(mth, useInsn);
+			if (!loop.getLoopBlocks().contains(useBlock)) {
+				return false;
+			}
+			if (useBlock == conditionBlock && useInsn.getType() == InsnType.IF) {
+				usedInCondition = true;
+			}
+		}
+		return usedInCondition;
 	}
 
 	private static boolean isDominatedOnBlocks(BlockNode dom, List<BlockNode> blocks) {
