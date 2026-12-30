@@ -33,7 +33,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.plugins.gui.ISettingsGroup;
+import jadx.core.Jadx;
 import jadx.core.plugins.PluginRuntime;
+import jadx.core.plugins.versions.VerifyRequiredVersion;
 import jadx.core.utils.StringUtils;
 import jadx.core.utils.Utils;
 import jadx.gui.ui.MainWindow;
@@ -222,6 +224,20 @@ class PluginSettingsGroup implements ISettingsGroup {
 			center.setLayout(new BoxLayout(center, BoxLayout.PAGE_AXIS));
 			center.setBorder(BorderFactory.createEmptyBorder(10, 2, 10, 2));
 			center.add(descArea);
+			String requiredJadxVersion = node.getRequiredJadxVersion();
+			if (StringUtils.notBlank(requiredJadxVersion)) {
+				String text = "Required jadx version: " + requiredJadxVersion;
+				if (!VerifyRequiredVersion.isJadxCompatible(requiredJadxVersion)) {
+					text += " (incompatible with current jadx " + Jadx.getVersion() + ")";
+				}
+				JLabel reqVersionLbl = new JLabel(text);
+				reqVersionLbl.setHorizontalAlignment(SwingConstants.LEFT);
+				JPanel reqVersionPanel = new JPanel();
+				reqVersionPanel.setLayout(new BoxLayout(reqVersionPanel, BoxLayout.LINE_AXIS));
+				reqVersionPanel.add(reqVersionLbl);
+				reqVersionPanel.add(Box.createHorizontalGlue());
+				center.add(reqVersionPanel);
+			}
 			if (homeLink != null) {
 				JPanel link = new JPanel();
 				link.setLayout(new BoxLayout(link, BoxLayout.LINE_AXIS));

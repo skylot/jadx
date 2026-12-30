@@ -28,6 +28,10 @@ abstract class BasePluginListNode {
 		return null;
 	}
 
+	public @Nullable String getRequiredJadxVersion() {
+		return null;
+	}
+
 	public boolean isDisabled() {
 		return false;
 	}
