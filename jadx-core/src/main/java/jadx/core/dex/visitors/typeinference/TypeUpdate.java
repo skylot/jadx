@@ -499,6 +499,10 @@ public final class TypeUpdate {
 			// force all args to boolean
 			return allSameListener(updateInfo, insn, arg, candidateType);
 		}
+		if (arithInsn.getOp().isShift() && arithInsn.getArg(1) == arg && arithInsn.getArg(0).getType() == ArgType.LONG) {
+			// distance of a long shift is an int, don't use its type for other args
+			return SAME;
+		}
 		return suggestAllSameListener(updateInfo, insn, arg, candidateType);
 	}
 
