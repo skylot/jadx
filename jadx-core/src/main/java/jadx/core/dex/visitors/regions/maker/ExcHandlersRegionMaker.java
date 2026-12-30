@@ -3,7 +3,9 @@ package jadx.core.dex.visitors.regions.maker;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.jetbrains.annotations.Nullable;
@@ -25,10 +27,12 @@ import jadx.core.utils.RegionUtils;
 public class ExcHandlersRegionMaker {
 	private final MethodNode mth;
 	private final RegionMaker regionMaker;
+	private final SharedCodePlacement sharedCode;
 
 	public ExcHandlersRegionMaker(MethodNode mth, RegionMaker regionMaker) {
 		this.mth = mth;
 		this.regionMaker = regionMaker;
+		this.sharedCode = new SharedCodePlacement(mth);
 	}
 
 	public void process() {
@@ -43,6 +47,7 @@ public class ExcHandlersRegionMaker {
 
 	private @Nullable IRegion collectHandlerRegions() {
 		List<TryCatchBlockAttr> tcs = mth.getAll(AType.TRY_BLOCKS_LIST);
+		Map<ExceptionHandler, Set<BlockNode>> handlersExits = new LinkedHashMap<>();
 		for (TryCatchBlockAttr tc : tcs) {
 			List<BlockNode> blocks = new ArrayList<>(tc.getHandlersCount());
 			Set<BlockNode> splitters = new HashSet<>();
@@ -74,9 +79,10 @@ public class ExcHandlersRegionMaker {
 				}
 			}
 			for (ExceptionHandler handler : tc.getHandlers()) {
-				processExcHandler(handler, exits);
+				handlersExits.put(handler, exits);
 			}
 		}
+		sharedCode.sortHandlers(handlersExits).forEach(handler -> processExcHandler(handler, handlersExits.get(handler)));
 		return processHandlersOutBlocks(tcs);
 	}
 
@@ -127,7 +133,7 @@ public class ExcHandlersRegionMaker {
 			dom = BlockUtils.getTopSplitterForHandler(start);
 		} else {
 			dom = start;
-			stack.addExits(exits);
+			exits.forEach(exit -> stack.addExit(sharedCode.getPlacedExit(handler, exit)));
 		}
 		if (dom.contains(AFlag.REMOVE)) {
 			return;
@@ -148,7 +154,7 @@ public class ExcHandlersRegionMaker {
 		for (BlockNode exit : handlerExits) {
 			if ((!inLoop || BlockUtils.isPathExists(start, exit))
 					&& RegionUtils.isRegionContainsBlock(mth.getRegion(), exit)) {
-				stack.addExit(exit);
+				stack.addExit(sharedCode.getPlacedExit(handler, exit));
 			}
 		}
 		handler.setHandlerRegion(regionMaker.makeRegion(start));
