@@ -1,0 +1,421 @@
+.version 52  # Java 8
+.class public super jbc/TestDupForms
+.auto frames
+
+.field private static log Ljava/lang/String;
+
+.method public <init>()V
+    aload 0
+    invokespecial java/lang/Object <init> ()V
+    return
+.end method
+
+.method public static dup2Narrow(IIIIJJ)V
+    iload 0
+    iload 1
+    iload 2
+    dup2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2Wide(IIIIJJ)V
+    iload 0
+    lload 4
+    dup2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dupX1(IIIIJJ)V
+    iload 0
+    iload 1
+    iload 2
+    dup_x1
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dupX2Narrow(IIIIJJ)V
+    iload 0
+    iload 1
+    iload 2
+    iload 3
+    dup_x2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dupX2Wide(IIIIJJ)V
+    iload 0
+    lload 4
+    iload 1
+    dup_x2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X1Narrow(IIIIJJ)V
+    iload 0
+    iload 3
+    iload 1
+    iload 2
+    dup2_x1
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X1Wide(IIIIJJ)V
+    iload 0
+    iload 1
+    lload 4
+    dup2_x1
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X2Narrow(IIIIJJ)V
+    iload 0
+    iload 1
+    iload 2
+    iload 3
+    dup2_x2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X2WideOverNarrow(IIIIJJ)V
+    iload 3
+    iload 0
+    iload 1
+    lload 4
+    dup2_x2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X2NarrowOverWide(IIIIJJ)V
+    iload 0
+    lload 4
+    iload 1
+    iload 2
+    dup2_x2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X2Wide(IIIIJJ)V
+    iload 0
+    lload 4
+    lload 6
+    dup2_x2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dupThenDup2(IIIIJJ)V
+    lload 4
+    iload 0
+    dup
+    dup2
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    return
+.end method
+
+.method public static dup2ThenDup2(IIIIJJ)V
+    iload 0
+    lload 4
+    dup2
+    dup2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X1ThenDup2(IIIIJJ)V
+    iload 0
+    iload 1
+    lload 4
+    dup2_x1
+    dup2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method public static dup2X2ThenDup2(IIIIJJ)V
+    iload 0
+    lload 4
+    lload 6
+    dup2_x2
+    dup2
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (J)V
+    invokestatic jbc/TestDupForms log (I)V
+    return
+.end method
+
+.method private static log(I)V
+    new java/lang/StringBuilder
+    dup
+    invokespecial java/lang/StringBuilder <init> ()V
+    getstatic jbc/TestDupForms log Ljava/lang/String;
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iload 0
+    invokevirtual java/lang/StringBuilder append (I)Ljava/lang/StringBuilder;
+    ldc " "
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invokevirtual java/lang/StringBuilder toString ()Ljava/lang/String;
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    return
+.end method
+
+.method private static log(J)V
+    new java/lang/StringBuilder
+    dup
+    invokespecial java/lang/StringBuilder <init> ()V
+    getstatic jbc/TestDupForms log Ljava/lang/String;
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    lload 0
+    invokevirtual java/lang/StringBuilder append (J)Ljava/lang/StringBuilder;
+    ldc " "
+    invokevirtual java/lang/StringBuilder append (Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invokevirtual java/lang/StringBuilder toString ()Ljava/lang/String;
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    return
+.end method
+
+.method private static checkLog(Ljava/lang/String;)V
+    aload 0
+    getstatic jbc/TestDupForms log Ljava/lang/String;
+    invokevirtual java/lang/String equals (Ljava/lang/Object;)Z
+    ifne :L0
+    new java/lang/AssertionError
+    dup
+    getstatic jbc/TestDupForms log Ljava/lang/String;
+    invokespecial java/lang/AssertionError <init> (Ljava/lang/Object;)V
+    athrow
+  :L0
+    return
+.end method
+
+.method public check()V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2Narrow (IIIIJJ)V
+    ldc "3 2 3 2 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2Wide (IIIIJJ)V
+    ldc "50 50 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dupX1 (IIIIJJ)V
+    ldc "3 2 3 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dupX2Narrow (IIIIJJ)V
+    ldc "4 3 2 4 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dupX2Wide (IIIIJJ)V
+    ldc "2 50 2 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X1Narrow (IIIIJJ)V
+    ldc "3 2 4 3 2 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X1Wide (IIIIJJ)V
+    ldc "50 2 50 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X2Narrow (IIIIJJ)V
+    ldc "4 3 2 1 4 3 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X2WideOverNarrow (IIIIJJ)V
+    ldc "50 2 1 50 4 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X2NarrowOverWide (IIIIJJ)V
+    ldc "3 2 50 3 2 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X2Wide (IIIIJJ)V
+    ldc "60 50 60 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dupThenDup2 (IIIIJJ)V
+    ldc "1 1 1 1 50 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2ThenDup2 (IIIIJJ)V
+    ldc "50 50 50 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X1ThenDup2 (IIIIJJ)V
+    ldc "50 50 2 50 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    ldc ""
+    putstatic jbc/TestDupForms log Ljava/lang/String;
+    iconst_1
+    iconst_2
+    iconst_3
+    iconst_4
+    ldc2_w 50
+    ldc2_w 60
+    invokestatic jbc/TestDupForms dup2X2ThenDup2 (IIIIJJ)V
+    ldc "60 60 50 60 1 "
+    invokestatic jbc/TestDupForms checkLog (Ljava/lang/String;)V
+    return
+.end method
