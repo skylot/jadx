@@ -16,14 +16,20 @@ jobs:
         with:
           script: |
             // title prefixes come from issue templates
-            const formLabels = {
-              '[core]': ['type: bug', 'area: core'],
-              '[gui]': ['type: bug', 'area: gui'],
-              '[feature]': ['type: feature'],
+            const prefixLabels = {
+              '[core]': 'area: core',
+              '[gui]': 'area: gui',
+              '[bug]': 'type: bug',
+              '[performance]': 'type: performance',
+              '[feature]': 'type: feature',
+              '[docs]': 'area: documentation',
+              '[repo]': 'type: chore',
             };
-            const prefix = /^\[\w+\]/.exec(context.payload.issue.title)?.[0].toLowerCase();
+            // 'Docs: ...' works like '[docs] ...'
+            const title = context.payload.issue.title.replace(/^(\w+):/, '[$1]');
+            const prefix = /^\[\w+\]/.exec(title)?.[0].toLowerCase();
             await github.rest.issues.addLabels({
               ...context.repo,
               issue_number: context.payload.issue.number,
-              labels: ['status: in triage', ...(formLabels[prefix] ?? [])],
+              labels: ['status: in triage', prefixLabels[prefix]].filter(Boolean),
             });
