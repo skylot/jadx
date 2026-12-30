@@ -1086,12 +1086,25 @@ public class InsnGen {
 		}
 		ClassInfo curClass = mth.getParentClass().getClassInfo();
 		if (superCallCls.equals(curClass)) {
+			if (isDirectInterface(callMth.getDeclClass())) {
+				useClass(code, callMth.getDeclClass());
+				code.add('.');
+			}
 			code.add("super");
 			return;
 		}
 		// use custom class
 		useClass(code, superCallCls);
 		code.add(".super");
+	}
+
+	private boolean isDirectInterface(ClassInfo cls) {
+		for (ArgType iface : mth.getParentClass().getInterfaces()) {
+			if (iface.getObject().equals(cls.getType().getObject())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
