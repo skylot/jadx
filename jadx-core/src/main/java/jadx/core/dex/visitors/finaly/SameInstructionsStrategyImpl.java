@@ -1,7 +1,5 @@
 package jadx.core.dex.visitors.finaly;
 
-import java.util.Objects;
-
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.RegDebugInfoAttr;
 import jadx.core.dex.instructions.args.InsnArg;
@@ -19,21 +17,16 @@ public final class SameInstructionsStrategyImpl extends SameInstructionsStrategy
 		return dupDbgInfo.equals(fDbgInfo);
 	}
 
+	/**
+	 * Values are checked later, see {@link FinallyValuesCheck}
+	 */
 	private static boolean assignInsnDifferent(RegisterArg dupReg, RegisterArg fReg) {
 		InsnNode assignInsn = fReg.getAssignInsn();
 		InsnNode dupAssign = dupReg.getAssignInsn();
 		if (assignInsn == null || dupAssign == null) {
 			return true;
 		}
-		if (!assignInsn.isSame(dupAssign)) {
-			return true;
-		}
-		if (assignInsn.isConstInsn() && dupAssign.isConstInsn()) {
-			// Do this and not deep equals since we already know that the result is the same and that the insn
-			// type is the same
-			return !Objects.equals(assignInsn.getArguments(), assignInsn.getArguments());
-		}
-		return false;
+		return !assignInsn.isSame(dupAssign);
 	}
 
 	@Override
