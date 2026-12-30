@@ -485,6 +485,7 @@ public final class FixTypesVisitor extends AbstractVisitor {
 			if (boundType.isTypeKnown()
 					&& !boundType.equals(var.getTypeInfo().getType())
 					&& boundType.containsTypeVariable()
+					&& !isMoveFromType(var, boundType)
 					&& !mth.root().getTypeUtils().containsUnknownTypeVar(mth, boundType)) {
 				IndexInsnNode castInsn = insertAssignCast(mth, var, boundType);
 				if (castInsn != null) {
@@ -495,6 +496,16 @@ public final class FixTypesVisitor extends AbstractVisitor {
 			}
 		}
 		return 0;
+	}
+
+	/**
+	 * Cast to the type of moved value is useless
+	 */
+	private static boolean isMoveFromType(SSAVar var, ArgType type) {
+		InsnNode assignInsn = var.getAssign().getParentInsn();
+		return assignInsn != null
+				&& assignInsn.getType() == InsnType.MOVE
+				&& assignInsn.getArg(0).getType().equals(type);
 	}
 
 	private int insertUseCasts(MethodNode mth, SSAVar var) {
