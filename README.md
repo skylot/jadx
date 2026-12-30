@@ -1,77 +1,90 @@
-<img src="https://raw.githubusercontent.com/skylot/jadx/master/jadx-gui/src/main/resources/logos/jadx-logo.png" width="64" align="left" alt="jadx logo" />
+<img src="https://raw.githubusercontent.com/mostafaNazari702/jadx/master/jadx-gui/src/main/resources/logos/jadx-logo.png" width="64" align="left" alt="JADX logo" />
 
-## JADX
+# JADX (fork)
 
-![Build status](https://img.shields.io/github/actions/workflow/status/skylot/jadx/build-artifacts.yml)
-![GitHub contributors](https://img.shields.io/github/contributors/skylot/jadx)
-![GitHub all releases](https://img.shields.io/github/downloads/skylot/jadx/total)
-![GitHub downloads (latest release)](https://img.shields.io/github/downloads/skylot/jadx/latest/total)
-![Latest release](https://img.shields.io/github/release/skylot/jadx.svg)
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.skylot/jadx-core)](https://central.sonatype.com/namespace/io.github.skylot)
+[![Build status](https://img.shields.io/github/actions/workflow/status/mostafaNazari702/jadx/build-test.yml?branch=master)](https://github.com/mostafaNazari702/jadx/actions/workflows/build-test.yml?query=branch%3Amaster)
+[![Latest release](https://img.shields.io/github/v/release/mostafaNazari702/jadx?display_name=release)](https://github.com/mostafaNazari702/jadx/releases/latest)
 ![Java 11+](https://img.shields.io/badge/Java-11%2B-blue)
-[![License](https://img.shields.io/github/license/skylot/jadx)](https://www.apache.org/licenses/LICENSE-2.0.html)
+[![License](https://img.shields.io/github/license/mostafaNazari702/jadx)](LICENSE)
 
-**jadx** - Dex to Java decompiler
+**JADX** is a Dex to Java decompiler. Its command-line and GUI tools produce Java source code from Android Dex and APK files.
 
-Command-line and GUI tools for producing Java source code from Android Dex and APK files
+This is a fork of [skylot/jadx](https://github.com/skylot/jadx) with its own fixes, features and [releases](#download).
 
 > [!WARNING]
-> Please note that in most cases **jadx** can't decompile 100% of the code, so errors will occur.<br />
-> Check the [Troubleshooting guide](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A#decompilation-issues) for workarounds.
+> In most cases JADX can't decompile 100% of the code, so expect some errors.
+> See the [troubleshooting guide](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A#decompilation-issues) for workarounds.
 
-**Main features:**
-- decompile Dalvik bytecode to Java code from APK, dex, aab, apks, apkm, xapk and zip files
-- also decompile Java bytecode (jar, class, aar) and smali files
-- decode `AndroidManifest.xml` and other resources from `resources.arsc`
-- deobfuscator included
+![jadx-gui showing a decompiled class](https://raw.githubusercontent.com/mostafaNazari702/jadx/master/.github/images/jadx-gui.png)
 
-**jadx-gui features:**
-- view decompiled code with syntax highlighting
-- jump to declaration
-- find usage
-- full-text search
-- smali debugger, see the [wiki page](https://github.com/skylot/jadx/wiki/Smali-debugger) for setup and usage
+## About this fork
 
-Key bindings for jadx-gui can be found [here](https://github.com/skylot/jadx/wiki/JADX-GUI-Key-bindings)
+The fork follows the original project, but decides on its own what goes into a release and when:
 
-See these features in action here: [jadx-gui features overview](https://github.com/skylot/jadx/wiki/jadx-gui-features-overview)
+- **Upstream changes come in one by one.** Version 2.0.0 contains everything in skylot/jadx up to December 27, 2026. Newer changes are reviewed first. The ones left out are listed in the [upstream ledger](https://github.com/mostafaNazari702/jadx/blob/master/.github/upstream-ledger.md) with the reason.
+- **Own fixes and features** come on top, starting with the first release after 2.0.0. The [changelog](https://github.com/mostafaNazari702/jadx/blob/master/CHANGELOG.md) lists the changes in each release, both the fork's own and those from upstream.
+- **Own version numbers.** Fork releases start at 2.0.0 and use [semantic versioning](https://semver.org). They can't be compared with the version numbers of the original JADX.
 
-<img src="https://user-images.githubusercontent.com/118523/142730720-839f017e-38db-423e-b53f-39f5f0a0316f.png" width="700" alt="jadx-gui screenshot"/>
+## Features
 
-### Download
-- release
-  from [GitHub: ![Latest release](https://img.shields.io/github/release/skylot/jadx.svg)](https://github.com/skylot/jadx/releases/latest)
-- latest [unstable build ![GitHub commits since tagged version (branch)](https://img.shields.io/github/commits-since/skylot/jadx/latest/master)](https://nightly.link/skylot/jadx/workflows/build-artifacts/master)
+- Decompile Dalvik bytecode to Java from APK, DEX, AAB, APKS, APKM, XAPK and ZIP files
+- Decompile Java bytecode (JAR, CLASS, AAR) and smali files
+- Decode `AndroidManifest.xml` and other resources from `resources.arsc`
+- Rename obfuscated classes, methods and fields with the built-in deobfuscator
+- Export the result as a Gradle project
 
-For `jadx-<version>.zip`, unpack it, go to the `bin` directory and run:
-- `jadx` - command-line version
-- `jadx-gui` - GUI version
+The GUI also lets you:
 
-On Windows, run the `.bat` files with a double-click.
-For the Windows bundles, unpack and run `jadx-gui-<version>.exe`.
+- View decompiled code with syntax highlighting
+- Jump to declarations and find usages
+- Search the full text of the code
+- Debug smali code ([setup guide](https://github.com/skylot/jadx/wiki/Smali-debugger))
 
-**Note:** make sure you have 64-bit Java 11 or later installed (not needed for the `with-jre` bundle).
-For Windows, you can download it from [oracle.com](https://www.oracle.com/java/technologies/downloads/#jdk25-windows) (select the x64 Installer).
+For more, see the [GUI features overview](https://github.com/skylot/jadx/wiki/jadx-gui-features-overview) and the [key bindings](https://github.com/skylot/jadx/wiki/JADX-GUI-Key-bindings).
 
-### Install
-- Arch Linux
-  [![Arch Linux package](https://img.shields.io/archlinux/v/extra/any/jadx)](https://archlinux.org/packages/extra/any/jadx/)
-  [![AUR Version](https://img.shields.io/aur/version/jadx-git)](https://aur.archlinux.org/packages/jadx-git)
-  ```bash
-  sudo pacman -S jadx
-  ```
-- macOS
-  [![Homebrew Version](https://img.shields.io/homebrew/v/jadx)](https://formulae.brew.sh/formula/jadx)
-  ```bash
-  brew install jadx
-  ```
-- Flathub
-  [![Flathub Version](https://img.shields.io/flathub/v/com.github.skylot.jadx)](https://flathub.org/apps/com.github.skylot.jadx)
-  ```bash
-  flatpak install flathub com.github.skylot.jadx
-  ```
+## Download
 
-### Usage
+Get the files from the [latest release](https://github.com/mostafaNazari702/jadx/releases/latest):
+
+| File | System | Includes | Java |
+|---|---|---|---|
+| `jadx-<version>.zip` | Windows, Linux, macOS | Command line and GUI | Install separately |
+| `jadx-gui-<version>.msi` | Windows | GUI, as an installer | Included |
+| `jadx-gui-<version>-with-jre-win.zip` | Windows | GUI | Included |
+| `jadx-gui-<version>-win.zip` | Windows | GUI | Install separately |
+| `jadx-gui-<version>-mac-aarch64.dmg` | macOS (Apple silicon) | GUI | Included |
+| `jadx-gui-<version>-mac-x86_64.dmg` | macOS (Intel) | GUI | Included |
+
+Where Java isn't included, install a 64-bit Java 11 or later, for example from [Adoptium](https://adoptium.net/temurin/releases/).
+
+- **`jadx-<version>.zip`**: unpack it and run `jadx` or `jadx-gui` from the `bin` directory. On Windows, use the `.bat` files.
+- **Windows ZIP files**: unpack and run `jadx-gui-<version>.exe`.
+- **Windows installer**: it replaces the original JADX if that was also installed from an `.msi` file.
+
+The packages for Arch Linux, Homebrew and Flathub contain the original JADX, not this fork.
+
+> [!NOTE]
+> The update check and the crash window in jadx-gui still point to the original JADX.
+> Don't install updates offered there, they are for the original and not for this fork.
+> To hear about new versions of this fork, watch this repository for releases.
+> If JADX crashes, please [open the issue here](https://github.com/mostafaNazari702/jadx/issues/new/choose).
+
+## Usage
+
+```bash
+jadx -d out app.apk                                       # decompile into the 'out' directory
+jadx -r -d out app.apk                                    # code only, without resources
+jadx -e -d out app.apk                                    # save as a Gradle project
+jadx --deobf -d out app.apk                               # rename obfuscated names
+jadx --single-class com.example.Main -d out app.apk       # decompile one class
+jadx-gui app.apk                                          # open the file in the GUI
+```
+
+The options below also work in jadx-gui when you start it from the command line. They override the settings from the preferences window.
+
+<details>
+<summary><b>All options</b></summary>
+
 ```
 jadx[-gui] [command] [options] <input files> (.apk, .dex, .jar, .class, .smali, .zip, .aar, .arsc, .aab, .xapk, .apkm, .apks, .jadx.kts)
 commands (use '<command> --help' for command options):
@@ -153,7 +166,6 @@ options:
   --fs-case-sensitive                           - treat filesystem as case sensitive, false by default
   --cfg                                         - save methods control flow graph to dot file
   --raw-cfg                                     - save methods control flow graph (use raw instructions)
-  --call-graph                                  - save app call graph in format: 'dot' or 'json', default: none
   -f, --fallback                                - set '--decompilation-mode' to 'fallback' (deprecated)
   --use-dx                                      - use dx/d8 to convert java bytecode
   --comments-level                              - set code comments level, values: error, warn, info, debug, user-only, none, default: info
@@ -174,6 +186,12 @@ options:
   -h, --help                                    - print this help
 
 Plugin options (-P<name>=<value>):
+  call-graph: Export application call graph to JSON or DOT
+    - call-graph.format                         - save call graph in specified format, values: [none, json, dot], default: none
+    - call-graph.unresolved                     - include unresolved method calls in call graph, values: [yes, no], default: no
+    - call-graph.includePackages                - comma-separated package prefixes to include in call graph, default:
+    - call-graph.excludePackages                - comma-separated package prefixes to exclude from call graph, default:
+    - call-graph.useAlias                       - use deobfuscated/aliased names in call graph export, values: [yes, no], default: no
   dex-input: Load .dex and .apk files
     - dex-input.verify-checksum                 - verify dex file checksum before load, values: [yes, no], default: yes
   java-convert: Convert .class, .jar and .aar files to dex
@@ -213,9 +231,25 @@ Examples:
   jadx --log-level ERROR app.apk
   jadx -Pdex-input.verify-checksum=no app.apk
 ```
-These options also work in jadx-gui when it is run from the command line, and they override the options from the preferences dialog
 
-Usage for the `plugins` command
+</details>
+
+## Plugins
+
+Plugins can add input formats, renaming rules and GUI features. In jadx-gui, open **Preferences > Plugins** to install and manage them. On the command line, use the `plugins` command:
+
+```bash
+jadx plugins --available                          # list plugins you can install
+jadx plugins --install <locationId>               # install a plugin by its ID from that list
+jadx plugins --list                               # list installed plugins
+```
+
+Plugins can run any code on your computer, so only install the ones you trust.
+To write your own, see the [plugins guide](https://github.com/skylot/jadx/wiki/Jadx-plugins-guide).
+
+<details>
+<summary><b>All options of the <code>plugins</code> command</b></summary>
+
 ```
 usage: plugins [options]
 options:
@@ -233,30 +267,34 @@ options:
   -h, --help                      - print this help
 ```
 
-### Use jadx as a library
-You can use jadx in your Java projects, see the details on the [wiki page](https://github.com/skylot/jadx/wiki/Use-jadx-as-a-library)
+</details>
 
-### Build from source
-JDK 17 or higher must be installed:
-```
-git clone https://github.com/skylot/jadx.git
+## Build from source
+
+You need JDK 17 or later:
+
+```bash
+git clone https://github.com/mostafaNazari702/jadx.git
 cd jadx
 ./gradlew dist
 ```
 
-(on Windows, use `gradlew.bat` instead of `./gradlew`)
+On Windows, run `.\gradlew.bat dist` instead.
 
-Scripts to run jadx will be placed in `build/jadx/bin`
-and also packed into `build/jadx-<version>.zip`
+The scripts to run JADX are in `build/jadx/bin`. The same files are packed into `build/jadx-dev.zip`.
 
-### Troubleshooting
-Please check the wiki page [Troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A)
+## Use as a library
 
-### Contributing
-To support this project, you can:
-- Post thoughts about new features/optimizations that are important to you
-- Submit decompilation issues (please read [how to open an issue](CONTRIBUTING.md#Open-Issue) first)
-- Open pull requests (please follow the [pull request rules](CONTRIBUTING.md#Pull-Request-Process))
+You can use JADX in your own Java projects, see the [library guide](https://github.com/skylot/jadx/wiki/Use-jadx-as-a-library). The artifacts on [Maven Central](https://central.sonatype.com/namespace/io.github.skylot) come from the original JADX and don't contain the changes of this fork.
 
----------------------------------------
-*Licensed under the Apache 2.0 License*
+## Help and contributing
+
+The documentation links on this page lead to the wiki of the original project, because this fork has no wiki of its own.
+
+- **Something doesn't work?** Check the [troubleshooting Q&A](https://github.com/skylot/jadx/wiki/Troubleshooting-Q&A) first.
+- **Bugs and ideas:** [open an issue](https://github.com/mostafaNazari702/jadx/issues/new/choose) in this repository. For decompilation problems, read [how to open an issue](https://github.com/mostafaNazari702/jadx/blob/master/CONTRIBUTING.md#open-issue) first.
+- **Pull requests:** follow the [pull request rules](https://github.com/mostafaNazari702/jadx/blob/master/CONTRIBUTING.md#pull-request-process) and use a title like `fix(gui): short description`.
+
+## License
+
+JADX was created by [skylot](https://github.com/skylot) and its [contributors](https://github.com/skylot/jadx/graphs/contributors). The original project and this fork are licensed under the [Apache License 2.0](LICENSE). Notices for third-party code are in the [NOTICE](NOTICE) file.
