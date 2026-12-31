@@ -29,6 +29,7 @@ import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.regions.Region;
 import jadx.core.dex.regions.SwitchRegion;
 import jadx.core.dex.regions.SwitchRegion.CaseInfo;
+import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.visitors.regions.AbstractRegionVisitor;
 import jadx.core.dex.visitors.regions.DepthRegionTraversal;
 import jadx.core.dex.visitors.regions.SwitchBreakVisitor;
@@ -85,8 +86,10 @@ public final class SwitchRegionMaker {
 	 * handle all blocks
 	 */
 	public static void insertBreaks(MethodNode mth, SwitchRegion sw) {
-		for (SwitchRegion.CaseInfo caseInfo : sw.getCases()) {
-			insertBreaksForCase(mth, sw, caseInfo.getContainer());
+		List<CaseInfo> cases = sw.getCases();
+		for (int i = 0; i < cases.size(); i++) {
+			IContainer nextCase = i + 1 < cases.size() ? cases.get(i + 1).getContainer() : null;
+			insertBreaksForCase(mth, sw, cases.get(i).getContainer(), nextCase);
 		}
 	}
 
@@ -393,7 +396,8 @@ public final class SwitchRegionMaker {
 	 * 'Break' optimizations (code duplication, unreachable, etc.) will be done at
 	 * {@link SwitchBreakVisitor}
 	 */
-	private static void insertBreaksForCase(MethodNode mth, SwitchRegion switchRegion, IContainer caseContainer) {
+	private static void insertBreaksForCase(MethodNode mth, SwitchRegion switchRegion,
+			IContainer caseContainer, @Nullable IContainer nextCase) {
 		BlockSet caseBlocks = new BlockSet(mth);
 		RegionUtils.visitBlockNodes(mth, caseContainer, caseBlocks::add);
 		DepthRegionTraversal.traverse(mth, caseContainer, new AbstractRegionVisitor() {
@@ -415,7 +419,7 @@ public final class SwitchRegionMaker {
 						}
 					}
 				}
-				if (insertBreak && canAppendBreak(region)) {
+				if (insertBreak && canAppendBreak(region) && !isFallThrough(region, caseContainer, nextCase)) {
 					region.getSubBlocks().add(buildBreakContainer(switchRegion));
 				}
 			}
@@ -431,5 +435,40 @@ public final class SwitchRegionMaker {
 		breakInsn.add(AFlag.SYNTHETIC);
 		breakInsn.addAttr(new RegionRefAttr(switchRegion));
 		return new InsnContainer(breakInsn);
+	}
+
+	/**
+	 * Check if region is the end of the case and goes to the start of the next one, 'break' not needed
+	 * for this
+	 */
+	private static boolean isFallThrough(IRegion region, IContainer caseContainer, @Nullable IContainer nextCase) {
+		if (nextCase == null || !caseContainer.contains(AFlag.FALL_THROUGH) || !isAtCaseEnd(region, caseContainer)) {
+			return false;
+		}
+		IContainer lastContainer = ListUtils.last(region.getSubBlocks());
+		if (!(lastContainer instanceof BlockNode)) {
+			return false;
+		}
+		List<BlockNode> successors = ((BlockNode) lastContainer).getCleanSuccessors();
+		return !successors.isEmpty() && ListUtils.allMatch(successors,
+				successor -> successor.contains(AFlag.FALL_THROUGH) && RegionUtils.isRegionContainsBlock(nextCase, successor));
+	}
+
+	private static boolean isAtCaseEnd(IRegion region, IContainer caseContainer) {
+		IRegion current = region;
+		while (current != caseContainer) {
+			IRegion parent = current.getParent();
+			if (parent == null || parent instanceof LoopRegion) {
+				return false;
+			}
+			if (parent instanceof Region) {
+				List<IContainer> subBlocks = parent.getSubBlocks();
+				if (ListUtils.anyMatch(subBlocks.subList(subBlocks.indexOf(current) + 1, subBlocks.size()), RegionUtils::notEmpty)) {
+					return false;
+				}
+			}
+			current = parent;
+		}
+		return true;
 	}
 }
