@@ -15,7 +15,7 @@ public class LoadTask<T> extends CancelableBackgroundTask {
 	private final String title;
 	private final AtomicReference<T> taskData;
 	private final Runnable bgTask;
-	private final Runnable uiTask;
+	private final Consumer<T> uiTask;
 
 	public LoadTask(Supplier<T> loadBgTask, Consumer<T> uiTask) {
 		this(NLS.str("progress.load"), loadBgTask, uiTask);
@@ -25,7 +25,7 @@ public class LoadTask<T> extends CancelableBackgroundTask {
 		this.title = title;
 		this.taskData = new AtomicReference<>();
 		this.bgTask = () -> taskData.set(loadBgTask.get());
-		this.uiTask = () -> uiTask.accept(taskData.get());
+		this.uiTask = uiTask;
 	}
 
 	@Override
@@ -42,6 +42,9 @@ public class LoadTask<T> extends CancelableBackgroundTask {
 
 	@Override
 	public void onFinish(ITaskInfo taskInfo) {
-		uiTask.run();
+		T data = taskData.get();
+		if (data != null) { // no data if load was canceled or failed
+			uiTask.accept(data);
+		}
 	}
 }
