@@ -156,6 +156,9 @@ public final class SwitchRegionMaker {
 		}
 		outs.clear(block.getId());
 		outs.clear(mth.getExitBlock().getId());
+		// case can end inside of 'try' block, but exception handler is not a code after switch
+		mth.getExceptionHandlers().forEach(handler -> outs.clear(handler.getHandlerBlock().getId()));
+		mth.getAllLoopsForBlock(block).forEach(loop -> outs.clear(loop.getStart().getId()));
 
 		BlockNode out = null;
 		if (outs.cardinality() == 1) {
