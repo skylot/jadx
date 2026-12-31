@@ -1,0 +1,21 @@
+.version 50  # Java 6, no StackMapTable
+.class public super jbc/TestEmptyTryRange
+
+.method public static test(Ljava/lang/String;)I
+    .max stack 1
+    .max locals 1
+
+  :L0
+    aload 0
+    invokevirtual java/lang/String trim ()Ljava/lang/String;
+    astore 0
+    aload 0
+    invokevirtual java/lang/String length ()I
+    ireturn
+  :L1
+    # not valid for JVM: start and end are same
+    .catch java/lang/NullPointerException :L0 .. :L0 goto :L1
+    pop
+    iconst_m1
+    ireturn
+.end method

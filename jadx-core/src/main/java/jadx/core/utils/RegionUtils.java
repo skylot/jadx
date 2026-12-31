@@ -589,6 +589,10 @@ public class RegionUtils {
 			return false;
 		}
 		if (cont instanceof IRegion) {
+			if (getFirstBlockNode(cont) != null && !isPathExists(block, cont) && !isRegionContainsBlock(cont, block)) {
+				// region is before block, but can include blocks reachable from both (loop end, for example)
+				return false;
+			}
 			IRegion region = (IRegion) cont;
 			for (IContainer c : region.getSubBlocks()) {
 				if (hasPathThroughBlock(block, c)) {

@@ -57,6 +57,7 @@ public class BlockExceptionHandler {
 
 		processCatchAttr(mth);
 		initExcHandlers(mth);
+		removeNotUsedHandlers(mth);
 
 		List<TryCatchBlockAttr> tryBlocks = prepareTryBlocks(mth);
 		connectExcHandlers(mth, tryBlocks);
@@ -187,6 +188,54 @@ public class BlockExceptionHandler {
 		}
 	}
 
+	/**
+	 * Remove handlers if code in 'try' block can't throw an exception
+	 */
+	private static void removeNotUsedHandlers(MethodNode mth) {
+		BlockSet reachable = collectReachableBlocks(mth);
+		int notUsed = 0;
+		for (ExceptionHandler eh : mth.getExceptionHandlers()) {
+			if (eh.getHandlerBlock() != null && !reachable.contains(eh.getHandlerBlock())) {
+				notUsed++;
+				eh.getBlocks().removeIf(reachable::contains);
+				eh.markForRemove();
+			}
+		}
+		if (notUsed == 0) {
+			return;
+		}
+		mth.addInfoComment("Removed exception handlers without throwing instructions in 'try' block: " + notUsed);
+		for (BlockNode block : mth.getBasicBlocks()) {
+			if (!reachable.contains(block) && block != mth.getExitBlock()) {
+				block.add(AFlag.REMOVE);
+			}
+		}
+		mth.clearExceptionHandlers();
+		mth.getExceptionHandlers().forEach(eh -> eh.getBlocks().removeIf(b -> b.contains(AFlag.REMOVE)));
+		BlockSplitter.detachMarkedBlocks(mth);
+	}
+
+	private static BlockSet collectReachableBlocks(MethodNode mth) {
+		BlockSet reachable = new BlockSet(mth);
+		Deque<BlockNode> queue = new ArrayDeque<>();
+		queue.add(mth.getEnterBlock());
+		while (!queue.isEmpty()) {
+			BlockNode block = queue.remove();
+			if (reachable.addChecked(block)) {
+				continue;
+			}
+			queue.addAll(block.getSuccessors());
+			CatchAttr catchAttr = block.get(AType.EXC_CATCH);
+			if (catchAttr != null) {
+				catchAttr.getHandlers().stream()
+						.map(ExceptionHandler::getHandlerBlock)
+						.filter(Objects::nonNull)
+						.forEach(queue::add);
+			}
+		}
+		return reachable;
+	}
+
 	private static List<TryCatchBlockAttr> prepareTryBlocks(MethodNode mth) {
 		Map<ExceptionHandler, List<BlockNode>> blocksByHandler = new HashMap<>();
 		for (BlockNode block : mth.getBasicBlocks()) {
@@ -242,7 +291,7 @@ public class BlockExceptionHandler {
 		}
 		checkForMultiCatch(mth, tryBlocks);
 		clearTryBlocks(mth, tryBlocks);
-		sortHandlers(mth, tryBlocks);
+		tryBlocks.forEach(tryBlock -> sortHandlers(mth, tryBlock));
 
 		if (Consts.DEBUG_EXC_HANDLERS) {
 			LOG.debug("Result try-catch blocks:");
@@ -604,27 +653,25 @@ public class BlockExceptionHandler {
 		return true;
 	}
 
-	private static void sortHandlers(MethodNode mth, List<TryCatchBlockAttr> tryBlocks) {
+	public static void sortHandlers(MethodNode mth, TryCatchBlockAttr tryBlock) {
 		TypeCompare typeCompare = mth.root().getTypeCompare();
 		Comparator<ArgType> comparator = typeCompare.getReversedComparator();
-		for (TryCatchBlockAttr tryBlock : tryBlocks) {
-			for (ExceptionHandler handler : tryBlock.getHandlers()) {
-				handler.getCatchTypes().sort((first, second) -> compareByTypeAndName(comparator, first, second));
-			}
-			tryBlock.getHandlers().sort((first, second) -> {
-				if (first.equals(second)) {
-					throw new JadxRuntimeException("Same handlers in try block: " + tryBlock);
-				}
-				if (first.isCatchAll()) {
-					return 1;
-				}
-				if (second.isCatchAll()) {
-					return -1;
-				}
-				return compareByTypeAndName(comparator,
-						ListUtils.first(first.getCatchTypes()), ListUtils.first(second.getCatchTypes()));
-			});
+		for (ExceptionHandler handler : tryBlock.getHandlers()) {
+			handler.getCatchTypes().sort((first, second) -> compareByTypeAndName(comparator, first, second));
 		}
+		tryBlock.getHandlers().sort((first, second) -> {
+			if (first.equals(second)) {
+				throw new JadxRuntimeException("Same handlers in try block: " + tryBlock);
+			}
+			if (first.isCatchAll()) {
+				return 1;
+			}
+			if (second.isCatchAll()) {
+				return -1;
+			}
+			return compareByTypeAndName(comparator,
+					ListUtils.first(first.getCatchTypes()), ListUtils.first(second.getCatchTypes()));
+		});
 	}
 
 	@SuppressWarnings("ComparatorResultComparison")

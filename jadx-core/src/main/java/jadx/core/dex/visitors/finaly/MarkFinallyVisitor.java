@@ -28,11 +28,13 @@ import jadx.core.dex.trycatch.TryEdgeScopeGroupMap;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.dex.visitors.ConstInlineVisitor;
 import jadx.core.dex.visitors.JadxVisitor;
+import jadx.core.dex.visitors.blocks.BlockExceptionHandler;
 import jadx.core.dex.visitors.finaly.traverser.TraverserController;
 import jadx.core.dex.visitors.finaly.traverser.TraverserException;
 import jadx.core.dex.visitors.finaly.traverser.state.TraverserActivePathState;
 import jadx.core.dex.visitors.ssa.SSATransform;
 import jadx.core.utils.BlockUtils;
+import jadx.core.utils.InsnUtils;
 import jadx.core.utils.ListUtils;
 import jadx.core.utils.Pair;
 import jadx.core.utils.exceptions.JadxRuntimeException;
@@ -223,6 +225,10 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		if (handlerFinalInsn != null && handlerFinalInsn.getType() == InsnType.MOVE_EXCEPTION) {
 			handlerBlocks.remove(handlerBlock); // exclude block with 'move-exception'
 		}
+		if (handlerBlocks.isEmpty()) {
+			// all handler code can be reached from other edges: scope is unknown
+			return null;
+		}
 
 		BlockNode bottomBlock = BlockUtils.getBottomBlock(handlerBlocks);
 		if (bottomBlock == null) {
@@ -282,7 +288,7 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			return false;
 		}
 		Map<InsnNode, List<InsnNode>> insns = findCommonInsns(mth, tryInfo);
-		if (insns == null || insns.isEmpty()) {
+		if (insns == null || insns.isEmpty() || isOtherConstCondition(mth, tryInfo, insns.keySet())) {
 			return false;
 		}
 		Set<InsnNode> ignoredFinallyInsns = new HashSet<>();
@@ -340,11 +346,13 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		if (mergeInnerTryBlocks) {
 			List<TryCatchBlockAttr> innerTryBlocks = tryInfo.tryBlock.getInnerTryBlocks();
 			for (TryCatchBlockAttr innerTryBlock : innerTryBlocks) {
-				tryInfo.tryBlock.getHandlers().addAll(innerTryBlock.getHandlers());
+				List<ExceptionHandler> mergedHandlers = tryInfo.tryBlock.getHandlers();
+				innerTryBlock.getHandlers().stream().filter(h -> !mergedHandlers.contains(h)).forEach(mergedHandlers::add);
 				tryInfo.tryBlock.getBlocks().addAll(innerTryBlock.getBlocks());
 				innerTryBlock.setMerged(true);
 			}
 			tryInfo.tryBlock.setBlocks(ListUtils.distinctList(tryInfo.tryBlock.getBlocks()));
+			BlockExceptionHandler.sortHandlers(mth, tryInfo.tryBlock);
 			innerTryBlocks.clear();
 		}
 		return true;
@@ -464,6 +472,21 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		SSAVar fromSsaVar = ((RegisterArg) fromArg).getSVar();
 		SSAVar toSsaVar = ((RegisterArg) toArg).getSVar();
 		toSsaVar.setCodeVar(fromSsaVar.getCodeVar());
+	}
+
+	/**
+	 * Constant condition in 'finally' which was not found in the copies:
+	 * the variable has other value there, so the copies execute other branch.
+	 */
+	private static boolean isOtherConstCondition(MethodNode mth, TryExtractInfo tryInfo, Set<InsnNode> foundInsns) {
+		return ListUtils.anyMatch(tryInfo.handlerScopes.getBlocksForHandler(tryInfo.finallyHandler), block -> {
+			InsnNode lastInsn = BlockUtils.getLastInsn(block);
+			return lastInsn != null
+					&& lastInsn.getType() == InsnType.IF
+					&& InsnUtils.getConstValueByArg(mth.root(), lastInsn.getArg(0)) != null
+					&& InsnUtils.getConstValueByArg(mth.root(), lastInsn.getArg(1)) != null
+					&& !foundInsns.contains(lastInsn);
+		});
 	}
 
 	/**

@@ -1,6 +1,5 @@
 package jadx.tests.integration.trycatch;
 
-import jadx.NotYetImplemented;
 import jadx.core.dex.nodes.ClassNode;
 import jadx.tests.api.SmaliTest;
 import jadx.tests.api.extensions.profiles.TestProfile;
@@ -44,23 +43,8 @@ public class TestTryCatchFinally18 extends SmaliTest {
 		}
 	}
 
-	@TestWithProfiles({ TestProfile.DX_J8, TestProfile.D8_J11 })
+	@TestWithProfiles({ TestProfile.DX_J8, TestProfile.D8_J11, TestProfile.JAVA8 })
 	public void test() {
-		disableCompilation();
-		ClassNode node = getClassNode(TestCls.class);
-		assertThat(node)
-				.code()
-				.containsOne("TCls.doSomething()")
-				.containsOne("TCls.dispose()")
-				.containsOne("} finally")
-				.containsOne("catch (NullPointerException ")
-				.containsOne("catch (UnsupportedOperationException ")
-				.doesNotContain("catch (Throwable");
-	}
-
-	@NotYetImplemented("To be investigated why J8 does not work")
-	@TestWithProfiles({ TestProfile.JAVA8 })
-	public void testJ8() {
 		disableCompilation();
 		ClassNode node = getClassNode(TestCls.class);
 		assertThat(node)
