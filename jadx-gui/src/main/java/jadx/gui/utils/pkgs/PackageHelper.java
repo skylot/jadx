@@ -77,7 +77,10 @@ public class PackageHelper {
 		List<JPackage> list = new ArrayList<>();
 		for (JavaPackage javaPkg : wrapper.getPackages()) {
 			if (javaPkg.isLeaf() || !javaPkg.getClasses().isEmpty()) {
-				JPackage pkg = buildJPackage(javaPkg, false);
+				JPackage pkg = buildJPackage(javaPkg, javaPkg.getFullName(), false);
+				if (addToSameNamePkg(pkg)) {
+					continue;
+				}
 				pkg.setName(javaPkg.getFullName());
 				list.add(pkg);
 				pkgInfoMap.put(javaPkg.getPkgNode().getAliasPkgInfo(), pkg);
@@ -90,23 +93,27 @@ public class PackageHelper {
 	private List<JPackage> prepareHierarchyPackages() {
 		JPackage root = JPackage.makeTmpRoot();
 		List<JavaPackage> packages = wrapper.getPackages();
-		List<JPackage> jPackages = new ArrayList<>(packages.size());
+		List<JPackage> packagesToLink = new ArrayList<>();
 		// create nodes for exists packages
 		for (JavaPackage javaPkg : packages) {
-			JPackage jPkg = buildJPackage(javaPkg, false);
-			jPackages.add(jPkg);
 			PackageInfo aliasPkgInfo = javaPkg.getPkgNode().getAliasPkgInfo();
-			jPkg.setName(aliasPkgInfo.getName());
-			pkgInfoMap.put(aliasPkgInfo, jPkg);
-			if (aliasPkgInfo.isRoot()) {
-				root.getSubPackages().add(jPkg);
+			JPackage jPkg = buildJPackage(javaPkg, aliasPkgInfo.getFullName(), false);
+			if (addToSameNamePkg(jPkg)) {
+				jPkg = pkgInfoMap.get(aliasPkgInfo);
+			} else {
+				jPkg.setName(aliasPkgInfo.getName());
+				pkgInfoMap.put(aliasPkgInfo, jPkg);
+				if (aliasPkgInfo.isRoot()) {
+					root.getSubPackages().add(jPkg);
+				}
+			}
+			if (javaPkg.isLeaf() || !javaPkg.getClasses().isEmpty()) {
+				packagesToLink.add(jPkg);
 			}
 		}
 		// link subpackages, create missing packages created by renames
-		for (JPackage jPkg : jPackages) {
-			if (jPkg.getPkg().isLeaf()) {
-				buildLeafPath(jPkg, root, pkgInfoMap);
-			}
+		for (JPackage jPkg : packagesToLink) {
+			buildLeafPath(jPkg, root, pkgInfoMap);
 		}
 		List<JPackage> toMerge = new ArrayList<>();
 		traverseMiddlePackages(root, toMerge);
@@ -124,7 +131,7 @@ public class PackageHelper {
 			}
 			JPackage parentJPkg = pkgMap.get(current);
 			if (parentJPkg == null) {
-				parentJPkg = buildJPackage(currentJPkg.getPkg(), true);
+				parentJPkg = buildJPackage(currentJPkg.getPkg(), current.getFullName(), true);
 				parentJPkg.setName(current.getName());
 				pkgMap.put(current, parentJPkg);
 				if (current.isRoot()) {
@@ -168,16 +175,27 @@ public class PackageHelper {
 		return jPkg;
 	}
 
-	private JPackage buildJPackage(JavaPackage javaPkg, boolean synthetic) {
-		boolean pkgEnabled = isPkgEnabled(javaPkg.getRawFullName(), excludedPackages);
+	// several packages can have the same alias (like after moving a class into a renamed package)
+	private boolean addToSameNamePkg(JPackage jPkg) {
+		JPackage samePkg = pkgInfoMap.get(jPkg.getPkg().getPkgNode().getAliasPkgInfo());
+		if (samePkg == null) {
+			return false;
+		}
+		samePkg.getClasses().addAll(jPkg.getClasses());
+		samePkg.getClasses().sort(CLASS_COMPARATOR);
+		return true;
+	}
+
+	private JPackage buildJPackage(JavaPackage javaPkg, String fullName, boolean synthetic) {
+		boolean pkgEnabled = isPkgEnabled(fullName, excludedPackages);
 		List<JClass> classes;
 		if (synthetic) {
 			classes = Collections.emptyList();
 		} else {
-			classes = Utils.collectionMap(javaPkg.getClassesNoDup(), nodeCache::makeFrom);
+			classes = new ArrayList<>(Utils.collectionMap(javaPkg.getClassesNoDup(), nodeCache::makeFrom));
 			classes.sort(CLASS_COMPARATOR);
 		}
-		return nodeCache.newJPackage(javaPkg, synthetic, pkgEnabled, classes);
+		return nodeCache.newJPackage(javaPkg, fullName, synthetic, pkgEnabled, classes);
 	}
 
 	private static boolean isPkgEnabled(String fullPkgName, List<String> excludedPackages) {

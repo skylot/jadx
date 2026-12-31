@@ -23,6 +23,7 @@ public class JPackage extends JNode {
 	public static final String PACKAGE_DEFAULT_HTML_STR = wrapHtml(fadeHtml(escapeHtml("<empty>")));
 
 	private final JavaPackage pkg;
+	private final String fullName;
 	private final boolean enabled;
 	private final List<JClass> classes;
 	private final List<JPackage> subPackages;
@@ -38,8 +39,10 @@ public class JPackage extends JNode {
 	/**
 	 * Should be called only from JNodeCache!
 	 */
-	public JPackage(JavaPackage pkg, boolean enabled, List<JClass> classes, List<JPackage> subPackages, boolean synthetic) {
+	public JPackage(JavaPackage pkg, String fullName, boolean enabled, List<JClass> classes, List<JPackage> subPackages,
+			boolean synthetic) {
 		this.pkg = pkg;
+		this.fullName = fullName;
 		this.enabled = enabled;
 		this.classes = classes;
 		this.subPackages = subPackages;
@@ -47,7 +50,7 @@ public class JPackage extends JNode {
 	}
 
 	public static JPackage makeTmpRoot() {
-		return new JPackage(null, true, Collections.emptyList(), new ArrayList<>(), true);
+		return new JPackage(null, "", true, Collections.emptyList(), new ArrayList<>(), true);
 	}
 
 	public void update() {
@@ -84,6 +87,10 @@ public class JPackage extends JNode {
 
 	public void setName(String name) {
 		this.name = name;
+	}
+
+	public String getFullName() {
+		return fullName;
 	}
 
 	public List<JPackage> getSubPackages() {

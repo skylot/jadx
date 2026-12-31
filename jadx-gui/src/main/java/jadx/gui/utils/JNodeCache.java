@@ -81,8 +81,8 @@ public class JNodeCache {
 		return jCls;
 	}
 
-	public JPackage newJPackage(JavaPackage javaPkg, boolean synthetic, boolean pkgEnabled, List<JClass> classes) {
-		JPackage jPackage = new JPackage(javaPkg, pkgEnabled, classes, new ArrayList<>(), synthetic);
+	public JPackage newJPackage(JavaPackage javaPkg, String fullName, boolean synthetic, boolean pkgEnabled, List<JClass> classes) {
+		JPackage jPackage = new JPackage(javaPkg, fullName, pkgEnabled, classes, new ArrayList<>(), synthetic);
 		put(javaPkg, jPackage);
 		return jPackage;
 	}

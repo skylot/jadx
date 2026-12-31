@@ -67,7 +67,7 @@ public class JPackagePopupMenu extends JPopupMenu {
 		excludeItem.setSelected(!pkg.isEnabled());
 		excludeItem.addItemListener(e -> {
 			JadxWrapper wrapper = mainWindow.getWrapper();
-			String fullName = pkg.getPkg().getFullName();
+			String fullName = pkg.getFullName();
 			if (excludeItem.isSelected()) {
 				wrapper.addExcludedPackage(fullName);
 			} else {
