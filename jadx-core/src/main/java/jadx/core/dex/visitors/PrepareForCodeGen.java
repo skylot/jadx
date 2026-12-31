@@ -31,6 +31,7 @@ import jadx.core.dex.instructions.InvokeNode;
 import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.InsnWrapArg;
+import jadx.core.dex.instructions.args.PrimitiveType;
 import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.instructions.mods.ConstructorInsn;
 import jadx.core.dex.instructions.mods.TernaryInsn;
@@ -183,7 +184,8 @@ public class PrepareForCodeGen extends AbstractVisitor {
 
 	/**
 	 * Remove parenthesis for wrapped insn in arith '+' or '-'
-	 * ('(a + b) +c' => 'a + b + c')
+	 * ('(a + b) +c' => 'a + b + c').
+	 * Keep 'a + (b + c)' for float and double: '+' and '*' are not associative for these types
 	 */
 	private static void removeParenthesis(InsnNode insn) {
 		if (insn.getType() == InsnType.ARITH) {
@@ -194,7 +196,8 @@ public class PrepareForCodeGen extends AbstractVisitor {
 					InsnArg arg = arith.getArg(i);
 					if (arg.isInsnWrap()) {
 						InsnNode wrapInsn = ((InsnWrapArg) arg).getWrapInsn();
-						if (wrapInsn.getType() == InsnType.ARITH && ((ArithNode) wrapInsn).getOp() == op) {
+						if (wrapInsn.getType() == InsnType.ARITH && ((ArithNode) wrapInsn).getOp() == op
+								&& (i == 0 || !isFloatArith(arith))) {
 							wrapInsn.add(AFlag.DONT_WRAP);
 						}
 						removeParenthesis(wrapInsn);
@@ -212,6 +215,19 @@ public class PrepareForCodeGen extends AbstractVisitor {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Check both args: implicit cast to float or double can be already removed from one of them
+	 */
+	private static boolean isFloatArith(ArithNode arith) {
+		for (InsnArg arg : arith.getArguments()) {
+			ArgType type = arg.getType();
+			if (type.canBePrimitive(PrimitiveType.FLOAT) || type.canBePrimitive(PrimitiveType.DOUBLE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static void removeParenthesis(IfCondition cond) {
