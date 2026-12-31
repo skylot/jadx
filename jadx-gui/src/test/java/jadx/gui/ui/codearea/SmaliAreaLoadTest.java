@@ -151,6 +151,23 @@ class SmaliAreaLoadTest {
 	}
 
 	@Test
+	void loadAgainAfterCancel() throws Exception {
+		setBreakpoint();
+		openBytecodeArea();
+		int pos = methodPos("second()V");
+		SwingUtilities.invokeAndWait(() -> area.scrollToDebugPos(pos));
+		cancelNextLoad();
+		assertThat(area.isLoaded()).isFalse();
+
+		area.load();
+		runNextLoad();
+		assertThat(area.isLoaded()).isTrue();
+		assertThat(area.getText()).contains("second()V");
+		assertThat(area.getCaretPosition()).isEqualTo(pos);
+		assertThat(BreakpointManager.getPositions(cls)).hasSize(1);
+	}
+
+	@Test
 	void closeBeforeLoad() throws Exception {
 		openBytecodeArea();
 		SwingUtilities.invokeAndWait(() -> {
@@ -223,6 +240,13 @@ class SmaliAreaLoadTest {
 		ITaskExecutor executor = task.scheduleTasks();
 		executor.execute();
 		executor.awaitTermination();
+		SwingUtilities.invokeAndWait(() -> task.onFinish(null));
+		TestMainWindowShim.waitForUiThread();
+	}
+
+	private void cancelNextLoad() throws Exception {
+		IBackgroundTask task = loadTasks.remove();
+		task.cancel();
 		SwingUtilities.invokeAndWait(() -> task.onFinish(null));
 		TestMainWindowShim.waitForUiThread();
 	}
