@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +44,6 @@ import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.files.FileUtils;
 import jadx.zip.IZipEntry;
 import jadx.zip.ZipContent;
-import jadx.zip.ZipReader;
 
 /**
  * Scan opened jadx plugin for dangerous API usage to help with plugin code review
@@ -59,8 +57,8 @@ public class PluginApiScan implements JadxPlugin {
 	private static final Pattern CURRENT_DIR = Pattern.compile("(?:[a-z]:)?[.\\\\]*");
 
 	private final List<String> entryClasses;
-	private final ZipReader zipReader;
-	private volatile List<String> hiddenClasses = Collections.emptyList();
+	private final JadxDecompiler decompiler;
+	private volatile @Nullable HiddenCode hiddenCode;
 	private @Nullable JadxGuiContextExt guiContextExt;
 	private volatile @Nullable ApiScanResult result;
 
@@ -69,7 +67,7 @@ public class PluginApiScan implements JadxPlugin {
 		if (entryClasses == null) {
 			return null;
 		}
-		PluginApiScan plugin = new PluginApiScan(entryClasses, decompiler.getZipReader());
+		PluginApiScan plugin = new PluginApiScan(entryClasses, decompiler);
 		decompiler.registerPlugin(plugin);
 		return plugin;
 	}
@@ -258,9 +256,9 @@ public class PluginApiScan implements JadxPlugin {
 		return new ArrayList<>(classes);
 	}
 
-	private PluginApiScan(List<String> entryClasses, ZipReader zipReader) {
+	private PluginApiScan(List<String> entryClasses, JadxDecompiler decompiler) {
 		this.entryClasses = entryClasses;
-		this.zipReader = zipReader;
+		this.decompiler = decompiler;
 	}
 
 	@Override
@@ -290,19 +288,17 @@ public class PluginApiScan implements JadxPlugin {
 		return result;
 	}
 
-	/**
-	 * Code which java can load from this plugin, but it is not shown and not scanned
-	 */
-	public List<String> getHiddenClasses() {
-		return hiddenClasses;
+	public @Nullable HiddenCode getHiddenCode() {
+		return hiddenCode;
 	}
 
 	private void showResults() {
 		ApiScanResult scanResult = result;
-		if (scanResult == null || guiContextExt == null) {
+		HiddenCode hidden = hiddenCode;
+		if (scanResult == null || hidden == null || guiContextExt == null) {
 			return;
 		}
-		ApiScanNode scanResultsNode = new ApiScanNode(guiContextExt, scanResult, hiddenClasses);
+		ApiScanNode scanResultsNode = new ApiScanNode(guiContextExt, scanResult, hidden);
 		IJadxTree tree = guiContextExt.getMainWindow().getTree();
 		tree.addNode(BaseTreeNodeEnum.ROOT, scanResultsNode);
 		tree.openTreeNodeContent(scanResultsNode);
@@ -318,7 +314,7 @@ public class PluginApiScan implements JadxPlugin {
 
 		@Override
 		public void init(RootNode root) {
-			hiddenClasses = HiddenClassSearch.search(root, zipReader, root.getArgs().getInputFiles().get(0));
+			hiddenCode = HiddenClassSearch.search(decompiler, root, root.getArgs().getInputFiles().get(0));
 			result = new ApiScanner(root, entryClasses).scan();
 			showResults();
 		}

@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
@@ -26,6 +27,7 @@ import java.util.zip.ZipOutputStream;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
+import org.apache.commons.text.StringEscapeUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -33,6 +35,8 @@ import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
 import jadx.api.JavaClass;
 import jadx.core.utils.ListUtils;
+import jadx.gui.plugins.apiscan.HiddenCode.CheckStatus;
+import jadx.gui.utils.NLS;
 
 import static jadx.gui.plugins.apiscan.ApiCategory.EXIT;
 import static jadx.gui.plugins.apiscan.ApiCategory.FILES;
@@ -500,7 +504,9 @@ class PluginApiScanTest {
 					.filteredOn(result::isReachable)
 					.extracting(ApiUsage::getApi)
 					.contains("java.lang.Runtime.exec");
-			assertThat(apiScan.getHiddenClasses()).containsExactly(expectedHidden);
+			assertThat(apiScan.getHiddenCode()).isNotNull();
+			assertThat(apiScan.getHiddenCode().getFiles()).containsExactly(expectedHidden);
+			assertThat(apiScan.getHiddenCode().getStatus()).isEqualTo(CheckStatus.FULL);
 		}
 	}
 
@@ -661,18 +667,90 @@ class PluginApiScanTest {
 
 	@Test
 	void showIncompleteCheckForConvertedCode() throws Exception {
-		String warning = "Check is incomplete: disable option 'Use dx/d8 to convert java bytecode' and reload";
 		Path jar = buildJar(PLUGIN_SRC, true);
-		checkHiddenWithDx(jar, warning);
+		checkHidden(buildDxArgs(true), jar, CheckStatus.DX_ENABLED);
 		// jars in zip are not converted and not shown
-		checkHiddenWithDx(buildZip("evil-plugin.jar", Files.readAllBytes(jar)), warning, "evil-plugin.jar: " + PLUGIN_CLASS_FILE);
+		checkHidden(buildDxArgs(true), buildZip("evil-plugin.jar", Files.readAllBytes(jar)), CheckStatus.DX_ENABLED,
+				"evil-plugin.jar: " + PLUGIN_CLASS_FILE);
 	}
 
-	private static void checkHiddenWithDx(Path file, String... expected) {
+	@Test
+	void checkByPluginWhichLoadedCode() throws Exception {
+		String cls = "evil-plugin.jar: " + PLUGIN_CLASS_FILE;
+		Path jar = buildJar(PLUGIN_SRC, true);
+		checkHidden(buildDxArgs(false, "java-input"), jar, CheckStatus.JAVA_INPUT_DISABLED);
+		checkHidden(buildDxArgs(true, "java-input"), jar, CheckStatus.JAVA_INPUT_DISABLED);
+		checkHidden(buildDxArgs(true, "java-convert"), jar, CheckStatus.FULL);
+		checkHidden(buildDxArgs(false, "java-input", "java-convert"), jar, CheckStatus.NOT_LOADED, cls);
+
+		Path zip = buildZip("evil-plugin.jar", Files.readAllBytes(jar));
+		checkHidden(buildDxArgs(false, "java-input"), zip, CheckStatus.JAVA_INPUT_DISABLED, cls);
+		checkHidden(buildDxArgs(true, "java-convert"), zip, CheckStatus.FULL);
+		checkHidden(buildDxArgs(true, "java-input", "java-convert"), zip, CheckStatus.NOT_LOADED, cls);
+	}
+
+	@Test
+	void keepHiddenCodeFoundBeforeError() throws Exception {
+		HiddenCode hiddenCode = openPlugin(new JadxArgs(), buildZipWithDamagedFile(), PluginApiScan::getHiddenCode);
+		assertThat(hiddenCode).isNotNull();
+		assertThat(hiddenCode.getError()).isNotNull();
+		assertThat(hiddenCode.getFiles()).containsExactly("evil-plugin.jar: META-INF/versions/9/" + PLUGIN_CLASS_FILE);
+	}
+
+	@Test
+	void showCheckProblemsApartFromHiddenCode() throws Exception {
+		NLS.setLocale(NLS.defaultLocale());
+		String hiddenCodeWarning = "not shown in jadx and not scanned";
+		Path jar = buildJar(PLUGIN_SRC, true);
+		assertThat(buildPage(new JadxArgs(), jar))
+				.doesNotContain("Check for code not shown", "Java classes are not loaded", hiddenCodeWarning);
+		assertThat(buildPage(buildDxArgs(true), jar))
+				.contains("is incomplete, because option '" + StringEscapeUtils.escapeHtml4(NLS.str("preferences.useDx")) + "' is enabled")
+				.doesNotContain(hiddenCodeWarning, "<h2>Not shown in jadx</h2>");
+		assertThat(buildPage(buildDxArgs(false, "java-input"), jar))
+				.contains("is incomplete, because plugin 'Java Input' is disabled", "--disable-plugins")
+				.doesNotContain(hiddenCodeWarning);
+		assertThat(buildPage(buildDxArgs(false, "java-input", "java-convert"), jar))
+				.contains("Java classes are not loaded, because plugin 'Java Input' is disabled", "--disable-plugins",
+						hiddenCodeWarning + " (1)");
+		assertThat(buildPage(new JadxArgs(), buildZipWithDamagedFile()))
+				.contains("Check for code not shown in jadx failed: ", hiddenCodeWarning + " (1)");
+	}
+
+	private static String buildPage(JadxArgs args, Path file) {
+		return openPlugin(args, file, scan -> new ApiScanNode(null, scan.getResult(), scan.getHiddenCode()).getHtml());
+	}
+
+	private static <T> T openPlugin(JadxArgs args, Path file, Function<PluginApiScan, T> getData) {
+		args.setInputFile(file.toFile());
+		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
+			jadx.load();
+			return getData.apply(apiScan);
+		}
+	}
+
+	private Path buildZipWithDamagedFile() throws Exception {
+		byte[] cls = buildPluginClass(PLUGIN_SRC);
+		byte[] jar = Files.readAllBytes(buildZip(
+				PLUGIN_CLASS_FILE, buildPluginClass(SAFE_PLUGIN_SRC),
+				"META-INF/versions/9/" + PLUGIN_CLASS_FILE, cls,
+				PLUGIN_SERVICE_FILE, "evil.EvilPlugin".getBytes(StandardCharsets.UTF_8)));
+		Path zip = buildZip("evil-plugin.jar", jar, "readme.txt", new byte[1000]);
+		byte[] bytes = Files.readAllBytes(zip);
+		// first name is in the local header, compressed data is placed after it
+		int dataStart = new String(bytes, StandardCharsets.ISO_8859_1).indexOf("readme.txt") + "readme.txt".length();
+		bytes[dataStart] = (byte) 0xFF;
+		return Files.write(zip, bytes);
+	}
+
+	private static JadxArgs buildDxArgs(boolean useDx, String... disabledPlugins) {
 		JadxArgs args = new JadxArgs();
-		args.setUseDxInput(true);
+		args.setUseDxInput(useDx);
+		args.setDisabledPlugins(ListUtils.mutableSetOf(disabledPlugins));
 		args.getPluginOptions().put("java-convert.mode", "D8"); // dx don't close input file
-		checkHidden(args, file, expected);
+		return args;
 	}
 
 	@Test
@@ -707,17 +785,15 @@ class PluginApiScanTest {
 	}
 
 	private static void checkHidden(Path file, String... expected) {
-		checkHidden(new JadxArgs(), file, expected);
+		checkHidden(new JadxArgs(), file, CheckStatus.FULL, expected);
 	}
 
-	private static void checkHidden(JadxArgs args, Path file, String... expected) {
-		args.setInputFile(file.toFile());
-		try (JadxDecompiler jadx = new JadxDecompiler(args)) {
-			PluginApiScan apiScan = PluginApiScan.register(jadx);
-			assertThat(apiScan).isNotNull();
-			jadx.load();
-			assertThat(apiScan.getHiddenClasses()).containsExactly(expected);
-		}
+	private static void checkHidden(JadxArgs args, Path file, CheckStatus status, String... expected) {
+		HiddenCode hiddenCode = openPlugin(args, file, PluginApiScan::getHiddenCode);
+		assertThat(hiddenCode).isNotNull();
+		assertThat(hiddenCode.getFiles()).containsExactly(expected);
+		assertThat(hiddenCode.getStatus()).isEqualTo(status);
+		assertThat(hiddenCode.getError()).isNull();
 	}
 
 	private byte[] buildPluginClass(List<String> src) throws Exception {

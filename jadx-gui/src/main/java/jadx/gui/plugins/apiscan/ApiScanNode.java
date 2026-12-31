@@ -19,7 +19,9 @@ import jadx.api.gui.plugins.JadxGuiContextExt;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.utils.Utils;
 import jadx.gui.code.HtmlContentPanel;
+import jadx.gui.plugins.apiscan.HiddenCode.CheckStatus;
 import jadx.gui.tree.JadxTreeNode;
+import jadx.gui.utils.NLS;
 import jadx.gui.utils.UiUtils;
 
 public class ApiScanNode extends JadxTreeNode {
@@ -31,9 +33,9 @@ public class ApiScanNode extends JadxTreeNode {
 	private final List<MethodNode> links = new ArrayList<>();
 	private final String html;
 
-	ApiScanNode(JadxGuiContextExt guiContextExt, ApiScanResult result, List<String> hiddenClasses) {
+	ApiScanNode(JadxGuiContextExt guiContextExt, ApiScanResult result, HiddenCode hiddenCode) {
 		this.guiContextExt = guiContextExt;
-		this.html = buildHtml(result, hiddenClasses);
+		this.html = buildHtml(result, hiddenCode);
 	}
 
 	@Override
@@ -62,7 +64,11 @@ public class ApiScanNode extends JadxTreeNode {
 		return true;
 	}
 
-	private String buildHtml(ApiScanResult result, List<String> hiddenClasses) {
+	String getHtml() {
+		return html;
+	}
+
+	private String buildHtml(ApiScanResult result, HiddenCode hiddenCode) {
 		StringEscapeUtils.Builder builder = StringEscapeUtils.builder(StringEscapeUtils.ESCAPE_HTML4);
 		builder.append("<html><body>");
 		builder.append("<h1>Dangerous API usage</h1>");
@@ -70,9 +76,14 @@ public class ApiScanNode extends JadxTreeNode {
 		builder.append("Calls reachable from plugin entry classes are listed first,"
 				+ " but malicious code can be added into any class, so check other code too.<br>");
 		builder.append("This is a simple scan: it can miss calls hidden by reflection or obfuscation.</p>");
-		if (!hiddenClasses.isEmpty()) {
+		addCheckStatus(builder, hiddenCode.getStatus());
+		if (hiddenCode.getError() != null) {
+			builder.append("<p><b>Check for code not shown in jadx failed: ").escape(hiddenCode.getError()).append("</b></p>");
+		}
+		List<String> hiddenFiles = hiddenCode.getFiles();
+		if (!hiddenFiles.isEmpty()) {
 			builder.append("<p><b>Warning: some code of this plugin is not shown in jadx and not scanned (")
-					.append(Integer.toString(hiddenClasses.size())).append("), see the list at the end.</b></p>");
+					.append(Integer.toString(hiddenFiles.size())).append("), see the list at the end.</b></p>");
 		}
 		List<ApiUsage> reachable = new ArrayList<>();
 		List<ApiUsage> other = new ArrayList<>();
@@ -85,15 +96,33 @@ public class ApiScanNode extends JadxTreeNode {
 		}
 		addSection(builder, "Reachable from plugin entry", reachable);
 		addSection(builder, "Other code", other);
-		if (!hiddenClasses.isEmpty()) {
+		if (!hiddenFiles.isEmpty()) {
 			builder.append("<h2>Not shown in jadx</h2>");
 			builder.append("<p>Java can load these classes from plugin, check them with other tools:</p>");
 			builder.append("<ul>");
-			hiddenClasses.forEach(cls -> builder.append("<li>").escape(cls).append("</li>"));
+			hiddenFiles.forEach(file -> builder.append("<li>").escape(file).append("</li>"));
 			builder.append("</ul>");
 		}
 		builder.append("</body></html>");
 		return builder.toString();
+	}
+
+	private static void addCheckStatus(StringEscapeUtils.Builder builder, CheckStatus status) {
+		switch (status) {
+			case DX_ENABLED:
+				builder.append("<p><b>Check for code not shown in jadx is incomplete, because option '")
+						.escape(NLS.str("preferences.useDx"))
+						.append("' is enabled. Disable it in Preferences for a full check.</b></p>");
+				break;
+			case JAVA_INPUT_DISABLED:
+				builder.append("<p><b>Check for code not shown in jadx is incomplete, because plugin "
+						+ "'Java Input' is disabled. Remove 'java-input' from option '--disable-plugins' for a full check.</b></p>");
+				break;
+			case NOT_LOADED:
+				builder.append("<p><b>Java classes are not loaded, because plugin 'Java Input' is disabled. "
+						+ "Remove 'java-input' from option '--disable-plugins' to load them.</b></p>");
+				break;
+		}
 	}
 
 	private void addSection(StringEscapeUtils.Builder builder, String title, List<ApiUsage> usages) {

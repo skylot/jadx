@@ -11,7 +11,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -26,11 +25,15 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.JadxDecompiler;
 import jadx.api.plugins.input.data.IClassData;
 import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.nodes.ClassNode;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.plugins.JadxPluginManager;
+import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.files.FileUtils;
+import jadx.gui.plugins.apiscan.HiddenCode.CheckStatus;
 import jadx.plugins.input.java.JavaClassReader;
 import jadx.plugins.input.java.data.JavaClassData;
 import jadx.zip.IZipEntry;
@@ -60,7 +63,7 @@ final class HiddenClassSearch {
 
 	private final RootNode root;
 	private final ZipReader zipReader;
-	private final Path tempDir;
+	private final CheckStatus status;
 
 	private final Set<String> hidden = new TreeSet<>();
 	/**
@@ -68,32 +71,46 @@ final class HiddenClassSearch {
 	 */
 	private @Nullable File singleJar;
 
-	static List<String> search(RootNode root, ZipReader zipReader, File pluginFile) {
+	static HiddenCode search(JadxDecompiler decompiler, RootNode root, File pluginFile) {
+		HiddenClassSearch search = new HiddenClassSearch(decompiler, root);
+		String error = null;
 		try {
-			return new HiddenClassSearch(root, zipReader).process(pluginFile);
+			search.process(pluginFile);
 		} catch (Exception e) {
 			LOG.error("Hidden classes search failed for file: {}", pluginFile, e);
-			return Collections.singletonList("Unknown, check failed: " + e.getMessage());
+			error = e.toString();
 		}
+		return new HiddenCode(new ArrayList<>(search.hidden), search.status, error);
 	}
 
-	private HiddenClassSearch(RootNode root, ZipReader zipReader) throws IOException {
+	private HiddenClassSearch(JadxDecompiler decompiler, RootNode root) {
 		this.root = root;
-		this.zipReader = zipReader;
-		this.tempDir = Files.createDirectories(root.getArgs().getFilesGetter().getTempDir());
+		this.zipReader = decompiler.getZipReader();
+		this.status = getCheckStatus(decompiler.getPluginManager());
 	}
 
-	private List<String> process(File pluginFile) throws IOException {
-		if (root.getArgs().isUseDxInput()) {
-			hidden.add("Check is incomplete: disable option 'Use dx/d8 to convert java bytecode' and reload");
+	// if one of these plugins is disabled, other one is used with any value of dx/d8 option
+	private static CheckStatus getCheckStatus(JadxPluginManager pluginManager) {
+		if (contains(pluginManager.getResolvedPlugins(), "java-input")) {
+			return CheckStatus.FULL;
 		}
+		if (!contains(pluginManager.getResolvedPlugins(), "java-convert")) {
+			return CheckStatus.NOT_LOADED;
+		}
+		return contains(pluginManager.getAllPlugins(), "java-input") ? CheckStatus.DX_ENABLED : CheckStatus.JAVA_INPUT_DISABLED;
+	}
+
+	private static boolean contains(Set<PluginRuntime> plugins, String pluginId) {
+		return plugins.stream().anyMatch(p -> p.getPluginId().equals(pluginId));
+	}
+
+	private void process(File pluginFile) throws IOException {
 		if (pluginFile.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) {
 			checkZip(pluginFile);
 		} else {
 			singleJar = pluginFile;
 			checkJar(pluginFile, pluginFile.getName());
 		}
-		return new ArrayList<>(hidden);
 	}
 
 	private void checkZip(File zipFile) throws IOException {
@@ -128,6 +145,7 @@ final class HiddenClassSearch {
 	}
 
 	private void checkZipEntry(IZipEntry entry) throws IOException {
+		Path tempDir = Files.createDirectories(root.getArgs().getFilesGetter().getTempDir());
 		Path file = Files.createTempFile(tempDir, FileUtils.JADX_TMP_PREFIX, ".jar");
 		try {
 			try (InputStream in = entry.getInputStream()) {
@@ -261,6 +279,7 @@ final class HiddenClassSearch {
 			return Arrays.equals(((JavaClassData) clsData).getClsReader().getData(), bytes);
 		}
 		// converted code is loaded from temp files, dex files from plugin have a relative path
-		return root.getArgs().isUseDxInput() && new File(clsData.getInputFileName()).isAbsolute();
+		boolean converted = status == CheckStatus.DX_ENABLED || status == CheckStatus.JAVA_INPUT_DISABLED;
+		return converted && new File(clsData.getInputFileName()).isAbsolute();
 	}
 }
