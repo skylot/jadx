@@ -19,7 +19,9 @@ import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
+import jadx.core.dex.regions.Region;
 import jadx.core.dex.regions.SwitchRegion;
+import jadx.core.dex.regions.SynchronizedRegion;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.dex.visitors.JadxVisitor;
 import jadx.core.dex.visitors.regions.maker.SwitchRegionMaker;
@@ -62,6 +64,29 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 			if (region instanceof IBranchRegion && !(region instanceof SwitchRegion)) {
 				// if break in all branches extract to parent region
 				processBranchRegion(mth, region);
+			} else if (region instanceof SynchronizedRegion) {
+				moveBreakAfterSynchronized((SynchronizedRegion) region);
+			}
+		}
+
+		private void moveBreakAfterSynchronized(SynchronizedRegion region) {
+			IRegion parentRegion = region.getParent();
+			IContainer body = ListUtils.last(region.getSubBlocks());
+			if (!(body instanceof Region) || parentRegion.contains(AFlag.FALL_THROUGH)) {
+				return;
+			}
+			IContainer lastContainer = ListUtils.last(((Region) body).getSubBlocks());
+			while (lastContainer instanceof Region) {
+				body = lastContainer;
+				lastContainer = ListUtils.last(((Region) body).getSubBlocks());
+			}
+			if (lastContainer instanceof IBlock && isBreakBlock((IBlock) lastContainer)) {
+				removeBreak((IBlock) lastContainer, body);
+				IContainer lastParentContainer = ListUtils.last(parentRegion.getSubBlocks());
+				if (!(lastParentContainer instanceof IBlock) || !isBreakBlock((IBlock) lastParentContainer)) {
+					addBreakRegion.add(parentRegion);
+					requestReRun();
+				}
 			}
 		}
 
