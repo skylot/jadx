@@ -100,7 +100,8 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 					IContainer parent = RegionUtils.getBlockContainer(branch, block);
 					forBreakRemove.add(new BlockParentContainer(parent, block));
 					removeCommonBreak = false;
-				} else if (!lastInsn.isExitEdgeInsn()) {
+				} else if (!lastInsn.isExitEdgeInsn() || !RegionUtils.hasExitEdge(branch)) {
+					// last instruction can be in 'if' without 'else'
 					removeCommonBreak = false;
 				}
 			}
