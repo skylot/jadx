@@ -55,10 +55,11 @@ public class DeobfAliasProvider implements IAliasProvider {
 	}
 
 	private String prepareNamePart(String name) {
-		if (name.length() > maxLength) {
-			return 'x' + Integer.toHexString(name.hashCode());
-		}
-		return NameMapper.removeInvalidCharsMiddle(name);
+		return NameMapper.removeInvalidCharsMiddle(shortenName(name, maxLength));
+	}
+
+	public static String shortenName(String name, int maxLength) {
+		return name.length() > maxLength ? 'x' + Integer.toHexString(name.hashCode()) : name;
 	}
 
 	/**

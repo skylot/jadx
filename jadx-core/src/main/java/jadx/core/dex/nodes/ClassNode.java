@@ -644,7 +644,8 @@ public class ClassNode extends NotificationAttrNode
 			clsInfo.changeShortName(newShortName);
 		} else {
 			if (changeClassNodePackage(newPkg)) {
-				clsInfo.changePkgAndName(newPkg, newShortName);
+				// package can be already renamed
+				clsInfo.changePkgAndName(packageNode.getAliasPkgInfo().getFullName(), newShortName);
 			} else {
 				clsInfo.changeShortName(newShortName);
 			}
