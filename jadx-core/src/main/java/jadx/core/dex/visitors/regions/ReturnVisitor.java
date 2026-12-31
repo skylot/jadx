@@ -19,6 +19,7 @@ import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.regions.SwitchRegion;
 import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.visitors.AbstractVisitor;
+import jadx.core.utils.ListUtils;
 import jadx.core.utils.exceptions.JadxException;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 
@@ -41,12 +42,6 @@ public class ReturnVisitor extends AbstractVisitor {
 		private final Set<BlockNode> needed = new HashSet<>();
 
 		@Override
-		public boolean enterRegion(MethodNode mth, IRegion region) {
-			super.enterRegion(mth, region);
-			return !(region instanceof SwitchRegion);
-		}
-
-		@Override
 		public void processBlockTraced(MethodNode mth, IBlock container, IRegion currentRegion) {
 			if (container.getClass() != BlockNode.class) {
 				return;
@@ -55,6 +50,7 @@ public class ReturnVisitor extends AbstractVisitor {
 			if (block.contains(AFlag.RETURN)) {
 				List<InsnNode> insns = block.getInstructions();
 				if (insns.size() == 1
+						&& ListUtils.noneMatch(getRegionStack(), SwitchRegion.class::isInstance)
 						&& blockNotInLoop(mth, block)
 						&& noTrailInstructions(block)) {
 					unneeded.computeIfAbsent(block, b -> new ArrayList<>()).add(currentRegion);
