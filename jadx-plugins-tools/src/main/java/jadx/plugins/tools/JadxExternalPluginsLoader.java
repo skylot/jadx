@@ -1,10 +1,12 @@
 package jadx.plugins.tools;
 
 import java.net.MalformedURLException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,6 +20,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -73,7 +76,7 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 		close();
 		long start = System.currentTimeMillis();
 		Map<String, JadxPlugin> map = new HashMap<>();
-		loadFromClsLoader(map, thisClassLoader(), true);
+		loadFromClsLoader(map, thisClassLoader(), null, true);
 		loadInstalledPlugins(map);
 
 		List<JadxPlugin> list = new ArrayList<>(map.size());
@@ -119,7 +122,7 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 							entry.path, entry.parentPluginId);
 				}
 			} else {
-				loadFromPathWithParent(map, entry.path, parentClsLoader, true);
+				loadOrSkipFromPath(map, entry.path, parentClsLoader, true);
 			}
 		}
 		return new ArrayList<>(map.values());
@@ -147,8 +150,13 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 		}
 	}
 
-	private boolean loadFromClsLoader(Map<String, JadxPlugin> map, ClassLoader classLoader, boolean registerLoaded) {
+	private boolean loadFromClsLoader(
+			Map<String, JadxPlugin> map,
+			ClassLoader classLoader,
+			@Nullable Path pluginPath,
+			boolean registerLoaded) {
 		boolean added = false;
+		List<PluginSourceException> otherSources = new ArrayList<>();
 		ServiceLoader<JadxPlugin> serviceLoader = ServiceLoader.load(JadxPlugin.class, classLoader);
 		for (ServiceLoader.Provider<JadxPlugin> provider : serviceLoader.stream().collect(Collectors.toList())) {
 			Class<? extends JadxPlugin> pluginClass = provider.type();
@@ -156,6 +164,10 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 			if (!map.containsKey(clsName)
 					&& pluginClass.getClassLoader() == classLoader
 					&& pluginClassFilter.test(pluginClass)) {
+				if (pluginPath != null && !isFromPlugin(pluginClass, pluginPath)) {
+					otherSources.add(new PluginSourceException(pluginClass, pluginPath, getSource(pluginClass)));
+					continue;
+				}
 				JadxPlugin plugin = provider.get();
 				map.put(clsName, plugin);
 				if (registerLoaded) {
@@ -164,7 +176,32 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 				added = true;
 			}
 		}
+		if (!added && !otherSources.isEmpty()) {
+			throw otherSources.get(0);
+		}
+		otherSources.forEach(e -> LOG.warn("Ignore class: {}", e.getMessage()));
 		return added;
+	}
+
+	/**
+	 * Java can also load classes from other files, for example listed in jar manifest
+	 */
+	private static boolean isFromPlugin(Class<?> pluginClass, Path pluginPath) {
+		String source = getSource(pluginClass).toString();
+		URL[] pluginUrls = ((URLClassLoader) pluginClass.getClassLoader()).getURLs();
+		if (Stream.of(pluginUrls).anyMatch(url -> url.toString().equals(source))) {
+			return true;
+		}
+		try {
+			return Paths.get(URI.create(source)).toRealPath().startsWith(pluginPath.toRealPath());
+		} catch (Exception e) {
+			LOG.debug("Failed to check plugin class source: {}", source, e);
+			return false;
+		}
+	}
+
+	private static URL getSource(Class<?> pluginClass) {
+		return pluginClass.getProtectionDomain().getCodeSource().getLocation();
 	}
 
 	private void loadInstalledPlugins(Map<String, JadxPlugin> map) {
@@ -187,7 +224,7 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 
 	private void probeOrLoadFromPath(Map<String, JadxPlugin> map, Path pluginPath, List<PendingPluginEntry> pending) {
 		Map<String, JadxPlugin> probeMap = new HashMap<>();
-		URLClassLoader probeLoader = loadFromPathWithParent(probeMap, pluginPath, thisClassLoader(), false);
+		URLClassLoader probeLoader = loadOrSkipFromPath(probeMap, pluginPath, thisClassLoader(), false);
 		if (probeLoader == null) {
 			return;
 		}
@@ -219,7 +256,7 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 				PendingPluginEntry entry = it.next();
 				ClassLoader parentClsLoader = findParentClassLoader(entry.parentPluginId);
 				if (parentClsLoader != null) {
-					loadFromPathWithParent(map, entry.path, parentClsLoader, true);
+					loadOrSkipFromPath(map, entry.path, parentClsLoader, true);
 					it.remove();
 					progressed = true;
 				}
@@ -282,6 +319,23 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 		}
 	}
 
+	/**
+	 * Skip plugin with class from other file to not break loading of other plugins
+	 */
+	@Nullable
+	private URLClassLoader loadOrSkipFromPath(
+			Map<String, JadxPlugin> map,
+			Path pluginPath,
+			ClassLoader parentClassLoader,
+			boolean registerLoaded) {
+		try {
+			return loadFromPathWithParent(map, pluginPath, parentClassLoader, registerLoaded);
+		} catch (PluginSourceException e) {
+			LOG.error("Skip plugin: {}", e.getMessage());
+			return null;
+		}
+	}
+
 	@Nullable
 	private URLClassLoader loadFromPathWithParent(
 			Map<String, JadxPlugin> map,
@@ -293,12 +347,19 @@ public class JadxExternalPluginsLoader implements JadxPluginLoader {
 			String clsLoaderName = JADX_PLUGIN_CLASSLOADER_PREFIX + pluginPath.getFileName();
 			URLClassLoader pluginClsLoader = new URLClassLoader(clsLoaderName, urls, parentClassLoader);
 			classLoaders.add(pluginClsLoader);
-			if (!loadFromClsLoader(map, pluginClsLoader, registerLoaded)) {
-				classLoaders.remove(pluginClsLoader);
-				pluginClsLoader.close();
-				return null;
+			try {
+				if (!loadFromClsLoader(map, pluginClsLoader, pluginPath, registerLoaded)) {
+					classLoaders.remove(pluginClsLoader);
+					pluginClsLoader.close();
+					return null;
+				}
+			} catch (PluginSourceException e) {
+				closeLoader(pluginClsLoader);
+				throw e;
 			}
 			return pluginClsLoader;
+		} catch (PluginSourceException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new JadxRuntimeException("Failed to load plugins from: " + pluginPath, e);
 		}

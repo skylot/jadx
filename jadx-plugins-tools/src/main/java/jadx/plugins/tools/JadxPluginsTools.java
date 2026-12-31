@@ -671,6 +671,8 @@ public class JadxPluginsTools {
 			}
 			metadata.setPath(pluginPath);
 			fillMetadataFromPath(metadata, Paths.get(pluginPath));
+		} catch (PluginSourceException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new RuntimeException("Failed to fill plugin metadata, plugin: " + metadata.getPluginId(), e);
 		}
