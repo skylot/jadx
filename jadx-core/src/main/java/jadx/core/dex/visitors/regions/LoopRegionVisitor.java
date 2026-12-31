@@ -54,6 +54,7 @@ public class LoopRegionVisitor extends AbstractVisitor implements IRegionVisitor
 	public void visit(MethodNode mth) {
 		DepthRegionTraversal.traverse(mth, this);
 		IfRegionVisitor.processIfRequested(mth);
+		CodeAfterTry.process(mth);
 	}
 
 	@Override

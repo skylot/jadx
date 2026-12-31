@@ -33,6 +33,7 @@ public class RegionMakerVisitor extends AbstractVisitor {
 		if (mth.getAccessFlags().isSynchronized()) {
 			SynchronizedRegionMaker.removeSynchronized(mth);
 		}
+		CodeAfterTry.process(mth);
 	}
 
 	private static void processForceInlineInsns(MethodNode mth) {
