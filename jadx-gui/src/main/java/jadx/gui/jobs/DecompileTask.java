@@ -12,6 +12,8 @@ import org.slf4j.LoggerFactory;
 
 import jadx.api.ICodeCache;
 import jadx.api.JavaClass;
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.commons.app.JadxCommonEnv;
 import jadx.core.utils.tasks.TaskExecutor;

@@ -1,5 +1,6 @@
 package jadx.gui.jobs;
 
+import jadx.api.gui.task.ITaskProgress;
 import jadx.gui.utils.UiUtils;
 
 public class TaskProgress implements ITaskProgress {

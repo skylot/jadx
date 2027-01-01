@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
 
-import jadx.gui.jobs.Cancelable;
+import jadx.api.gui.task.Cancelable;
 import jadx.gui.search.ISearchProvider;
 import jadx.gui.treemodel.JNode;
 

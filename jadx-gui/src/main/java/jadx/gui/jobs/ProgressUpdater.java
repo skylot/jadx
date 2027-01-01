@@ -9,6 +9,9 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.gui.task.IBackgroundTask;
+import jadx.api.gui.task.ITaskProgress;
+import jadx.api.gui.task.TaskStatus;
 import jadx.core.utils.Utils;
 import jadx.gui.ui.panel.ProgressPanel;
 import jadx.gui.utils.NLS;

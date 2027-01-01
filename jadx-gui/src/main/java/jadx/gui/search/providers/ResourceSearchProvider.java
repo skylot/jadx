@@ -13,10 +13,10 @@ import org.slf4j.LoggerFactory;
 
 import jadx.api.ResourceFile;
 import jadx.api.ResourceType;
+import jadx.api.gui.task.Cancelable;
 import jadx.api.plugins.utils.CommonFileUtils;
 import jadx.api.resources.ResourceContentType;
 import jadx.api.utils.CodeUtils;
-import jadx.gui.jobs.Cancelable;
 import jadx.gui.search.ISearchProvider;
 import jadx.gui.search.SearchSettings;
 import jadx.gui.treemodel.JNode;

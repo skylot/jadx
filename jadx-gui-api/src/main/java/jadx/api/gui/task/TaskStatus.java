@@ -1,4 +1,4 @@
-package jadx.gui.jobs;
+package jadx.api.gui.task;
 
 public enum TaskStatus {
 	WAIT,

@@ -52,13 +52,13 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 
 import jadx.api.JavaClass;
 import jadx.api.JavaPackage;
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.ITaskProgress;
 import jadx.api.resources.ResourceContentType;
 import jadx.core.dex.nodes.PackageNode;
 import jadx.core.utils.ListUtils;
 import jadx.core.utils.StringUtils;
 import jadx.core.utils.Utils;
-import jadx.gui.jobs.ITaskInfo;
-import jadx.gui.jobs.ITaskProgress;
 import jadx.gui.search.SearchSettings;
 import jadx.gui.search.SearchTask;
 import jadx.gui.search.providers.ClassSearchProvider;

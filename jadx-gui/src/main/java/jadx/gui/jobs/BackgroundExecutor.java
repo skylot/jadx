@@ -18,6 +18,9 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.gui.task.IBackgroundExecutor;
+import jadx.api.gui.task.IBackgroundTask;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
@@ -31,7 +34,7 @@ import jadx.gui.utils.UiUtils;
  * Run tasks in the background with progress bar indication.
  * Use instance created in {@link MainWindow}.
  */
-public class BackgroundExecutor {
+public class BackgroundExecutor implements IBackgroundExecutor {
 	private static final Logger LOG = LoggerFactory.getLogger(BackgroundExecutor.class);
 
 	private final JadxSettings settings;
@@ -47,6 +50,7 @@ public class BackgroundExecutor {
 		reset();
 	}
 
+	@Override
 	public synchronized void execute(IBackgroundTask task) {
 		InternalTask internalTask = buildTask(task);
 		taskQueueExecutor.execute(() -> runTask(internalTask));
@@ -89,14 +93,17 @@ public class BackgroundExecutor {
 		}
 	}
 
+	@Override
 	public void execute(String title, List<Runnable> backgroundJobs, Consumer<TaskStatus> onFinishUiRunnable) {
 		execute(new SimpleTask(title, backgroundJobs, onFinishUiRunnable));
 	}
 
+	@Override
 	public void execute(String title, Runnable backgroundRunnable, Consumer<TaskStatus> onFinishUiRunnable) {
 		execute(new SimpleTask(title, Collections.singletonList(backgroundRunnable), onFinishUiRunnable));
 	}
 
+	@Override
 	public void execute(String title, Runnable backgroundRunnable) {
 		execute(new SimpleTask(title, Collections.singletonList(backgroundRunnable)));
 	}

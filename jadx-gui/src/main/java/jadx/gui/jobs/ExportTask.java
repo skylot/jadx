@@ -5,6 +5,8 @@ import java.io.File;
 import javax.swing.JOptionPane;
 
 import jadx.api.ICodeCache;
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.gui.JadxWrapper;
 import jadx.gui.cache.code.CodeCacheMode;

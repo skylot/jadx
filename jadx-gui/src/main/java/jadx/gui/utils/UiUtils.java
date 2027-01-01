@@ -46,6 +46,7 @@ import org.slf4j.LoggerFactory;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
 
+import jadx.api.gui.task.ITaskProgress;
 import jadx.commons.app.JadxCommonEnv;
 import jadx.commons.app.JadxSystemInfo;
 import jadx.core.dex.info.AccessInfo;
@@ -53,7 +54,6 @@ import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.utils.StringUtils;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
-import jadx.gui.jobs.ITaskProgress;
 import jadx.gui.ui.codearea.AbstractCodeArea;
 
 public class UiUtils {

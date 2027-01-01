@@ -2,6 +2,8 @@ package jadx.gui.jobs;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import jadx.api.gui.task.IBackgroundTask;
+
 public abstract class CancelableBackgroundTask implements IBackgroundTask {
 
 	private final AtomicBoolean cancel = new AtomicBoolean(false);

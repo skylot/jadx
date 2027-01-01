@@ -13,6 +13,7 @@ import jadx.api.gui.code.IContentStatePersist;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
 import jadx.api.gui.editor.EditorState;
+import jadx.api.gui.task.IBackgroundExecutor;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.api.plugins.gui.JadxGuiContext;
 import jadx.api.plugins.options.JadxPluginOptions;
@@ -60,4 +61,9 @@ public interface JadxGuiContextExt extends JadxGuiContext {
 	 */
 	@Nullable
 	EditorState getActiveEditorState();
+
+	/**
+	 * Access to GUI background task executor.
+	 */
+	IBackgroundExecutor getBackgroundExecutor();
 }

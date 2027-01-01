@@ -6,6 +6,9 @@ import java.util.function.Consumer;
 
 import org.jetbrains.annotations.Nullable;
 
+import jadx.api.gui.task.IBackgroundTask;
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.core.utils.tasks.TaskExecutor;
 

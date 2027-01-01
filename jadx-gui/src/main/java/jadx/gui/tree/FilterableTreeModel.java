@@ -21,9 +21,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.ResourceType;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.gui.jobs.SimpleTask;
-import jadx.gui.jobs.TaskStatus;
 import jadx.gui.treemodel.JClass;
 import jadx.gui.treemodel.JMethod;
 import jadx.gui.treemodel.JNode;

@@ -47,12 +47,12 @@ import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 import jadx.api.ResourceFile;
+import jadx.api.gui.task.IBackgroundTask;
 import jadx.api.gui.tree.BaseTreeNodeEnum;
 import jadx.api.gui.tree.IJadxTree;
 import jadx.api.gui.tree.ILoadableTreeNode;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.api.gui.tree.ITreeNodeDetails;
-import jadx.gui.jobs.IBackgroundTask;
 import jadx.gui.jobs.TaskWithExtraOnFinish;
 import jadx.gui.plugins.context.CommonGuiPluginsContext;
 import jadx.gui.plugins.context.TreePopupMenuEntry;
