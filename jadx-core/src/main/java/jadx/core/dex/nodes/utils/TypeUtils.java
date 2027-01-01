@@ -187,7 +187,14 @@ public class TypeUtils {
 		if (typeVars != null) {
 			typeVarsMap = mergeTypeMaps(typeVarsMap, typeVars.getTypeVarsMapFor(genericSourceType));
 		}
-		typeVarsMap = mergeTypeMaps(typeVarsMap, getTypeVariablesMapping(instanceType));
+		ArgType mappingType = instanceType;
+		if (typeVars == null) {
+			ArgType librarySuperType = searchLibrarySuperType(instanceType, genericSourceType);
+			if (librarySuperType != null && librarySuperType.isGeneric()) {
+				mappingType = librarySuperType;
+			}
+		}
+		typeVarsMap = mergeTypeMaps(typeVarsMap, getTypeVariablesMapping(mappingType));
 		ArgType outerType = instanceType.getOuterType();
 		while (outerType != null) {
 			typeVarsMap = mergeTypeMaps(typeVarsMap, getTypeVariablesMapping(outerType));
@@ -204,6 +211,33 @@ public class TypeUtils {
 			}
 		}
 		return result;
+	}
+
+	@Nullable
+	private ArgType searchLibrarySuperType(ArgType type, ArgType superType) {
+		if (!type.isObject() || !superType.isObject()) {
+			return null;
+		}
+		if (type.getObject().equals(superType.getObject())) {
+			return type;
+		}
+		ClspClass clspClass = root.getClsp().getClsDetails(type);
+		if (clspClass == null) {
+			return null;
+		}
+		Map<ArgType, ArgType> typeVarsMap = getTypeVariablesMapping(type);
+		for (ArgType parent : clspClass.getParents()) {
+			ArgType resolvedParent = parent;
+			if (parent.containsTypeVariable()) {
+				ArgType replaced = replaceTypeVariablesUsingMap(parent, typeVarsMap);
+				resolvedParent = replaced != null ? replaced : ArgType.object(parent.getObject());
+			}
+			ArgType result = searchLibrarySuperType(resolvedParent, superType);
+			if (result != null) {
+				return result;
+			}
+		}
+		return null;
 	}
 
 	@Nullable
