@@ -16,7 +16,7 @@ public class TestCastForLibraryFieldMethodArg extends IntegrationTest {
 		final ArrayList source = new ArrayList();
 
 		public void test() {
-			((ArrayList) target).add((Iterable) source.get(0)); // cast to CharSequence removed in bytecode
+			((ArrayList) target).add((Iterable) source.get(0));
 		}
 	}
 
