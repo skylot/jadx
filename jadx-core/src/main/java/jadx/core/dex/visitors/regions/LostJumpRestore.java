@@ -21,6 +21,7 @@ import jadx.core.dex.attributes.nodes.RegionLabelAttr;
 import jadx.core.dex.attributes.nodes.RegionRefAttr;
 import jadx.core.dex.instructions.IfNode;
 import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.SwitchInsn;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.IBlock;
 import jadx.core.dex.nodes.IBranchRegion;
@@ -93,6 +94,9 @@ final class LostJumpRestore {
 			List<IContainer> subBlocks = ((Region) container).getSubBlocks();
 			IContainer subNext = next;
 			for (int i = subBlocks.size() - 1; i >= 0; i--) {
+				if (i != 0) {
+					fixSwitchBreak(subBlocks, i, getTargetAfter(subBlocks.get(i - 1)), next);
+				}
 				IContainer subBlock = subBlocks.get(i);
 				visit(subBlock, subNext);
 				subNext = getFirstExecuted(subBlock, subNext);
@@ -110,7 +114,7 @@ final class LostJumpRestore {
 				}
 				visit(loop.getBody(), loop);
 			} else if (region instanceof SwitchRegion) {
-				visitCases(((SwitchRegion) region).getCaseContainers(), next);
+				visitCases((SwitchRegion) region, next);
 			} else {
 				for (IContainer subBlock : region.getSubBlocks()) {
 					visit(subBlock, next);
@@ -120,13 +124,94 @@ final class LostJumpRestore {
 		}
 	}
 
-	private void visitCases(List<IContainer> cases, @Nullable IContainer next) {
+	/**
+	 * 'break' was added to every end of a 'case', but control flow can go to other code:
+	 * it can leave an outer loop or this 'break' can leave only an inner loop.
+	 */
+	private void fixSwitchBreak(List<IContainer> subBlocks, int pos, @Nullable IContainer cfgTarget, @Nullable IContainer nextAfterAll) {
+		InsnNode insn = getSwitchBreak(subBlocks.get(pos));
+		if (insn == null) {
+			return;
+		}
+		IRegion switchRegion = insn.get(AType.REGION_REF).getRegion();
+		if (!enclosing.contains(switchRegion)) {
+			return;
+		}
+		IContainer next = nextAfter.get(getJumpRegion(insn));
+		IContainer target = cfgTarget != null ? cfgTarget : nextAfter.get(switchRegion);
+		if (isSame(target, next)) {
+			return;
+		}
+		InsnNode jump = null;
+		if (target != null) {
+			if (isSame(target, getNextAfter(subBlocks, pos, nextAfterAll))) {
+				subBlocks.set(pos, new InsnContainer(Collections.emptyList()));
+				changed = true;
+				return;
+			}
+			if (next == null && isVoidReturn(getExitInsn(target))) {
+				return;
+			}
+			jump = makeJumpInsn(target);
+		}
+		if (jump == null && isSame(target, nextAfter.get(switchRegion))) {
+			jump = makeBreakWithLabel(switchRegion);
+		}
+		if (jump != null) {
+			subBlocks.set(pos, new InsnContainer(jump));
+			changed = true;
+		}
+	}
+
+	private @Nullable IContainer getNextAfter(List<IContainer> subBlocks, int pos, @Nullable IContainer nextAfterAll) {
+		IContainer next = nextAfterAll;
+		for (int i = subBlocks.size() - 1; i > pos; i--) {
+			next = getFirstExecuted(subBlocks.get(i), next);
+		}
+		return next;
+	}
+
+	private static @Nullable InsnNode getSwitchBreak(IContainer container) {
+		if (container instanceof InsnContainer) {
+			InsnNode insn = BlockUtils.getLastInsn((InsnContainer) container);
+			if (insn != null && insn.getType() == InsnType.BREAK && insn.contains(AType.REGION_REF)) {
+				return insn;
+			}
+		}
+		return null;
+	}
+
+	private void visitCases(SwitchRegion switchRegion, @Nullable IContainer next) {
+		List<IContainer> cases = switchRegion.getCaseContainers();
 		IContainer nextCase = next;
 		for (int i = cases.size() - 1; i >= 0; i--) {
 			IContainer caseNext = nextCase;
+			List<IContainer> caseBlocks = ((IRegion) cases.get(i)).getSubBlocks();
+			if (!caseBlocks.isEmpty()) {
+				fixSwitchBreak(caseBlocks, 0, getCaseTarget(switchRegion, switchRegion.getCases().get(i)), caseNext);
+			}
 			visit(cases.get(i), caseNext);
 			nextCase = getFirstExecuted(cases.get(i), caseNext);
 		}
+	}
+
+	private @Nullable IContainer getCaseTarget(SwitchRegion switchRegion, SwitchRegion.CaseInfo caseInfo) {
+		SwitchInsn insn = (SwitchInsn) BlockUtils.getLastInsnWithType(switchRegion.getHeader(), InsnType.SWITCH);
+		if (insn == null) {
+			return null;
+		}
+		Set<BlockNode> targets = new HashSet<>();
+		for (Object key : caseInfo.getKeys()) {
+			if (key == SwitchRegion.DEFAULT_CASE_KEY) {
+				targets.add(insn.getDefTargetBlock());
+			}
+		}
+		for (int i = 0; i < insn.getTargetBlocks().length; i++) {
+			if (caseInfo.getKeys().contains(insn.getKey(i))) {
+				targets.add(insn.getTargetBlocks()[i]);
+			}
+		}
+		return getSingleTarget(targets);
 	}
 
 	private void visitIf(IfRegion ifRegion, @Nullable IContainer next) {
@@ -180,7 +265,8 @@ final class LostJumpRestore {
 	}
 
 	private boolean isBranchCorrect(@Nullable IContainer branch, @Nullable IContainer target) {
-		return isEmpty(branch) || isSame(getFirstExecuted(branch, null), target);
+		return isEmpty(branch) || isSame(getFirstExecuted(branch, null), target)
+				|| branch instanceof Region && getSwitchBreak(((Region) branch).getSubBlocks().get(0)) != null;
 	}
 
 	private IContainer processBranch(IfRegion ifRegion, IContainer branch, @Nullable IContainer target, @Nullable IContainer next) {
@@ -192,6 +278,9 @@ final class LostJumpRestore {
 			Region jumpRegion = new Region(ifRegion);
 			jumpRegion.add(jump);
 			return jumpRegion;
+		}
+		if (branch instanceof Region) {
+			fixSwitchBreak(((Region) branch).getSubBlocks(), 0, target, next);
 		}
 		addJumpAtEnd(branch, next);
 		visit(branch, next);
@@ -321,26 +410,34 @@ final class LostJumpRestore {
 			// 'continue' needed
 			return null;
 		}
-		InsnNode exitInsn = getExitInsn(target);
+		InsnNode exitInsn = makeExitInsn(target);
 		if (exitInsn != null) {
-			InsnNode copy = exitInsn.copy();
-			copy.rebindArgs();
-			copy.add(AFlag.HIDDEN); // not in blocks tree
-			return copy;
+			return exitInsn;
 		}
 		for (IRegion region : enclosing) {
-			if (nextAfter.get(region) == target && (region instanceof LoopRegion || region instanceof IfRegion)) {
+			if (nextAfter.get(region) == target && (isBreakable(region) || region instanceof IfRegion)) {
 				return makeBreakWithLabel(region);
 			}
 		}
 		return null;
 	}
 
+	private @Nullable InsnNode makeExitInsn(@Nullable IContainer target) {
+		InsnNode exitInsn = getExitInsn(target);
+		if (exitInsn == null) {
+			return null;
+		}
+		InsnNode copy = exitInsn.copy();
+		copy.rebindArgs();
+		copy.add(AFlag.HIDDEN); // not in blocks tree
+		return copy;
+	}
+
 	private static boolean isBreakable(IRegion region) {
 		return region instanceof LoopRegion || region instanceof SwitchRegion;
 	}
 
-	private @Nullable InsnNode getExitInsn(IContainer target) {
+	private @Nullable InsnNode getExitInsn(@Nullable IContainer target) {
 		if (!(target instanceof BlockNode) || ((BlockNode) target).getInstructions().size() != 1) {
 			return null;
 		}

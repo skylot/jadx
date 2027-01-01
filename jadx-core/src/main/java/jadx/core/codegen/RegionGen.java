@@ -37,6 +37,7 @@ import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.FieldNode;
 import jadx.core.dex.nodes.IBlock;
 import jadx.core.dex.nodes.IContainer;
+import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.regions.SwitchRegion;
 import jadx.core.dex.regions.SwitchRegion.CaseInfo;
@@ -111,10 +112,7 @@ public class RegionGen extends InsnGen {
 			code.add("// ");
 		}
 
-		RegionLabelAttr labelAttr = region.get(AType.REGION_LABEL);
-		if (labelAttr != null) {
-			code.add(mgen.getNameGen().getRegionLabel(labelAttr)).add(": ");
-		}
+		addRegionLabel(region, code);
 		code.add("if (");
 		new ConditionGen(this).add(code, region.getCondition());
 		code.add(") {");
@@ -245,11 +243,20 @@ public class RegionGen extends InsnGen {
 		code.startLine('}');
 	}
 
+	private void addRegionLabel(IRegion region, ICodeWriter code) {
+		RegionLabelAttr labelAttr = region.get(AType.REGION_LABEL);
+		if (labelAttr != null) {
+			code.add(mgen.getNameGen().getRegionLabel(labelAttr)).add(": ");
+		}
+	}
+
 	public void makeSwitch(SwitchRegion sw, ICodeWriter code) throws CodegenException {
 		SwitchInsn insn = (SwitchInsn) BlockUtils.getLastInsn(sw.getHeader());
 		Objects.requireNonNull(insn, "Switch insn not found in header");
 		InsnArg arg = insn.getArg(0);
-		code.startLine("switch (");
+		code.startLine();
+		addRegionLabel(sw, code);
+		code.add("switch (");
 		addArg(code, arg, false);
 		code.add(") {");
 		InsnCodeOffset.attach(code, insn);

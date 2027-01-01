@@ -16,6 +16,7 @@ import jadx.api.plugins.input.data.annotations.EncodedType;
 import jadx.api.plugins.input.data.annotations.EncodedValue;
 import jadx.api.plugins.input.data.attributes.JadxAttrType;
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.CodeFeaturesAttr;
 import jadx.core.dex.attributes.nodes.CodeFeaturesAttr.CodeFeature;
 import jadx.core.dex.instructions.IfNode;
@@ -112,7 +113,7 @@ public class SwitchOverStringVisitor extends AbstractVisitor implements IRegionI
 			if (!collectPart1RegionCases(data)) {
 				return false;
 			}
-			if (!prepareMergedSwitchCases(data) || !replaceWithMergedSwitch(data)) {
+			if (!prepareMergedSwitchCases(data) || isLabelLost(data) || !replaceWithMergedSwitch(data)) {
 				mth.addWarnComment("Failed to restore switch over string. Please report as a decompilation issue");
 				return false;
 			}
@@ -331,6 +332,27 @@ public class SwitchOverStringVisitor extends AbstractVisitor implements IRegionI
 		return true;
 	}
 
+	/**
+	 * Label can be added to 'if' with string compare, this 'if' will be removed
+	 */
+	private static boolean isLabelLost(SwitchData data) {
+		Set<IRegion> labeled = new HashSet<>();
+		data.getPart1Region().getSubBlocks().forEach(block -> collectLabeledRegions(block, labeled));
+		Set<IRegion> kept = new HashSet<>();
+		data.getNewCases().forEach(caseInfo -> collectLabeledRegions(caseInfo.getContainer(), kept));
+		return !kept.containsAll(labeled);
+	}
+
+	private static void collectLabeledRegions(IContainer container, Set<IRegion> labeled) {
+		if (container instanceof IRegion) {
+			IRegion region = (IRegion) container;
+			if (region.contains(AType.REGION_LABEL)) {
+				labeled.add(region);
+			}
+			region.getSubBlocks().forEach(block -> collectLabeledRegions(block, labeled));
+		}
+	}
+
 	/** replace with new switch. remove original code */
 	private static boolean replaceWithMergedSwitch(SwitchData data) {
 		MethodNode mth = data.getMth();
@@ -357,6 +379,10 @@ public class SwitchOverStringVisitor extends AbstractVisitor implements IRegionI
 			RegionUtils.visitBlocks(mth, container, b -> keptInsns.addAll(b.getInstructions()));
 			replaceRegion.addCase(Collections.unmodifiableList(caseInfo.getKeys()), container);
 			replaceRegion.updateParent(container, replaceRegion);
+		}
+		IRegion labeledRegion = part2Region != null ? part2Region : part1Region;
+		if (labeledRegion.contains(AType.REGION_LABEL)) {
+			replaceRegion.addAttr(labeledRegion.get(AType.REGION_LABEL));
 		}
 		if (!part1Parent.replaceSubBlock(part1Region, replaceRegion)) {
 			return false;
