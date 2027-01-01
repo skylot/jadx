@@ -29,8 +29,6 @@ import jadx.api.usage.impl.EmptyUsageInfoCache;
 import jadx.api.usage.impl.InMemoryUsageInfoCache;
 import jadx.cli.JadxAppCommon;
 import jadx.cli.plugins.JadxFilesGetter;
-import jadx.core.dex.nodes.ClassNode;
-import jadx.core.dex.nodes.ProcessState;
 import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.gui.cache.code.CodeCacheMode;
@@ -44,10 +42,6 @@ import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.CacheObject;
-
-import static jadx.core.dex.nodes.ProcessState.GENERATED_AND_UNLOADED;
-import static jadx.core.dex.nodes.ProcessState.NOT_LOADED;
-import static jadx.core.dex.nodes.ProcessState.PROCESS_COMPLETE;
 
 @SuppressWarnings("ConstantConditions")
 public class JadxWrapper {
@@ -98,15 +92,8 @@ public class JadxWrapper {
 		}
 	}
 
-	// TODO: check and move into core package
 	public void unloadClasses() {
-		getCurrentDecompiler().ifPresent(decompiler -> {
-			for (ClassNode cls : decompiler.getRoot().getClasses()) {
-				ProcessState clsState = cls.getState();
-				cls.unload();
-				cls.setState(clsState == PROCESS_COMPLETE ? GENERATED_AND_UNLOADED : NOT_LOADED);
-			}
-		});
+		getCurrentDecompiler().ifPresent(decompiler -> decompiler.getRoot().unloadClasses());
 	}
 
 	public void close() {

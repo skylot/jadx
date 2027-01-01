@@ -36,6 +36,7 @@ import jadx.api.plugins.pass.types.JadxPreparePass;
 import jadx.core.Jadx;
 import jadx.core.ProcessClass;
 import jadx.core.clsp.ClspGraph;
+import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AttrNode;
 import jadx.core.dex.attributes.AttributeStorage;
 import jadx.core.dex.info.ClassInfo;
@@ -50,6 +51,8 @@ import jadx.core.dex.nodes.utils.SelectFromDuplicates;
 import jadx.core.dex.nodes.utils.TypeUtils;
 import jadx.core.dex.visitors.DepthTraversal;
 import jadx.core.dex.visitors.IDexTreeVisitor;
+import jadx.core.dex.visitors.ProcessAnonymous;
+import jadx.core.dex.visitors.ProcessMethodsForInline;
 import jadx.core.dex.visitors.typeinference.TypeCompare;
 import jadx.core.dex.visitors.typeinference.TypeUpdate;
 import jadx.core.export.GradleInfoStorage;
@@ -403,6 +406,33 @@ public class RootNode extends AttrNode {
 
 		processClasses.getPasses().clear();
 		processClasses.getPasses().addAll(Jadx.getPassesList(args));
+	}
+
+	/**
+	 * Unload all classes to free memory. Cached code is kept.
+	 */
+	public void unloadClasses() {
+		List<ClassNode> processed = new ArrayList<>();
+		for (ClassNode cls : classes) {
+			ProcessState state = cls.getState();
+			cls.unload();
+			if (state == ProcessState.PROCESS_COMPLETE) {
+				cls.setState(ProcessState.GENERATED_AND_UNLOADED);
+				processed.add(cls);
+			} else {
+				cls.setState(ProcessState.NOT_LOADED);
+			}
+		}
+		// a processed class may have no code yet: restore the flags which unload has removed
+		for (IDexTreeVisitor pass : preDecompilePasses) {
+			if (pass instanceof ProcessAnonymous || pass instanceof ProcessMethodsForInline) {
+				for (ClassNode cls : processed) {
+					cls.add(AFlag.CLASS_UNLOADED);
+					DepthTraversal.visit(pass, cls);
+					cls.remove(AFlag.CLASS_UNLOADED);
+				}
+			}
+		}
 	}
 
 	public void restartVisitors() {
