@@ -10,6 +10,7 @@ import jadx.api.CommentsLevel;
 import jadx.api.ICodeWriter;
 import jadx.api.data.CommentStyle;
 import jadx.api.plugins.input.data.attributes.JadxAttrType;
+import jadx.api.plugins.input.data.attributes.types.ClassVersionAttr;
 import jadx.api.plugins.input.data.attributes.types.SourceFileAttr;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.IAttributeNode;
@@ -182,9 +183,9 @@ public class CodeGenUtils {
 					return;
 				}
 				addJadxComment(code, CommentsLevel.INFO, "loaded from: " + inputFileName);
-				String classVersion = cls.getClsData().getClassVersion();
-				if (classVersion != null) {
-					addJadxComment(code, CommentsLevel.INFO, "class version: " + classVersion);
+				ClassVersionAttr classVersionAttr = cls.get(JadxAttrType.CLASS_VERSION);
+				if (classVersionAttr != null) {
+					addJadxComment(code, CommentsLevel.INFO, "class version: " + classVersionAttr.getVersion());
 				}
 			}
 		}

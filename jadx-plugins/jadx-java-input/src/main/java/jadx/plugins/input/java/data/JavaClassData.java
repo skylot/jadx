@@ -1,7 +1,6 @@
 package jadx.plugins.input.java.data;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import org.jetbrains.annotations.Nullable;
@@ -12,6 +11,7 @@ import jadx.api.plugins.input.data.IFieldData;
 import jadx.api.plugins.input.data.IMethodData;
 import jadx.api.plugins.input.data.ISeqConsumer;
 import jadx.api.plugins.input.data.attributes.IJadxAttribute;
+import jadx.api.plugins.input.data.attributes.types.ClassVersionAttr;
 import jadx.api.plugins.utils.Utils;
 import jadx.plugins.input.java.JavaClassReader;
 import jadx.plugins.input.java.data.attributes.AttributesReader;
@@ -127,11 +127,6 @@ public class JavaClassData implements IClassData {
 	}
 
 	@Override
-	public @Nullable String getClassVersion() {
-		return getJavaVersion();
-	}
-
-	@Override
 	public String getInputFileName() {
 		return this.clsReader.getFileName();
 	}
@@ -205,14 +200,14 @@ public class JavaClassData implements IClassData {
 		data.absPos(offsets.getAttributesOffset());
 		JavaAttrStorage attributes = attributesReader.loadAll(data);
 		int size = attributes.size();
-		if (size == 0) {
-			return Collections.emptyList();
+		List<IJadxAttribute> list = new ArrayList<>(size + 1);
+		list.add(new ClassVersionAttr(getJavaVersion()));
+		if (size != 0) {
+			Utils.addToList(list, JavaAnnotationsAttr.merge(attributes));
+			Utils.addToList(list, attributes.get(JavaAttrType.INNER_CLASSES));
+			Utils.addToList(list, attributes.get(JavaAttrType.SOURCE_FILE));
+			Utils.addToList(list, attributes.get(JavaAttrType.SIGNATURE));
 		}
-		List<IJadxAttribute> list = new ArrayList<>(size);
-		Utils.addToList(list, JavaAnnotationsAttr.merge(attributes));
-		Utils.addToList(list, attributes.get(JavaAttrType.INNER_CLASSES));
-		Utils.addToList(list, attributes.get(JavaAttrType.SOURCE_FILE));
-		Utils.addToList(list, attributes.get(JavaAttrType.SIGNATURE));
 		return list;
 	}
 
