@@ -1,13 +1,16 @@
 package jadx.gui.ui.tab;
 
+import java.util.Objects;
+
 import org.jetbrains.annotations.Nullable;
 
 import jadx.api.gui.editor.events.EditorClosed;
 import jadx.api.gui.editor.events.EditorOpened;
 import jadx.api.gui.editor.events.EditorSelected;
+import jadx.api.gui.tree.ICodeTreeNode;
+import jadx.api.gui.tree.ITreeNode;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.plugins.events.IJadxEvents;
-import jadx.gui.treemodel.JNode;
 
 /**
  * Forward code tab changes to plugins
@@ -42,7 +45,7 @@ public class PluginEventsTabStates implements ITabStatesListener {
 	public void onTabClose(TabBlueprint blueprint) {
 		ICodeNodeRef ref = codeRef(blueprint.getNode());
 		if (ref != null) {
-			if (ref == selected) {
+			if (Objects.equals(ref, selected)) {
 				select(null);
 			}
 			events.send(new EditorClosed(ref));
@@ -50,13 +53,19 @@ public class PluginEventsTabStates implements ITabStatesListener {
 	}
 
 	private void select(@Nullable ICodeNodeRef ref) {
-		if (ref != selected) {
+		if (!Objects.equals(ref, selected)) {
 			selected = ref;
 			events.send(new EditorSelected(ref));
 		}
 	}
 
-	private static @Nullable ICodeNodeRef codeRef(JNode node) {
-		return node.getCodeNodeRef();
+	private static @Nullable ICodeNodeRef codeRef(ITreeNode node) {
+		if (node instanceof ICodeNodeRef) {
+			return (ICodeNodeRef) node;
+		}
+		if (node instanceof ICodeTreeNode) {
+			return ((ICodeTreeNode) node).getCodeNodeRef();
+		}
+		return null;
 	}
 }

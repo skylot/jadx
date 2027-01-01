@@ -51,13 +51,7 @@ dependencies {
 	// Library for rendering GraphViz DOT files
 	implementation(libs.bundles.graphviz)
 
-	testImplementation(
-		project
-			.project(":jadx-core")
-			.sourceSets
-			.getByName("test")
-			.output,
-	)
+	testImplementation(project(":jadx-test-infrastructure"))
 }
 
 val jadxVersion = rootProject.extra["jadxVersion"] as String
@@ -201,10 +195,12 @@ runtime {
 	addModules(
 		"java.desktop",
 		"java.naming",
+		"java.net.http",
 		"java.xml",
 		// needed for "https" protocol to download plugins and updates
 		"jdk.crypto.cryptoki",
 		"jdk.accessibility",
+		"jdk.httpserver",
 	)
 	jpackage {
 		val os = DefaultNativePlatform.getCurrentOperatingSystem()

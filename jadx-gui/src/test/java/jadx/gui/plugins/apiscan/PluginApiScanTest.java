@@ -9,6 +9,8 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
 import jadx.api.JavaClass;
+import jadx.core.utils.ListUtils;
 
 import static jadx.gui.plugins.apiscan.ApiCategory.EXIT;
 import static jadx.gui.plugins.apiscan.ApiCategory.FILES;
@@ -88,10 +91,11 @@ class PluginApiScanTest {
 	@Test
 	void scanPlugin() throws Exception {
 		try (JadxDecompiler jadx = new JadxDecompiler(buildArgs(PLUGIN_SRC, true))) {
-			PluginApiScan.register(jadx);
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
 			jadx.load();
 
-			ApiScanResult result = ApiScanNode.getScanResult(jadx);
+			ApiScanResult result = apiScan.getResult();
 			assertThat(result).isNotNull();
 			assertThat(result.getUsages())
 					.extracting(u -> u.getMth().getName(), ApiUsage::getCategory, ApiUsage::getApi)
@@ -113,10 +117,11 @@ class PluginApiScanTest {
 	@Test
 	void reachableFromEntry() throws Exception {
 		try (JadxDecompiler jadx = new JadxDecompiler(buildArgs(REACH_PLUGIN_SRC, true))) {
-			PluginApiScan.register(jadx);
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
 			jadx.load();
 
-			ApiScanResult result = ApiScanNode.getScanResult(jadx);
+			ApiScanResult result = apiScan.getResult();
 			assertThat(result).isNotNull();
 			assertThat(result.getUsages())
 					.extracting(ApiUsage::getApi, result::isReachable)
@@ -130,17 +135,61 @@ class PluginApiScanTest {
 	@Test
 	void skipNotPlugin() throws Exception {
 		try (JadxDecompiler jadx = new JadxDecompiler(buildArgs(PLUGIN_SRC, false))) {
-			PluginApiScan.register(jadx);
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNull();
 			jadx.load();
-
-			ApiScanResult result = ApiScanNode.getScanResult(jadx);
-			assertThat(result).isNull();
 			JavaClass cls = jadx.searchJavaClassByOrigFullName("evil.EvilPlugin");
 			assertThat(cls.getCode()).doesNotContain("Dangerous API");
 		}
 	}
 
+	@Test
+	void scanPluginZip() throws Exception {
+		try (JadxDecompiler jadx = new JadxDecompiler(buildZipArgs("evil-plugin.jar"))) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNotNull();
+			jadx.load();
+
+			ApiScanResult result = apiScan.getResult();
+			assertThat(result).isNotNull();
+			assertThat(result.getUsages())
+					.extracting(ApiUsage::getApi)
+					.contains("java.lang.Runtime.exec", "java.lang.System.exit");
+		}
+	}
+
+	@Test
+	void skipJarInZipDir() throws Exception {
+		// plugin loader uses only jars from zip root
+		try (JadxDecompiler jadx = new JadxDecompiler(buildZipArgs("lib/evil-plugin.jar"))) {
+			PluginApiScan apiScan = PluginApiScan.register(jadx);
+			assertThat(apiScan).isNull();
+			jadx.load();
+		}
+	}
+
+	private JadxArgs buildZipArgs(String jarEntryName) throws Exception {
+		Path jar = buildJar(PLUGIN_SRC, true);
+		Path zip = tempDir.resolve("evil-plugin.zip");
+		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
+			out.putNextEntry(new ZipEntry(jarEntryName));
+			out.write(Files.readAllBytes(jar));
+			out.closeEntry();
+		}
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(zip.toFile());
+		return args;
+	}
+
 	private JadxArgs buildArgs(List<String> src, boolean addServiceFile) throws Exception {
+		JadxArgs args = new JadxArgs();
+		args.setInputFile(buildJar(src, addServiceFile).toFile());
+		// disable test plugins from autoloading to reduce noise in logs
+		args.setDisabledPlugins(ListUtils.mutableSetOf("test-gui-global-plugin", "test-gui-plugin"));
+		return args;
+	}
+
+	private Path buildJar(List<String> src, boolean addServiceFile) throws Exception {
 		Path srcFile = tempDir.resolve("src/evil/EvilPlugin.java");
 		Files.createDirectories(srcFile.getParent());
 		Files.write(srcFile, src);
@@ -163,8 +212,6 @@ class PluginApiScanTest {
 				out.closeEntry();
 			}
 		}
-		JadxArgs args = new JadxArgs();
-		args.setInputFile(jar.toFile());
-		return args;
+		return jar;
 	}
 }
