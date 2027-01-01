@@ -73,11 +73,14 @@ public class ProcessAnonymous extends AbstractVisitor {
 		if (!canBeAnonymous(cls)) {
 			return;
 		}
-		MethodNode anonymousConstructor = ListUtils.filterOnlyOne(cls.getMethods(), MethodNode::isConstructor);
+		MethodNode accessConstructor = searchNestAccessConstructor(cls);
+		MethodNode anonymousConstructor = ListUtils.filterOnlyOne(cls.getMethods(),
+				m -> m.isConstructor() && m != accessConstructor);
 		if (anonymousConstructor == null) {
 			return;
 		}
-		InlineType inlineType = checkUsage(cls, anonymousConstructor);
+		MethodNode usedConstructor = accessConstructor != null ? accessConstructor : anonymousConstructor;
+		InlineType inlineType = checkUsage(cls, usedConstructor);
 		if (inlineType == null) {
 			return;
 		}
@@ -89,7 +92,7 @@ public class ProcessAnonymous extends AbstractVisitor {
 		if (inlineType == InlineType.INSTANCE_FIELD) {
 			outerCls = cls.getUseInMth().get(0).getParentClass();
 		} else {
-			outerCls = anonymousConstructor.getUseIn().get(0).getParentClass();
+			outerCls = usedConstructor.getUseIn().get(0).getParentClass();
 		}
 		outerCls.addInlinedClass(cls);
 		cls.addAttr(new AnonymousClassAttr(outerCls, baseType, inlineType));
@@ -108,6 +111,28 @@ public class ProcessAnonymous extends AbstractVisitor {
 			topOuterCls.removeDependency(cls);
 			topOuterCls.addCodegenDep(cls);
 		}
+	}
+
+	/**
+	 * Java 11+ makes the constructor of an enum constant class private.
+	 * D8 removes such nest access by adding a synthetic constructor with one more argument,
+	 * which only calls the private one.
+	 */
+	@Nullable
+	private static MethodNode searchNestAccessConstructor(ClassNode cls) {
+		List<MethodNode> constructors = ListUtils.filter(cls.getMethods(), MethodNode::isConstructor);
+		if (!cls.getAccessFlags().isEnum() || constructors.size() != 2) {
+			return null;
+		}
+		for (MethodNode access : constructors) {
+			MethodNode target = access.equals(constructors.get(0)) ? constructors.get(1) : constructors.get(0);
+			if (access.getAccessFlags().isSynthetic()
+					&& target.getAccessFlags().isPrivate()
+					&& ListUtils.isSingleElement(target.getUseIn(), access)) {
+				return access;
+			}
+		}
+		return null;
 	}
 
 	private static void undoAnonymousMark(ClassNode cls) {

@@ -51,6 +51,7 @@ import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.EncodedValueUtils;
+import jadx.core.utils.RegionUtils;
 import jadx.core.utils.Utils;
 import jadx.core.utils.android.AndroidResourcesUtils;
 import jadx.core.utils.exceptions.CodegenException;
@@ -530,6 +531,15 @@ public class ClassGen {
 		return false;
 	}
 
+	static void hideEmptyAnonymousConstructors(ClassNode cls) {
+		for (MethodNode ctor : cls.getMethods()) {
+			if (ctor.contains(AFlag.ANONYMOUS_CONSTRUCTOR)
+					&& RegionUtils.isEmpty(ctor.getRegion())) {
+				ctor.add(AFlag.DONT_GENERATE);
+			}
+		}
+	}
+
 	private void addEnumFields(ICodeWriter code) throws CodegenException {
 		EnumClassAttr enumFields = cls.get(AType.ENUM_CLASS);
 		if (enumFields == null) {
@@ -552,6 +562,7 @@ public class ClassGen {
 			}
 			if (f.getCls() != null) {
 				code.add(' ');
+				hideEmptyAnonymousConstructors(f.getCls());
 				new ClassGen(f.getCls(), this).addClassBody(code, true);
 			}
 			if (it.hasNext()) {
