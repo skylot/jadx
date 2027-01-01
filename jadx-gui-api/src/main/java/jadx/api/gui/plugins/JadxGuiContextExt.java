@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 
 import javax.swing.JComponent;
 
+import jadx.api.data.ICodeComment;
 import jadx.api.gui.IMainWindow;
 import jadx.api.gui.code.IContentStatePersist;
 import jadx.api.gui.dock.DockableOptions;
@@ -49,4 +50,15 @@ public interface JadxGuiContextExt extends JadxGuiContext {
 	 * Register adapter to save and restore tab state for custom tree nodes
 	 */
 	void registerTabStatePersistAdapter(IContentStatePersist tabStatePersist);
+
+	/**
+	 * Add or update a user comment saved in the project.
+	 * Uses the same persistence and refresh path as the GUI comment dialog.
+	 */
+	void setComment(ICodeComment comment);
+
+	/**
+	 * Remove a user comment matching the given comment's node and code references.
+	 */
+	void removeComment(ICodeComment comment);
 }
