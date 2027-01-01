@@ -16,11 +16,11 @@ import jadx.plugins.input.java.data.DataReader;
 import jadx.plugins.input.java.data.code.decoders.IJavaInsnDecoder;
 
 public class JavaInsnData implements InsnData {
-
 	private final CodeDecodeState state;
 
 	private JavaInsnInfo insnInfo;
 	private Opcode opcode;
+	private InsnIndexType indexType;
 	private boolean decoded;
 	private int opcodeUnit;
 	private int payloadSize;
@@ -41,12 +41,16 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public void decode() {
+		if (decoded) {
+			return;
+		}
 		IJavaInsnDecoder decoder = insnInfo.getDecoder();
 		if (decoder != null) {
 			decoder.decode(state);
-			state.decoded();
 		}
 		decoded = true;
+		// call only after 'decoded' is set: it uses 'getOpcode()', which can run decode again
+		state.decoded();
 	}
 
 	public void skip() {
@@ -68,6 +72,7 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public Opcode getOpcode() {
+		decodeIfNeeded(IJavaInsnDecoder.CHANGE_OPCODE);
 		return opcode;
 	}
 
@@ -94,7 +99,30 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public InsnIndexType getIndexType() {
-		return insnInfo.getIndexType();
+		decodeIfNeeded(IJavaInsnDecoder.CHANGE_INDEX_TYPE);
+		return indexType;
+	}
+
+	public void setIndexType(InsnIndexType indexType) {
+		this.indexType = indexType;
+	}
+
+	/**
+	 * Run decode if it can change requested property
+	 */
+	private void decodeIfNeeded(int changeFlag) {
+		IJavaInsnDecoder decoder = insnInfo.getDecoder();
+		if (decoded || decoder == null || (decoder.decodeSideEffects() & changeFlag) == 0) {
+			return;
+		}
+		DataReader reader = state.reader();
+		int startOffset = reader.getOffset();
+		try {
+			decode();
+		} catch (Exception e) {
+			// keep initial value, error will be reported on direct 'decode' call
+			reader.absPos(startOffset);
+		}
 	}
 
 	@Override
@@ -250,7 +278,7 @@ public class JavaInsnData implements InsnData {
 	public String toString() {
 		StringBuilder sb = new StringBuilder();
 		sb.append(String.format("0x%04X", offset));
-		sb.append(": ").append(getOpcode());
+		sb.append(": ").append(opcode);
 		if (insnInfo == null) {
 			sb.append(String.format("(0x%04X)", opcodeUnit));
 		} else {

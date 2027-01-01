@@ -71,4 +71,9 @@ public class WideDecoder implements IJavaInsnDecoder {
 			insn.setPayloadSize(3);
 		}
 	}
+
+	@Override
+	public int decodeSideEffects() {
+		return CHANGE_OPCODE;
+	}
 }
