@@ -17,10 +17,10 @@ import javax.swing.KeyStroke;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.gui.code.IContentStatePersist;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
 import jadx.core.plugins.PluginRuntime;
-import jadx.gui.settings.data.ITabStatePersist;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.ui.action.ActionModel;
 import jadx.gui.ui.codearea.CodeArea;
@@ -82,11 +82,18 @@ public class CommonGuiPluginsContext {
 	}
 
 	JadxDockable addDockable(GuiPluginsRegistry registry, String pluginId, DockableOptions options, Supplier<JComponent> content) {
+		KeyStroke keyStroke = null;
+		String keyBinding = options.getKeyBinding();
+		if (keyBinding != null) {
+			keyStroke = KeyStroke.getKeyStroke(keyBinding);
+			if (keyStroke == null) {
+				throw new IllegalArgumentException("Failed to parse key binding: " + keyBinding);
+			}
+		}
 		PluginDock dock = mainWindow.getDocking().registerPlugin(pluginId + ':' + options.getId(), options, content);
 		registry.getDockables().add(dock);
-		if (options.getKeyBinding() != null) {
-			addKeyBinding(registry, new KeyBindingEntry(dock.getPersistentID(), KeyStroke.getKeyStroke(options.getKeyBinding()),
-					() -> toggle(dock)));
+		if (keyStroke != null && !addKeyBinding(registry, new KeyBindingEntry(dock.getPersistentID(), keyStroke, () -> toggle(dock)))) {
+			LOG.warn("Failed to register key binding '{}' for dockable '{}'", keyBinding, dock.getPersistentID());
 		}
 		updateDockablesMenu();
 		return dock;
@@ -187,7 +194,7 @@ public class CommonGuiPluginsContext {
 		return collect(GuiPluginsRegistry::getTreeInputCategories);
 	}
 
-	public List<ITabStatePersist> getTabStatePersistAdapters() {
+	public List<IContentStatePersist> getTabStatePersistAdapters() {
 		return collect(GuiPluginsRegistry::getTabStatePersistAdapters);
 	}
 

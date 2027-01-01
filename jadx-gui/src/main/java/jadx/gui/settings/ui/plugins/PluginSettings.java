@@ -18,8 +18,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ch.qos.logback.classic.Level;
-
 import jadx.api.plugins.events.types.ReloadProject;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.api.plugins.gui.JadxGuiContext;
@@ -29,8 +27,8 @@ import jadx.api.plugins.options.OptionFlag;
 import jadx.api.plugins.options.OptionType;
 import jadx.core.plugins.AppContext;
 import jadx.core.plugins.PluginRuntime;
-import jadx.gui.logs.LogOptions;
 import jadx.gui.plugins.context.GuiPluginContext;
+import jadx.gui.plugins.review.InstallWarningDialog;
 import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.settings.ui.SettingsGroup;
@@ -40,7 +38,6 @@ import jadx.gui.utils.plugins.CollectPlugins;
 import jadx.gui.utils.plugins.SettingsGroupPluginWrap;
 import jadx.gui.utils.ui.DocumentUpdateListener;
 import jadx.plugins.tools.JadxPluginsTools;
-import jadx.plugins.tools.data.JadxPluginMetadata;
 
 public class PluginSettings {
 	private static final Logger LOG = LoggerFactory.getLogger(PluginSettings.class);
@@ -69,30 +66,12 @@ public class PluginSettings {
 		new InstallPluginDialog(mainWindow, this).setVisible(true);
 	}
 
-	private void scheduleGlobalReload(String pluginId) {
-		mainWindow.getGuiPluginsManager().scheduleGlobalUnload(pluginId);
-		mainWindow.getGuiPluginsManager().scheduleGlobalLoad(pluginId);
-	}
-
 	private void requestReload() {
 		mainWindow.events().send(ReloadProject.EVENT);
 	}
 
-	public void install(String locationId) {
-		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.installing"),
-				() -> {
-					try {
-						List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().installPlugins(locationId);
-						for (JadxPluginMetadata metadata : installed) {
-							LOG.info("Plugin installed: {}", metadata);
-							scheduleGlobalReload(metadata.getPluginId());
-						}
-						requestReload();
-					} catch (Exception e) {
-						LOG.error("Plugin install failed", e);
-						mainWindow.showLogViewer(LogOptions.forLevel(Level.ERROR));
-					}
-				});
+	public void install(String locationId, @Nullable String name) {
+		new InstallWarningDialog(mainWindow, locationId, name).setVisible(true);
 	}
 
 	public void uninstall(String pluginId) {

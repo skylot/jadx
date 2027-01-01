@@ -33,7 +33,7 @@ public class ResourceSearchProvider implements ISearchProvider {
 	private final SearchSettings searchSettings;
 	private final SearchDialog searchDialog;
 	private final ResourceFilter resourceFilter;
-	private final int sizeLimit;
+	private final long sizeLimit;
 
 	/**
 	 * Resources queue for process. Using UI nodes to reuse loading cache
@@ -47,7 +47,7 @@ public class ResourceSearchProvider implements ISearchProvider {
 	public ResourceSearchProvider(MainWindow mw, SearchSettings searchSettings, SearchDialog searchDialog) {
 		this.searchSettings = searchSettings;
 		this.resourceFilter = searchSettings.getResourceFilter();
-		this.sizeLimit = searchSettings.getResSizeLimit() * 1024 * 1024;
+		this.sizeLimit = searchSettings.getResSizeLimit() * 1024L * 1024;
 		this.searchDialog = searchDialog;
 		JResource activeResource = searchSettings.getActiveResource();
 		if (activeResource != null) {
@@ -160,7 +160,10 @@ public class ResourceSearchProvider implements ISearchProvider {
 	}
 
 	private static Deque<JResource> initResQueue(MainWindow mw) {
-		JRoot jRoot = mw.getTreeRoot();
+		JRoot jRoot = mw.getTree().getTreeRoot();
+		if (jRoot == null) {
+			return new ArrayDeque<>(0);
+		}
 		Deque<JResource> deque = new ArrayDeque<>(jRoot.getChildCount());
 		Enumeration<TreeNode> children = jRoot.children();
 		while (children.hasMoreElements()) {
