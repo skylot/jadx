@@ -77,6 +77,7 @@ public class EncodedValueUtils {
 		Object obj = value.getValue();
 		switch (value.getType()) {
 			case ENCODED_NULL:
+			case ENCODED_BOOLEAN:
 			case ENCODED_BYTE:
 			case ENCODED_SHORT:
 			case ENCODED_CHAR:
@@ -86,8 +87,6 @@ public class EncodedValueUtils {
 			case ENCODED_DOUBLE:
 				return (InsnArg) convertToConstValue(value);
 
-			case ENCODED_BOOLEAN:
-				return InsnArg.lit(((Boolean) obj) ? 0 : 1, ArgType.BOOLEAN);
 			case ENCODED_STRING:
 				return InsnArg.wrapArg(new ConstStringNode((String) obj));
 			case ENCODED_TYPE:
