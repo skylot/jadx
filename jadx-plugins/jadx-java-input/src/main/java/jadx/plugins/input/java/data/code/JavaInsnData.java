@@ -12,18 +12,15 @@ import jadx.api.plugins.input.insns.InsnIndexType;
 import jadx.api.plugins.input.insns.Opcode;
 import jadx.api.plugins.input.insns.custom.ICustomPayload;
 import jadx.plugins.input.java.data.ConstPoolReader;
-import jadx.plugins.input.java.data.ConstantType;
 import jadx.plugins.input.java.data.DataReader;
 import jadx.plugins.input.java.data.code.decoders.IJavaInsnDecoder;
 
 public class JavaInsnData implements InsnData {
-	private static final int LDC = 0x12;
-	private static final int LDC_W = 0x13;
-
 	private final CodeDecodeState state;
 
 	private JavaInsnInfo insnInfo;
 	private Opcode opcode;
+	private InsnIndexType indexType;
 	private boolean decoded;
 	private int opcodeUnit;
 	private int payloadSize;
@@ -44,12 +41,16 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public void decode() {
+		if (decoded) {
+			return;
+		}
 		IJavaInsnDecoder decoder = insnInfo.getDecoder();
 		if (decoder != null) {
 			decoder.decode(state);
-			state.decoded();
 		}
 		decoded = true;
+		// call only after 'decoded' is set: it uses 'getOpcode()', which can run decode again
+		state.decoded();
 	}
 
 	public void skip() {
@@ -71,6 +72,7 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public Opcode getOpcode() {
+		decodeIfNeeded(IJavaInsnDecoder.CHANGE_OPCODE);
 		return opcode;
 	}
 
@@ -97,29 +99,28 @@ public class JavaInsnData implements InsnData {
 
 	@Override
 	public InsnIndexType getIndexType() {
-		if (isLoadClassConst()) {
-			return InsnIndexType.TYPE_REF;
-		}
-		return insnInfo.getIndexType();
+		decodeIfNeeded(IJavaInsnDecoder.CHANGE_INDEX_TYPE);
+		return indexType;
+	}
+
+	public void setIndexType(InsnIndexType indexType) {
+		this.indexType = indexType;
 	}
 
 	/**
-	 * Index type for 'ldc' and 'ldc_w' depends on the constant type, check it without instruction
-	 * decoding
+	 * Run decode if it can change requested property
 	 */
-	private boolean isLoadClassConst() {
-		int insnOpcode = insnInfo.getOpcode();
-		if (insnOpcode != LDC && insnOpcode != LDC_W) {
-			return false;
+	private void decodeIfNeeded(int changeFlag) {
+		IJavaInsnDecoder decoder = insnInfo.getDecoder();
+		if (decoded || decoder == null || (decoder.decodeSideEffects() & changeFlag) == 0) {
+			return;
 		}
 		DataReader reader = state.reader();
 		int startOffset = reader.getOffset();
 		try {
-			reader.absPos(insnStart + 1); // skip opcode
-			// constant pool index: 1 byte for 'ldc', 2 bytes for 'ldc_w'
-			int constIndex = insnOpcode == LDC ? reader.readU1() : reader.readU2();
-			return constPoolReader().jumpToConst(constIndex) == ConstantType.CLASS;
-		} finally {
+			decode();
+		} catch (Exception e) {
+			// keep initial value, error will be reported on direct 'decode' call
 			reader.absPos(startOffset);
 		}
 	}
@@ -277,7 +278,7 @@ public class JavaInsnData implements InsnData {
 	public String toString() {
 		StringBuilder sb = new StringBuilder();
 		sb.append(String.format("0x%04X", offset));
-		sb.append(": ").append(getOpcode());
+		sb.append(": ").append(opcode);
 		if (insnInfo == null) {
 			sb.append(String.format("(0x%04X)", opcodeUnit));
 		} else {
