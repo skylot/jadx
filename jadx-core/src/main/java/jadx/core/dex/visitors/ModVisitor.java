@@ -19,6 +19,7 @@ import jadx.api.plugins.input.data.attributes.types.AnnotationsAttr;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.AttrNode;
+import jadx.core.dex.attributes.nodes.FieldReplaceAttr;
 import jadx.core.dex.attributes.nodes.SkipMethodArgsAttr;
 import jadx.core.dex.info.AccessInfo;
 import jadx.core.dex.info.FieldInfo;
@@ -520,12 +521,37 @@ public class ModVisitor extends AbstractVisitor {
 			int argsCount = Math.min(callMth.getMethodInfo().getArgsCount(), co.getArgsCount());
 			for (int i = 0; i < argsCount; i++) {
 				if (attr.isSkip(i)) {
-					anonymousCallArgMod(co.getArg(i));
+					InsnArg arg = co.getArg(i);
+					anonymousCallArgMod(arg);
+					if (!arg.isThis() && i < callMth.getArgRegs().size()) {
+						replaceOuterInstanceWithArg(callMth, callMth.getArgRegs().get(i));
+					}
 				}
 			}
 		} else {
 			// additional info not available apply mods to all args (the safest solution)
 			co.getArguments().forEach(ModVisitor::anonymousCallArgMod);
+		}
+	}
+
+	/**
+	 * A captured value with the type of the outer class looks like the outer instance.
+	 * If another object is passed here, the field must be replaced with that variable.
+	 */
+	private static void replaceOuterInstanceWithArg(MethodNode ctrMth, RegisterArg ctrArg) {
+		for (RegisterArg useArg : ctrArg.getSVar().getUseList()) {
+			InsnNode insn = useArg.getParentInsn();
+			if (insn == null || insn.getType() != InsnType.IPUT) {
+				continue;
+			}
+			FieldNode field = ctrMth.getParentClass().searchField((FieldInfo) ((IndexInsnNode) insn).getIndex());
+			if (field == null) {
+				continue;
+			}
+			FieldReplaceAttr replace = field.get(AType.FIELD_REPLACE);
+			if (replace != null && replace.getReplaceType() == FieldReplaceAttr.ReplaceWith.CLASS_INSTANCE) {
+				field.addAttr(new FieldReplaceAttr(ctrArg));
+			}
 		}
 	}
 

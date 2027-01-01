@@ -99,7 +99,8 @@ public class ClassModifier extends AbstractVisitor {
 							}
 						}
 						if (found != 0) {
-							if (isParentInst) {
+							// anonymous class fields can already be replaced with a captured variable
+							if (isParentInst && !field.contains(AType.FIELD_REPLACE)) {
 								field.addAttr(new FieldReplaceAttr(fieldsCls.getClassInfo()));
 							}
 							field.add(AFlag.DONT_GENERATE);
