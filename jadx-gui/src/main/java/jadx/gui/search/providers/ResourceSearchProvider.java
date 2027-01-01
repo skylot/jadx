@@ -89,16 +89,18 @@ public class ResourceSearchProvider implements ISearchProvider {
 			return null;
 		}
 		String searchString = searchSettings.getSearchString();
+		if (pos == -1 || pos > content.length()) {
+			return null;
+		}
 		int newPos = searchSettings.getSearchMethod().find(content, searchString, pos);
 		if (newPos == -1) {
 			return null;
 		}
 		if (resNode.getContentType() == ResourceContentType.CONTENT_TEXT) {
-			int lineStart = 1 + CodeUtils.getNewLinePosBefore(content, newPos);
-			int lineEnd = CodeUtils.getNewLinePosAfter(content, newPos);
-			int end = lineEnd == -1 ? content.length() : lineEnd;
+			int lineStart = CodeUtils.getLineStartForPos(content, newPos);
+			int end = CodeUtils.getLineEndForPos(content, newPos);
 			String line = content.substring(lineStart, end);
-			this.pos = end;
+			this.pos = CodeUtils.getNextLineStart(content, end);
 			return new JResSearchNode(resNode, line.trim(), newPos);
 		} else {
 			int start = Math.max(0, newPos - 30);

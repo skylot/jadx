@@ -17,7 +17,7 @@ public class CodeUtils {
 	}
 
 	public static int getLineStartForPos(String code, int pos) {
-		int start = getNewLinePosBefore(code, pos);
+		int start = getNewLinePosBefore(code, pos - 1);
 		return start == -1 ? 0 : start + 1;
 	}
 
@@ -26,9 +26,15 @@ public class CodeUtils {
 		return end == -1 ? code.length() : end;
 	}
 
+	/** Return the start of the following line, or -1 if this is the last line. */
+	public static int getNextLineStart(String code, int pos) {
+		int lf = code.indexOf('\n', pos);
+		return lf == -1 ? -1 : lf + 1;
+	}
+
 	public static int getNewLinePosAfter(String code, int startPos) {
 		int pos = code.indexOf('\n', startPos);
-		if (pos != -1) {
+		if (pos > 0) {
 			// check for '\r\n'
 			int prev = pos - 1;
 			if (code.charAt(prev) == '\r') {
