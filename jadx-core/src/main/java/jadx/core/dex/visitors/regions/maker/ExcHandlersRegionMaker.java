@@ -10,12 +10,20 @@ import org.jetbrains.annotations.Nullable;
 
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
+import jadx.core.dex.attributes.nodes.LoopInfo;
+import jadx.core.dex.attributes.nodes.LoopLabelAttr;
+import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.IBlock;
+import jadx.core.dex.nodes.IBranchRegion;
 import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
+import jadx.core.dex.nodes.InsnContainer;
+import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.regions.Region;
+import jadx.core.dex.regions.SwitchRegion;
+import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.trycatch.ExcHandlerAttr;
 import jadx.core.dex.trycatch.ExceptionHandler;
 import jadx.core.dex.trycatch.TryCatchBlockAttr;
@@ -151,7 +159,11 @@ public class ExcHandlersRegionMaker {
 				stack.addExit(exit);
 			}
 		}
-		handler.setHandlerRegion(regionMaker.makeRegion(start));
+		Region handlerRegion = regionMaker.makeRegion(start);
+		handler.setHandlerRegion(handlerRegion);
+		if (!handler.isFinally()) {
+			insertLoopBreak(handler, handlerRegion);
+		}
 
 		ExcHandlerAttr excHandlerAttr = start.get(AType.EXC_HANDLER);
 		if (excHandlerAttr == null) {
@@ -159,5 +171,107 @@ public class ExcHandlersRegionMaker {
 		} else {
 			handler.getHandlerRegion().addAttr(excHandlerAttr);
 		}
+	}
+
+	/**
+	 * Exits through exception handlers are not included in loop exit edges.
+	 * If handler is not a part of the loop around 'try' block, then normal end of this handler
+	 * should leave the loop, so add 'break'.
+	 */
+	private void insertLoopBreak(ExceptionHandler handler, Region handlerRegion) {
+		BlockNode start = handler.getHandlerBlock();
+		LoopInfo loop = getInnermostLoop(BlockUtils.getTopSplitterForHandler(start));
+		if (loop == null || isInLoop(start, loop)) {
+			return;
+		}
+		IRegion region = getTryBlockRegion(handler.getTryBlock());
+		boolean addLabel = false;
+		while (region != null) {
+			if (region instanceof SwitchRegion) {
+				addLabel = true;
+			} else if (region instanceof LoopRegion) {
+				LoopInfo regionLoop = ((LoopRegion) region).getInfo();
+				if (isInLoop(start, regionLoop)) {
+					return;
+				}
+				if (isExitToBlockAfter(start, region)) {
+					InsnNode breakInsn = new InsnNode(InsnType.BREAK, 0);
+					breakInsn.addAttr(AType.LOOP, regionLoop);
+					if (addLabel) {
+						LoopLabelAttr labelAttr = new LoopLabelAttr(regionLoop);
+						breakInsn.addAttr(labelAttr);
+						regionLoop.getStart().addAttr(labelAttr);
+					}
+					handlerRegion.add(new InsnContainer(breakInsn));
+					return;
+				}
+				addLabel = true;
+			}
+			region = region.getParent();
+		}
+	}
+
+	/**
+	 * Loop blocks can miss blocks reachable only through exception handlers, so also check path
+	 */
+	private static boolean isInLoop(BlockNode block, LoopInfo loop) {
+		return loop.getLoopBlocks().contains(block)
+				|| BlockUtils.isPathExists(block, loop.getEnd());
+	}
+
+	private @Nullable LoopInfo getInnermostLoop(BlockNode block) {
+		LoopInfo innermost = null;
+		for (LoopInfo loop : mth.getAllLoopsForBlock(block)) {
+			if (innermost == null || loop.hasParent(innermost)) {
+				innermost = loop;
+			}
+		}
+		return innermost;
+	}
+
+	private @Nullable IRegion getTryBlockRegion(TryCatchBlockAttr tryBlock) {
+		for (BlockNode block : tryBlock.getBlocks()) {
+			IContainer container = RegionUtils.getBlockContainer(mth.getRegion(), block);
+			if (container instanceof IRegion) {
+				return (IRegion) container;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Check if normal execution from 'start' block stops at the code placed right after 'region'
+	 */
+	private boolean isExitToBlockAfter(BlockNode start, IRegion region) {
+		BlockNode nextBlock = getBlockAfter(region);
+		if (nextBlock == null) {
+			return false;
+		}
+		BlockNode codeBlock = BlockUtils.followEmptyPath(nextBlock);
+		for (BlockNode exit : regionMaker.getStack().getExits()) {
+			if (BlockUtils.isPathExists(start, exit) && BlockUtils.followEmptyPath(exit) == codeBlock) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private @Nullable BlockNode getBlockAfter(IRegion region) {
+		IRegion current = region;
+		IRegion parent = current.getParent();
+		while (parent != null) {
+			if (parent instanceof LoopRegion) {
+				return ((LoopRegion) parent).getInfo().getEnd();
+			}
+			if (!(parent instanceof IBranchRegion)) {
+				IContainer next = RegionUtils.getNextContainer(mth, current);
+				if (next != null) {
+					return RegionUtils.getFirstBlockNode(next);
+				}
+			}
+			current = parent;
+			parent = current.getParent();
+		}
+		return null;
 	}
 }
