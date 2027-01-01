@@ -79,6 +79,46 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  build-release-win-arm64-bundle:
+    runs-on: windows-11-arm
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      # Oracle JDK is not available for Windows ARM64
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: 25
+
+      - name: Set jadx version
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const jadxVersion = context.ref.split('/').pop().substring(1)
+            core.exportVariable('JADX_VERSION', jadxVersion);
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Launch4j can't create ARM64 executables, use launcher from jpackage
+      - name: Build JRE bundle
+        timeout-minutes: 30
+        run: ./gradlew :jadx-gui:jpackageImage -PjadxBundleType=win-jre
+
+      - name: Pack JRE bundle
+        run: Compress-Archive jadx-gui/build/jpackage/jadx-gui/* "jadx-gui-$env:JADX_VERSION-with-jre-win-arm64.zip"
+
+      - name: Save JRE bundle artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ format('jadx-gui-{0}-with-jre-win-arm64.zip', env.JADX_VERSION) }}
+          path: jadx-gui-*-with-jre-win-arm64.zip
+          if-no-files-found: error
+          retention-days: 1
+
   build-release-mac-bundle:
     strategy:
       matrix:
@@ -115,7 +155,9 @@ jobs:
           retention-days: 1
 
   release:
-    needs: [ build-release-win-bundle, build-release-mac-bundle ]
+    needs: [ build-release-win-bundle, build-release-win-arm64-bundle, build-release-mac-bundle ]
+    # Windows ARM64 bundle is optional
+    if: ${{ !cancelled() && needs.build-release-win-bundle.result == 'success' && needs.build-release-mac-bundle.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -151,6 +193,14 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: ${{ format('jadx-gui-{0}-with-jre-win.zip', env.JADX_VERSION) }}
+          path: build
+
+      # 'pattern' is used to not fail if bundle is missing
+      - name: Download Windows ARM64 JRE bundle
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ format('jadx-gui-{0}-with-jre-win-arm64.zip', env.JADX_VERSION) }}
+          merge-multiple: true
           path: build
 
       - name: Download Windows MSI bundle
