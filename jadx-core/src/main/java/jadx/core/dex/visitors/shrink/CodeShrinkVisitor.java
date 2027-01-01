@@ -124,6 +124,9 @@ public class CodeShrinkVisitor extends AbstractVisitor {
 		if (!checkLambdaInline(arg, assignInsn)) {
 			return;
 		}
+		if (!assignInline && !ArgsInfo.canMoveIntoExpression(assignInsn, argsInfo.getInsn(), arg)) {
+			return;
+		}
 
 		int assignPos = insnList.getIndex(assignInsn);
 		if (assignPos != -1) {

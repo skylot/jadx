@@ -2,16 +2,25 @@ package jadx.core.dex.visitors.shrink;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 
 import org.jetbrains.annotations.Nullable;
 
+import jadx.core.Consts;
+import jadx.core.dex.info.FieldInfo;
+import jadx.core.dex.info.MethodInfo;
+import jadx.core.dex.instructions.BaseInvokeNode;
+import jadx.core.dex.instructions.IndexInsnNode;
 import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.InsnWrapArg;
 import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.instructions.mods.TernaryInsn;
 import jadx.core.dex.nodes.InsnNode;
+import jadx.core.dex.regions.conditions.IfCondition;
 import jadx.core.utils.EmptyBitSet;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
@@ -43,12 +52,13 @@ final class ArgsInfo {
 		if (insn.getType() == InsnType.TERNARY) {
 			args.addAll(((TernaryInsn) insn).getCondition().getRegisterArgs());
 		}
-		for (InsnArg arg : insn.getArguments()) {
+		List<InsnArg> operands = getOperandsInEvalOrder(insn);
+		for (InsnArg arg : operands) {
 			if (arg.isRegister()) {
 				args.add((RegisterArg) arg);
 			}
 		}
-		for (InsnArg arg : insn.getArguments()) {
+		for (InsnArg arg : operands) {
 			if (arg.isInsnWrap()) {
 				addArgs(((InsnWrapArg) arg).getWrapInsn(), args);
 			}
@@ -143,6 +153,110 @@ final class ArgsInfo {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The expression of {@code useInsn} can already contain instructions from a previous code shrink.
+	 * {@code insn} can't become a part of {@code arg} if one of them is evaluated before {@code arg},
+	 * but was executed after {@code insn} (has a greater offset) and the order is observable.
+	 */
+	static boolean canMoveIntoExpression(InsnNode insn, InsnNode useInsn, RegisterArg arg) {
+		boolean calls = anyInsn(insn, ArgsInfo::isCall);
+		if (!calls && !anyInsn(insn, ArgsInfo::isMutableRead)) {
+			return true;
+		}
+		for (InsnArg useArg : getArgsInEvalOrder(useInsn)) {
+			if (useArg == arg) {
+				return true;
+			}
+			if (useArg.isInsnWrap()) {
+				InsnNode wrapInsn = ((InsnWrapArg) useArg).getWrapInsn();
+				if (contains(wrapInsn, arg)) {
+					return canMoveIntoExpression(insn, wrapInsn, arg);
+				}
+				if (anyInsn(wrapInsn, w -> w.getOffset() > insn.getOffset() && (isCall(w) || calls && isMutableRead(w)))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static boolean isCall(InsnNode insn) {
+		return (insn.getType() == InsnType.INVOKE || insn.getType() == InsnType.CONSTRUCTOR)
+				&& !isStringBuilding(((BaseInvokeNode) insn).getCallMth());
+	}
+
+	/**
+	 * D8 creates a StringBuilder for string concatenation after all parts are computed.
+	 * Moving a part into it is not observable.
+	 */
+	private static boolean isStringBuilding(MethodInfo mth) {
+		return mth.getDeclClass().getFullName().equals(Consts.CLASS_STRING_BUILDER)
+				&& (mth.isConstructor() || mth.getName().equals("append"))
+				&& mth.getArgumentsTypes().stream().allMatch(t -> t.isPrimitive() || t.equals(ArgType.STRING));
+	}
+
+	private static boolean isMutableRead(InsnNode insn) {
+		switch (insn.getType()) {
+			case AGET:
+				return true;
+			case IGET:
+			case SGET:
+				return !((FieldInfo) ((IndexInsnNode) insn).getIndex()).isFinal();
+			default:
+				return false;
+		}
+	}
+
+	private static boolean anyInsn(InsnNode insn, Predicate<InsnNode> test) {
+		if (test.test(insn)) {
+			return true;
+		}
+		for (InsnArg arg : getArgsInEvalOrder(insn)) {
+			if (arg.isInsnWrap() && anyInsn(((InsnWrapArg) arg).getWrapInsn(), test)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean contains(InsnNode insn, RegisterArg arg) {
+		for (InsnArg useArg : getArgsInEvalOrder(insn)) {
+			if (useArg == arg
+					|| useArg.isInsnWrap() && contains(((InsnWrapArg) useArg).getWrapInsn(), arg)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static List<InsnArg> getArgsInEvalOrder(InsnNode insn) {
+		List<InsnArg> args = new ArrayList<>();
+		if (insn.getType() == InsnType.TERNARY) {
+			addConditionArgs(((TernaryInsn) insn).getCondition(), args);
+		}
+		args.addAll(getOperandsInEvalOrder(insn));
+		return args;
+	}
+
+	private static List<InsnArg> getOperandsInEvalOrder(InsnNode insn) {
+		List<InsnArg> operands = new ArrayList<>(insn.getArgList());
+		if (insn.getType() == InsnType.IPUT) {
+			// the instance is the second argument, but it is evaluated before the value
+			Collections.reverse(operands);
+		}
+		return operands;
+	}
+
+	private static void addConditionArgs(IfCondition condition, List<InsnArg> args) {
+		if (condition.isCompare()) {
+			for (InsnArg arg : condition.getCompare().getInsn().getArguments()) {
+				args.add(arg);
+			}
+		} else {
+			condition.getArgs().forEach(c -> addConditionArgs(c, args));
+		}
 	}
 
 	static boolean usedArgAssign(InsnNode insn, BitSet args) {
