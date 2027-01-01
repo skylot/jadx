@@ -7,7 +7,7 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Node in a lazy input file tree shared across {@code JadxCodeInput} plugins.
+ * Node in a lazy input file tree shared across {@code JadxInputCodeLoader} plugins.
  */
 public interface IInputNode {
 	String getName();

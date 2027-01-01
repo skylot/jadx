@@ -12,7 +12,6 @@ import jadx.api.plugins.JadxPlugin;
 import jadx.api.plugins.JadxPluginContext;
 import jadx.api.plugins.JadxPluginInfo;
 import jadx.api.plugins.input.ICodeLoader;
-import jadx.api.plugins.input.JadxCodeInput;
 import jadx.api.plugins.input.data.impl.EmptyCodeLoader;
 import jadx.api.plugins.input.files.IInputFileTree;
 import jadx.api.plugins.utils.CommonFileUtils;
@@ -32,17 +31,7 @@ public class DexInputPlugin implements JadxPlugin {
 	@Override
 	public void init(JadxPluginContext context) {
 		context.registerOptions(options);
-		context.addCodeInput(new JadxCodeInput() {
-			@Override
-			public ICodeLoader loadFiles(List<Path> input) {
-				return DexInputPlugin.this.loadFiles(input);
-			}
-
-			@Override
-			public ICodeLoader loadInputTree(IInputFileTree inputTree) {
-				return DexInputPlugin.this.loadInputTree(inputTree);
-			}
-		});
+		context.addInputCodeLoader(this::loadInputTree);
 		loader.setZipReader(context.getZipReader());
 	}
 

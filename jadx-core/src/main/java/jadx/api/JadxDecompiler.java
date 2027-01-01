@@ -32,6 +32,7 @@ import jadx.api.plugins.JadxPlugin;
 import jadx.api.plugins.events.IJadxEvents;
 import jadx.api.plugins.input.ICodeLoader;
 import jadx.api.plugins.input.JadxCodeInput;
+import jadx.api.plugins.input.JadxInputCodeLoader;
 import jadx.api.plugins.pass.JadxPass;
 import jadx.api.plugins.pass.types.JadxAfterLoadPass;
 import jadx.api.plugins.pass.types.JadxPassType;
@@ -167,19 +168,45 @@ public final class JadxDecompiler implements Closeable {
 		List<Path> inputPaths = Utils.collectionMap(args.getInputFiles(), File::toPath);
 		List<Path> inputFiles = FileUtils.expandDirs(inputPaths);
 		long start = System.currentTimeMillis();
-		try (InputFileTreeBuilder.InputFileTree inputTree = InputFileTreeBuilder.build(inputFiles, zipReader)) {
-			for (PluginRuntime plugin : pluginManager.getResolvedPlugins()) {
-				PluginContext pluginContext = plugin.getPluginContext();
-				if (pluginContext != null) {
-					for (JadxCodeInput codeLoader : pluginContext.getCodeInputs()) {
-						try {
-							ICodeLoader loader = codeLoader.loadInputTree(inputTree);
-							if (loader != null && !loader.isEmpty()) {
-								loadedInputs.add(loader);
+		Collection<PluginRuntime> plugins = pluginManager.getResolvedPlugins();
+		boolean hasInputCodeLoaders = false;
+		for (PluginRuntime plugin : plugins) {
+			PluginContext pluginContext = plugin.getPluginContext();
+			if (pluginContext != null && !pluginContext.getInputCodeLoaders().isEmpty()) {
+				hasInputCodeLoaders = true;
+				break;
+			}
+		}
+		if (hasInputCodeLoaders) {
+			try (InputFileTreeBuilder.InputFileTree inputTree = InputFileTreeBuilder.build(inputFiles, zipReader)) {
+				for (PluginRuntime plugin : plugins) {
+					PluginContext pluginContext = plugin.getPluginContext();
+					if (pluginContext != null) {
+						for (JadxInputCodeLoader codeLoader : pluginContext.getInputCodeLoaders()) {
+							try {
+								ICodeLoader loader = codeLoader.loadInputTree(inputTree);
+								if (loader != null && !loader.isEmpty()) {
+									loadedInputs.add(loader);
+								}
+							} catch (Exception e) {
+								LOG.warn("Failed to load code for plugin: {}", plugin, e);
 							}
-						} catch (Exception e) {
-							LOG.warn("Failed to load code for plugin: {}", plugin, e);
 						}
+					}
+				}
+			}
+		}
+		for (PluginRuntime plugin : plugins) {
+			PluginContext pluginContext = plugin.getPluginContext();
+			if (pluginContext != null) {
+				for (JadxCodeInput codeLoader : pluginContext.getCodeInputs()) {
+					try {
+						ICodeLoader loader = codeLoader.loadFiles(inputFiles);
+						if (loader != null && !loader.isEmpty()) {
+							loadedInputs.add(loader);
+						}
+					} catch (Exception e) {
+						LOG.warn("Failed to load code for plugin: {}", plugin, e);
 					}
 				}
 			}

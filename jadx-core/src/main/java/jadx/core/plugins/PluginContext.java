@@ -21,6 +21,7 @@ import jadx.api.plugins.events.IJadxEvents;
 import jadx.api.plugins.gui.JadxGuiContext;
 import jadx.api.plugins.input.ICodeLoader;
 import jadx.api.plugins.input.JadxCodeInput;
+import jadx.api.plugins.input.JadxInputCodeLoader;
 import jadx.api.plugins.input.data.impl.MergeCodeLoader;
 import jadx.api.plugins.options.JadxPluginOptions;
 import jadx.api.plugins.options.OptionDescription;
@@ -28,7 +29,7 @@ import jadx.api.plugins.options.OptionFlag;
 import jadx.api.plugins.pass.JadxPass;
 import jadx.api.plugins.resources.IResourcesLoader;
 import jadx.core.plugins.files.JadxFilesData;
-import jadx.core.utils.Utils;
+import jadx.core.plugins.input.InputFileTreeBuilder;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.core.utils.files.FileUtils;
 import jadx.zip.ZipReader;
@@ -39,6 +40,7 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 	private final JadxPluginsData pluginsData;
 
 	private final List<JadxCodeInput> codeInputs = new ArrayList<>();
+	private final List<JadxInputCodeLoader> inputCodeLoaders = new ArrayList<>();
 	private @Nullable Supplier<String> inputsHashSupplier;
 
 	PluginContext(JadxDecompiler decompiler, JadxPluginsData pluginsData, PluginRuntime pluginRuntime) {
@@ -75,6 +77,16 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 	@Override
 	public List<JadxCodeInput> getCodeInputs() {
 		return codeInputs;
+	}
+
+	@Override
+	public void addInputCodeLoader(JadxInputCodeLoader codeLoader) {
+		this.inputCodeLoaders.add(codeLoader);
+	}
+
+	@Override
+	public List<JadxInputCodeLoader> getInputCodeLoaders() {
+		return inputCodeLoaders;
 	}
 
 	@Override
@@ -162,9 +174,18 @@ public class PluginContext implements JadxPluginContext, JadxPluginRuntimeData, 
 
 	@Override
 	public ICodeLoader loadCodeFiles(List<Path> files, @Nullable Closeable closeable) {
-		return new MergeCodeLoader(
-				Utils.collectionMap(codeInputs, codeInput -> codeInput.loadFiles(files)),
-				closeable);
+		List<ICodeLoader> loaders = new ArrayList<>(codeInputs.size() + inputCodeLoaders.size());
+		for (JadxCodeInput codeInput : codeInputs) {
+			loaders.add(codeInput.loadFiles(files));
+		}
+		if (!inputCodeLoaders.isEmpty()) {
+			try (InputFileTreeBuilder.InputFileTree inputTree = InputFileTreeBuilder.build(files, getZipReader())) {
+				for (JadxInputCodeLoader inputCodeLoader : inputCodeLoaders) {
+					loaders.add(inputCodeLoader.loadInputTree(inputTree));
+				}
+			}
+		}
+		return new MergeCodeLoader(loaders, closeable);
 	}
 
 	@Override
