@@ -337,17 +337,51 @@ public class JadxPluginsTools {
 	}
 
 	/**
-	 * Disable or enable plugin
+	 * Return IDs of all disabled plugins, including installed and bundled/dropins plugins.
+	 */
+	public Set<String> getDisabledPluginIds() {
+		JadxInstalledPlugins data = loadPluginsJson();
+		Set<String> disabledIds = new HashSet<>(data.getDisabled());
+		for (JadxPluginMetadata plugin : data.getInstalled()) {
+			if (plugin.isDisabled()) {
+				disabledIds.add(plugin.getPluginId());
+			}
+		}
+		return disabledIds;
+	}
+
+	/**
+	 * Disable or enable plugin (installed, bundled, or dropins).
 	 *
 	 * @return true if disabled status was changed
 	 */
 	public boolean changeDisabledStatus(String pluginId, boolean disabled) {
 		JadxInstalledPlugins data = loadPluginsJson();
-		JadxPluginMetadata plugin = data.getInstalled().stream()
+		Optional<JadxPluginMetadata> installedOpt = data.getInstalled().stream()
 				.filter(p -> p.getPluginId().equals(pluginId))
-				.findFirst()
-				.orElseThrow(() -> new RuntimeException("Plugin not found: " + pluginId));
-		if (plugin.isDisabled() == disabled) {
+				.findFirst();
+		if (installedOpt.isEmpty()) {
+			Set<String> disabledSet = data.getDisabled();
+			if (disabled) {
+				if (disabledSet.contains(pluginId)) {
+					return false;
+				}
+				boolean exists = getAllPluginsInfo().stream().anyMatch(p -> pluginId.equals(p.getPluginId()));
+				if (!exists) {
+					throw new RuntimeException("Plugin not found: " + pluginId);
+				}
+				disabledSet.add(pluginId);
+				warnIfRequiredByEnabledPlugins(data, pluginId);
+			} else if (!disabledSet.remove(pluginId)) {
+				return false;
+			}
+			data.setUpdated(System.currentTimeMillis());
+			savePluginsJson(data);
+			return true;
+		}
+		JadxPluginMetadata plugin = installedOpt.get();
+		boolean removedStale = !disabled && data.getDisabled().remove(pluginId);
+		if (plugin.isDisabled() == disabled && !removedStale) {
 			return false;
 		}
 		if (disabled) {
@@ -378,10 +412,12 @@ public class JadxPluginsTools {
 		if (requiredIds.isEmpty()) {
 			return;
 		}
-		Set<String> disabledIds = data.getInstalled().stream()
-				.filter(JadxPluginMetadata::isDisabled)
-				.map(JadxPluginMetadata::getPluginId)
-				.collect(Collectors.toSet());
+		Set<String> disabledIds = new HashSet<>(data.getDisabled());
+		for (JadxPluginMetadata meta : data.getInstalled()) {
+			if (meta.isDisabled()) {
+				disabledIds.add(meta.getPluginId());
+			}
+		}
 		List<String> disabledDeps = requiredIds.stream()
 				.filter(disabledIds::contains)
 				.collect(Collectors.toList());
@@ -472,6 +508,7 @@ public class JadxPluginsTools {
 			// update plugins json
 			JadxInstalledPlugins plugins = loadPluginsJson();
 			plugins.getToDelete().remove(metadata.getPath());
+			plugins.getDisabled().remove(pluginId);
 			plugins.getInstalled().add(metadata);
 			plugins.setUpdated(System.currentTimeMillis());
 			savePluginsJson(plugins);
@@ -756,7 +793,7 @@ public class JadxPluginsTools {
 	}
 
 	private void savePluginsJson(JadxInstalledPlugins data) {
-		if (data.getInstalled().isEmpty() && data.getToDelete().isEmpty()) {
+		if (data.getInstalled().isEmpty() && data.getToDelete().isEmpty() && data.getDisabled().isEmpty()) {
 			try {
 				Files.deleteIfExists(pluginsJson);
 			} catch (Exception e) {
