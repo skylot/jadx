@@ -49,9 +49,9 @@ public class StackState {
 
 	public int insert(int at, StackValueType type) {
 		int p = pos - at;
+		push(peekTypeAt(0)); // values above move up, the top one too
 		System.arraycopy(stack, p, stack, p + 1, at);
 		stack[p] = type;
-		pos++;
 		return p;
 	}
 

@@ -141,25 +141,22 @@ public class JavaInsnsRegister {
 		register(arr, 0x57, "pop", 0, 0, Opcode.NOP, CodeDecodeState::discard);
 		register(arr, 0x58, "pop2", 0, 0, Opcode.NOP, CodeDecodeState::discardWord);
 
-		register(arr, 0x59, "dup", 0, 2, Opcode.MOVE, s -> s.peek(1).push(0, s.peekType(1)));
-		register(arr, 0x5a, "dup_x1", 0, 6, Opcode.MOVE_MULTI,
-				s -> s.push(0, s.peekType(1)).peekFrom(1, 1)
-						.peekFrom(1, 2).peekFrom(2, 3)
-						.peekFrom(2, 4).peekFrom(0, 5));
-		register(arr, 0x5b, "dup_x2", 0, 8, Opcode.MOVE_MULTI,
-				s -> s.push(0, s.peekType(1)).peekFrom(1, 1)
-						.peekFrom(1, 2).peekFrom(2, 3)
-						.peekFrom(2, 4).peekFrom(3, 5)
-						.peekFrom(3, 6).peekFrom(0, 7));
+		register(arr, 0x59, "dup", 0, 2, Opcode.MOVE, s -> s.peek(1).push(0, s.peekType(0)));
+		register(arr, 0x5a, "dup_x1", 0, 6, Opcode.MOVE_MULTI, s -> dupUnder(s, 1, 1));
+		register(arr, 0x5b, "dup_x2", 0, 8, Opcode.MOVE_MULTI, s -> dupUnder(s, 1, countInTwoSlots(s, 1)));
 		register(arr, 0x5c, "dup2", 0, 4, Opcode.MOVE_MULTI, s -> {
 			if (s.peekType(0) == NARROW) {
 				s.peekFrom(0, 3).peekFrom(1, 1).push(0, NARROW).push(2, NARROW);
 			} else {
-				s.peek(1).push(0, s.peekType(1));
+				s.insn().setRegsCount(2);
+				s.peek(1).push(0, s.peekType(0));
 			}
 		});
-		register(arr, 0x5d, "dup2_x1", 0, 10, Opcode.MOVE_MULTI, JavaInsnsRegister::dup2x1);
-		register(arr, 0x5e, "dup2_x2", 0, 12, Opcode.MOVE_MULTI, JavaInsnsRegister::dup2x2);
+		register(arr, 0x5d, "dup2_x1", 0, 10, Opcode.MOVE_MULTI, s -> dupUnder(s, countInTwoSlots(s, 0), 1));
+		register(arr, 0x5e, "dup2_x2", 0, 12, Opcode.MOVE_MULTI, s -> {
+			int count = countInTwoSlots(s, 0);
+			dupUnder(s, count, countInTwoSlots(s, count));
+		});
 		register(arr, 0x5f, "swap", 0, 6, Opcode.MOVE_MULTI,
 				s -> s.peekFrom(-1, 0).peekFrom(1, 1)
 						.peekFrom(1, 2).peekFrom(0, 3)
@@ -299,41 +296,29 @@ public class JavaInsnsRegister {
 		register(arr, 0xc9, "jsr_w", 4, 1, Opcode.JAVA_JSR, s -> s.push(0).jump(s.reader().readS4()));
 	}
 
-	private static void dup2x1(CodeDecodeState s) {
-		if (s.peekType(0) == NARROW) {
-			s.insert(2, NARROW);
-			s.insert(2, NARROW);
-			s.peekFrom(0, 0).peekFrom(2, 1);
-			s.peekFrom(1, 2).peekFrom(3, 3);
-			s.peekFrom(2, 4).peekFrom(4, 5);
-			s.peekFrom(3, 6).peekFrom(0, 7);
-			s.peekFrom(4, 8).peekFrom(1, 9);
-		} else {
-			s.insn().setRegsCount(6);
-			s.insert(1, WIDE);
-			s.peekFrom(0, 0).peekFrom(1, 1);
-			s.peekFrom(1, 2).peekFrom(2, 3);
-			s.peekFrom(2, 4).peekFrom(0, 5);
-		}
+	/**
+	 * Count of values in two JVM stack slots from 'pos': one wide value or two narrow values
+	 */
+	private static int countInTwoSlots(CodeDecodeState s, int pos) {
+		return s.peekType(pos) == WIDE ? 1 : 2;
 	}
 
-	private static void dup2x2(CodeDecodeState s) {
-		if (s.peekType(0) == NARROW) {
-			s.insert(2, NARROW);
-			s.insert(2, NARROW);
-			s.peekFrom(0, 0).peekFrom(2, 1);
-			s.peekFrom(1, 2).peekFrom(3, 3);
-			s.peekFrom(2, 4).peekFrom(4, 5);
-			s.peekFrom(3, 6).peekFrom(5, 7);
-			s.peekFrom(4, 8).peekFrom(0, 9);
-			s.peekFrom(5, 10).peekFrom(1, 11);
-		} else {
-			s.insn().setRegsCount(8);
-			s.insert(2, WIDE);
-			s.peekFrom(0, 0).peekFrom(1, 1);
-			s.peekFrom(1, 2).peekFrom(2, 3);
-			s.peekFrom(2, 4).peekFrom(3, 5);
-			s.peekFrom(3, 6).peekFrom(0, 7);
+	/**
+	 * Insert copy of 'count' values from top of the stack under the next 'skip' values.
+	 * Every value uses one register, also a wide one.
+	 */
+	private static void dupUnder(CodeDecodeState s, int count, int skip) {
+		int moved = count + skip;
+		for (int i = 0; i < count; i++) {
+			s.insert(moved - 1, s.peekType(0));
+		}
+		s.insn().setRegsCount(2 * (moved + count));
+		int arg = 0;
+		for (int i = 0; i < moved; i++) {
+			s.peekFrom(i, arg++).peekFrom(i + count, arg++);
+		}
+		for (int i = 0; i < count; i++) {
+			s.peekFrom(moved + i, arg++).peekFrom(i, arg++);
 		}
 	}
 
