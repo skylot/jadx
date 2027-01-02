@@ -32,6 +32,7 @@ import jadx.core.dex.trycatch.ExcHandlerAttr;
 import jadx.core.dex.trycatch.TryCatchBlockAttr;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.utils.BlockUtils;
+import jadx.core.utils.ListUtils;
 import jadx.core.utils.Utils;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 
@@ -584,7 +585,7 @@ public class BlockProcessor extends AbstractVisitor {
 			for (Edge edge : edges) {
 				BlockNode target = edge.getTarget();
 				BlockNode source = edge.getSource();
-				if (!target.contains(AFlag.SYNTHETIC) && !source.contains(AFlag.SYNTHETIC)) {
+				if (needBlockForBreak(loop, target) && !source.contains(AFlag.SYNTHETIC)) {
 					BlockSplitter.insertBlockBetween(mth, source, target);
 					change = true;
 				}
@@ -594,6 +595,14 @@ public class BlockProcessor extends AbstractVisitor {
 			mth.get(DebugModAttr.TYPE).addEvent("Insert loop break blocks");
 		}
 		return change;
+	}
+
+	private static boolean needBlockForBreak(LoopInfo loop, BlockNode target) {
+		if (target.contains(AFlag.EXC_TOP_SPLITTER)) {
+			// splitter should stay outside of loop, but keep it as a common block for several exits
+			return ListUtils.filter(loop.getExitEdges(), edge -> edge.getTarget() == target).size() == 1;
+		}
+		return !target.contains(AFlag.SYNTHETIC);
 	}
 
 	/**
