@@ -13,14 +13,14 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.ITaskProgress;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.core.utils.tasks.TaskExecutor;
 import jadx.gui.jobs.BackgroundExecutor;
 import jadx.gui.jobs.CancelableBackgroundTask;
-import jadx.gui.jobs.ITaskInfo;
-import jadx.gui.jobs.ITaskProgress;
 import jadx.gui.jobs.TaskProgress;
-import jadx.gui.jobs.TaskStatus;
 import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.NLS;

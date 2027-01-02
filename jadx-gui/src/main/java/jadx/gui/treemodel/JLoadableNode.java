@@ -4,8 +4,8 @@ import java.util.function.Predicate;
 
 import org.jetbrains.annotations.Nullable;
 
+import jadx.api.gui.task.IBackgroundTask;
 import jadx.api.gui.tree.ILoadableTreeNode;
-import jadx.gui.jobs.IBackgroundTask;
 
 public abstract class JLoadableNode extends JNode implements ILoadableTreeNode {
 	private static final long serialVersionUID = 5543590584166374958L;

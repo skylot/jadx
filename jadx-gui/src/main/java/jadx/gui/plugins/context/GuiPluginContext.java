@@ -27,6 +27,7 @@ import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
 import jadx.api.gui.editor.EditorState;
 import jadx.api.gui.plugins.JadxGuiContextExt;
+import jadx.api.gui.task.IBackgroundExecutor;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.api.metadata.ICodeNodeRef;
 import jadx.api.plugins.events.IJadxEvents;
@@ -146,6 +147,11 @@ public class GuiPluginContext implements JadxGuiContextExt {
 			throw new IllegalArgumentException("Failed to parse key binding: " + keyBinding);
 		}
 		return commonContext.addKeyBinding(registry, new KeyBindingEntry(id, keyStroke, action));
+	}
+
+	@Override
+	public IBackgroundExecutor getBackgroundExecutor() {
+		return commonContext.getMainWindow().getBackgroundExecutor();
 	}
 
 	@Override

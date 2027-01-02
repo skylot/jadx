@@ -4,6 +4,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import jadx.api.gui.task.ITaskInfo;
 import jadx.api.utils.tasks.ITaskExecutor;
 import jadx.core.utils.tasks.TaskExecutor;
 import jadx.gui.utils.NLS;

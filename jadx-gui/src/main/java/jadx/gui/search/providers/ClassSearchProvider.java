@@ -5,8 +5,8 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import jadx.api.JavaClass;
+import jadx.api.gui.task.Cancelable;
 import jadx.core.dex.info.ClassInfo;
-import jadx.gui.jobs.Cancelable;
 import jadx.gui.search.SearchSettings;
 import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.MainWindow;

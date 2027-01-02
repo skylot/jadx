@@ -8,6 +8,9 @@ import java.util.function.Supplier;
 
 import org.jetbrains.annotations.NotNull;
 
+import jadx.api.gui.task.IBackgroundTask;
+import jadx.api.gui.task.ITaskInfo;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.utils.tasks.ITaskExecutor;
 
 public class InternalTask implements Delayed, ITaskInfo {

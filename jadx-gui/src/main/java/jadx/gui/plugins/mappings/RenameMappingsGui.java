@@ -22,10 +22,10 @@ import net.fabricmc.mappingio.format.MappingFormat;
 
 import jadx.api.args.UserRenamesMappingsMode;
 import jadx.api.gui.code.JadxContentPanel;
+import jadx.api.gui.task.TaskStatus;
 import jadx.api.plugins.utils.CommonFileUtils;
 import jadx.core.dex.nodes.RootNode;
 import jadx.core.utils.Utils;
-import jadx.gui.jobs.TaskStatus;
 import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.treemodel.JNode;

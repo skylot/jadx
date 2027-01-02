@@ -1,5 +1,7 @@
 package jadx.gui.jobs;
 
+import jadx.api.gui.task.TaskStatus;
+
 public class ProcessResult {
 	private final int skipped;
 	private final TaskStatus status;

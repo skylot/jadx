@@ -10,7 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 
-import jadx.gui.jobs.ITaskProgress;
+import jadx.api.gui.task.ITaskProgress;
 import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.Icons;
 import jadx.gui.utils.UiUtils;
