@@ -1,6 +1,11 @@
 package jadx.core.dex.visitors;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Deque;
+import java.util.List;
+import java.util.Set;
 
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.RegDebugInfoAttr;
@@ -13,6 +18,8 @@ import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.visitors.shrink.CodeShrinkVisitor;
 import jadx.core.dex.visitors.ssa.SSATransform;
+import jadx.core.utils.BlockUtils;
+import jadx.core.utils.InsnList;
 import jadx.core.utils.InsnRemover;
 
 @JadxVisitor(
@@ -84,6 +91,10 @@ public class MoveInlineVisitor extends AbstractVisitor {
 			}
 		}
 
+		if (isMoveSourceReassigned(mth, move)) {
+			return false;
+		}
+
 		// all checks passed, execute inline
 		for (RegisterArg useArg : new ArrayList<>(ssaVar.getUseList())) {
 			InsnNode useInsn = useArg.getParentInsn();
@@ -106,6 +117,68 @@ public class MoveInlineVisitor extends AbstractVisitor {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Variables connected by PHI share one code variable, so an assign to any of them also changes
+	 * the source of the move. Example: {@code tmp = a; a = b; b = tmp;}
+	 * <br>
+	 * Search such assign on all paths from the move to the usages of its result.
+	 */
+	private static boolean isMoveSourceReassigned(MethodNode mth, InsnNode move) {
+		InsnArg moveArg = move.getArg(0);
+		if (!moveArg.isRegister()) {
+			return false;
+		}
+		SSAVar srcVar = ((RegisterArg) moveArg).getSVar();
+		if (!srcVar.isUsedInPhi()) {
+			return false;
+		}
+		Set<SSAVar> mergedVars = InitCodeVariables.collectMergedVars(srcVar);
+		mergedVars.remove(srcVar);
+
+		BitSet visited = BlockUtils.newBlocksBitSet(mth);
+		Deque<BlockNode> queue = new ArrayDeque<>();
+		for (RegisterArg useArg : move.getResult().getSVar().getUseList()) {
+			InsnNode useInsn = useArg.getParentInsn();
+			BlockNode useBlock = BlockUtils.getBlockByInsn(mth, useInsn);
+			if (useBlock == null) {
+				return true;
+			}
+			List<InsnNode> insns = useBlock.getInstructions();
+			if (searchAssignBackward(insns.subList(0, InsnList.getIndex(insns, useInsn)), move, mergedVars, useBlock, queue)) {
+				return true;
+			}
+			while (!queue.isEmpty()) {
+				BlockNode block = queue.pop();
+				if (!visited.get(block.getId())) {
+					visited.set(block.getId());
+					if (searchAssignBackward(block.getInstructions(), move, mergedVars, block, queue)) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Stop at the move instruction, otherwise add block predecessors to the queue
+	 */
+	private static boolean searchAssignBackward(List<InsnNode> insns, InsnNode move, Set<SSAVar> vars,
+			BlockNode block, Deque<BlockNode> queue) {
+		for (int i = insns.size() - 1; i >= 0; i--) {
+			InsnNode insn = insns.get(i);
+			if (insn == move) {
+				return false;
+			}
+			RegisterArg result = insn.getResult();
+			if (result != null && vars.contains(result.getSVar())) {
+				return true;
+			}
+		}
+		queue.addAll(block.getPredecessors());
+		return false;
 	}
 
 	private static boolean deleteMove(MethodNode mth, InsnNode move) {
