@@ -1,5 +1,6 @@
 package jadx.plugins.input.java.data.code.decoders;
 
+import jadx.api.plugins.input.insns.InsnIndexType;
 import jadx.api.plugins.input.insns.Opcode;
 import jadx.plugins.input.java.data.ConstPoolReader;
 import jadx.plugins.input.java.data.ConstantType;
@@ -58,11 +59,17 @@ public class LoadConstDecoder implements IJavaInsnDecoder {
 			case CLASS:
 				insn.setIndex(index);
 				insn.setOpcode(Opcode.CONST_CLASS);
+				insn.setIndexType(InsnIndexType.TYPE_REF);
 				state.push(0, StackValueType.NARROW);
 				break;
 
 			default:
 				throw new JavaClassParseException("Unsupported constant type: " + constType);
 		}
+	}
+
+	@Override
+	public int decodeSideEffects() {
+		return CHANGE_OPCODE | CHANGE_INDEX_TYPE;
 	}
 }
