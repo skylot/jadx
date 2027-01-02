@@ -86,12 +86,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Oracle JDK is not available for Windows ARM64
+      # Oracle JDK is not available for Windows ARM64, and Java 25.0.5 can crash there (JDK-8391359)
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
-          distribution: microsoft
-          java-version: 25
+          distribution: liberica
+          java-version: 21
 
       - name: Set jadx version
         uses: actions/github-script@v9
