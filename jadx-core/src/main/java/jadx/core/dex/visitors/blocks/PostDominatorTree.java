@@ -77,12 +77,17 @@ public class PostDominatorTree {
 	/**
 	 * Blocks from infinite loops can't reach method exit and will be missing in 'sorted' list.
 	 * Such blocks don't have correct position, so exclude them from successors.
+	 * Successors are calculated once for every block, because this function is called very often.
 	 */
 	private static Function<BlockNode, List<BlockNode>> getSuccessorsFunc(List<BlockNode> sorted, int mthBlocksCount) {
 		if (sorted.size() == mthBlocksCount) {
 			return BlockNode::getSuccessors;
 		}
 		Set<BlockNode> reachable = new HashSet<>(sorted);
-		return block -> ListUtils.filter(block.getSuccessors(), reachable::contains);
+		List<List<BlockNode>> successors = new ArrayList<>(sorted.size());
+		for (BlockNode block : sorted) {
+			successors.add(ListUtils.filter(block.getSuccessors(), reachable::contains));
+		}
+		return block -> successors.get(block.getPos());
 	}
 }
