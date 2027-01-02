@@ -245,6 +245,10 @@ public class ConstInlineVisitor extends AbstractVisitor {
 			if (argType.isObject() && literal != 0) {
 				argType = ArgType.NARROW_NUMBERS;
 			}
+			if (literal == 0 && insnType == InsnType.CHECK_CAST && !argType.isTypeKnown()) {
+				// only objects can be used in 'check-cast' => zero is always 'null'
+				argType = (ArgType) ((IndexInsnNode) useInsn).getIndex();
+			}
 			LiteralArg litArg = InsnArg.lit(literal, argType);
 			litArg.copyAttributesFrom(constArg);
 			if (!useInsn.replaceArg(arg, litArg)) {
