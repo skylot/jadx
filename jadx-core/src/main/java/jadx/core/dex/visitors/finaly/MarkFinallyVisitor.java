@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
+import jadx.core.dex.attributes.nodes.LoopInfo;
 import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.RegisterArg;
@@ -285,6 +286,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		if (insns == null || insns.isEmpty()) {
 			return false;
 		}
+		if (isLoopRepeatedWithoutFinally(mth, tryInfo, insns)) {
+			return false;
+		}
 		Set<InsnNode> ignoredFinallyInsns = new HashSet<>();
 		Set<InsnNode> ignoredCandidateInsns = new HashSet<>();
 		Map<InsnNode, List<InsnNode>> insnMap = new HashMap<>();
@@ -370,6 +374,41 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			handlers = tryBlock.getHandlers();
 		}
 		return handlers;
+	}
+
+	/**
+	 * Check if 'try' block starts inside a loop which can be repeated without the finally body.
+	 * Such copy is placed after the loop, but 'finally' will be executed at every iteration.
+	 */
+	private static boolean isLoopRepeatedWithoutFinally(MethodNode mth, TryExtractInfo tryInfo, Map<InsnNode, List<InsnNode>> insns) {
+		BlockNode topSplitter = tryInfo.tryBlock.getTopSplitter();
+		List<LoopInfo> loops = mth.getAllLoopsForBlock(topSplitter);
+		if (loops.isEmpty()) {
+			return false;
+		}
+		Set<InsnNode> copyInsns = new HashSet<>();
+		insns.values().forEach(copyInsns::addAll);
+		return ListUtils.anyMatch(loops, loop -> isLoopEndReachable(loop, topSplitter, tryInfo.finallyHandler, copyInsns));
+	}
+
+	private static boolean isLoopEndReachable(LoopInfo loop, BlockNode start, ExceptionHandler finallyHandler, Set<InsnNode> copyInsns) {
+		Set<BlockNode> visited = new HashSet<>();
+		visited.add(finallyHandler.getHandlerBlock());
+		LinkedList<BlockNode> queue = new LinkedList<>();
+		queue.add(start);
+		while (!queue.isEmpty()) {
+			BlockNode block = queue.remove();
+			if (!loop.getLoopBlocks().contains(block)
+					|| !visited.add(block)
+					|| ListUtils.anyMatch(block.getInstructions(), copyInsns::contains)) {
+				continue;
+			}
+			if (block == loop.getEnd()) {
+				return true;
+			}
+			queue.addAll(block.getSuccessors());
+		}
+		return false;
 	}
 
 	private static @Nullable Map<InsnNode, List<InsnNode>> findCommonInsns(MethodNode mth, TryExtractInfo tryInfo) {
