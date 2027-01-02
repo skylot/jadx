@@ -16,8 +16,10 @@ import jadx.api.plugins.input.data.annotations.EncodedType;
 import jadx.api.plugins.input.data.annotations.EncodedValue;
 import jadx.api.plugins.input.data.attributes.JadxAttrType;
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.CodeFeaturesAttr;
 import jadx.core.dex.attributes.nodes.CodeFeaturesAttr.CodeFeature;
+import jadx.core.dex.attributes.nodes.RegionRefAttr;
 import jadx.core.dex.instructions.IfNode;
 import jadx.core.dex.instructions.IfOp;
 import jadx.core.dex.instructions.InsnType;
@@ -30,6 +32,7 @@ import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.FieldNode;
+import jadx.core.dex.nodes.IBlock;
 import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
@@ -352,9 +355,13 @@ public class SwitchOverStringVisitor extends AbstractVisitor implements IRegionI
 		keptInsns.add(newSwInsn);
 
 		SwitchRegion replaceRegion = new SwitchRegion(part1Parent, newHeader);
+		IRegion casesRegion = part2Region != null ? part2Region : part1Region;
 		for (SwitchRegion.CaseInfo caseInfo : data.getNewCases()) {
 			IContainer container = caseInfo.getContainer();
-			RegionUtils.visitBlocks(mth, container, b -> keptInsns.addAll(b.getInstructions()));
+			RegionUtils.visitBlocks(mth, container, b -> {
+				keptInsns.addAll(b.getInstructions());
+				updateBreakRegion(b, casesRegion, replaceRegion);
+			});
 			replaceRegion.addCase(Collections.unmodifiableList(caseInfo.getKeys()), container);
 			replaceRegion.updateParent(container, replaceRegion);
 		}
@@ -394,6 +401,18 @@ public class SwitchOverStringVisitor extends AbstractVisitor implements IRegionI
 			mth.addWarnComment("Failed to clean up code after switch over string restore", e);
 		}
 		return true;
+	}
+
+	/**
+	 * Cases are moved to a new 'switch', so 'break' instructions should point to it
+	 */
+	private static void updateBreakRegion(IBlock block, IRegion oldRegion, SwitchRegion newRegion) {
+		for (InsnNode insn : block.getInstructions()) {
+			RegionRefAttr regionRefAttr = insn.get(AType.REGION_REF);
+			if (insn.getType() == InsnType.BREAK && regionRefAttr != null && regionRefAttr.getRegion() == oldRegion) {
+				insn.addAttr(new RegionRefAttr(newRegion));
+			}
+		}
 	}
 
 	private static @Nullable Integer extractConstNumber(SwitchData switchData, @Nullable InsnNode numInsn) {
