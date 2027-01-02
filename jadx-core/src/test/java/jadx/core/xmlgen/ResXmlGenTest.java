@@ -219,4 +219,36 @@ class ResXmlGenTest {
 				+ "    </array>\n"
 				+ "</resources>");
 	}
+
+	@Test
+	void testColors() {
+		ResourceStorage resStorage = new ResourceStorage(security);
+		addColor(resStorage, 0, "rgb4", ParserConstants.TYPE_INT_COLOR_RGB4, 0xFFFF0000);
+		addColor(resStorage, 1, "argb4", ParserConstants.TYPE_INT_COLOR_ARGB4, 0xCC112233);
+		addColor(resStorage, 2, "argb4_transparent", ParserConstants.TYPE_INT_COLOR_ARGB4, 0x00112233);
+		addColor(resStorage, 3, "rgb8", ParserConstants.TYPE_INT_COLOR_RGB8, 0xFF123456);
+		addColor(resStorage, 4, "argb8", ParserConstants.TYPE_INT_COLOR_ARGB8, 0x80123456);
+
+		ValuesParser vp = new ValuesParser(null, resStorage.getResourcesNames());
+		ResXmlGen resXmlGen = new ResXmlGen(resStorage, vp, manifestAttributes);
+		List<ResContainer> files = resXmlGen.makeResourcesXml(args);
+
+		assertThat(files).hasSize(1);
+		assertThat(files.get(0).getName()).isEqualTo("res/values/colors.xml");
+		String input = files.get(0).getText().toString();
+		assertThat(input).isEqualTo("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+				+ "<resources>\n"
+				+ "    <color name=\"rgb4\">#f00</color>\n"
+				+ "    <color name=\"argb4\">#c123</color>\n"
+				+ "    <color name=\"argb4_transparent\">#0123</color>\n"
+				+ "    <color name=\"rgb8\">#123456</color>\n"
+				+ "    <color name=\"argb8\">#80123456</color>\n"
+				+ "</resources>");
+	}
+
+	private static void addColor(ResourceStorage resStorage, int num, String name, int type, int data) {
+		ResourceEntry re = new ResourceEntry(0x7f040000 + num, "jadx.gui.app", "color", name, "");
+		re.setSimpleValue(new RawValue(type, data));
+		resStorage.add(re);
+	}
 }
