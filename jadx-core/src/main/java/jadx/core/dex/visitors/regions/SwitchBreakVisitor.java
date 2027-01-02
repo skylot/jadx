@@ -41,6 +41,7 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 
 	@Override
 	public void visit(MethodNode mth) throws JadxException {
+		moveWrongBreaks(mth);
 		if (CodeFeaturesAttr.contains(mth, SWITCH)) {
 			runSwitchTraverse(mth, ExtractCommonBreak::new);
 			runSwitchTraverse(mth, RemoveUnreachableBreak::new);
@@ -48,8 +49,65 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 		}
 	}
 
+	private static void moveWrongBreaks(MethodNode mth) {
+		if (CodeFeaturesAttr.contains(mth, SWITCH)) {
+			runSwitchTraverse(mth, MoveWrongBreak::new);
+		}
+	}
+
 	private static void runSwitchTraverse(MethodNode mth, Supplier<BaseSwitchRegionVisitor> builder) {
 		DepthRegionTraversal.traverse(mth, new IterativeSwitchRegionVisitor(builder));
+	}
+
+	/**
+	 * Remove 'break' if the code before it goes to the next code of this 'case'.
+	 * If only a part of this code goes there, move 'break' to other branches.
+	 * Inner regions are processed first: 'break' in these regions is used to check outer regions.
+	 * The end of a 'case' without 'break' is not checked here.
+	 */
+	private static final class MoveWrongBreak extends BaseSwitchRegionVisitor {
+		@Override
+		public void processRegion(MethodNode mth, IRegion region) {
+			if (region instanceof IBranchRegion) {
+				// regions of exception handlers don't have a parent
+				for (IContainer container : region.getSubBlocks()) {
+					if (container instanceof IRegion) {
+						((IRegion) container).setParent(region);
+					}
+				}
+			}
+		}
+
+		@Override
+		public void leaveRegion(MethodNode mth, IRegion region) {
+			if (region instanceof IBranchRegion && !(region instanceof SwitchRegion)
+					&& !region.getParent().contains(AFlag.FALL_THROUGH)) {
+				List<IContainer> nextCode = new CodeAfterBranches(region, currentSwitch).getCode();
+				if (!nextCode.isEmpty()) {
+					for (IContainer branch : ((IBranchRegion) region).getBranches()) {
+						processBranch(mth, (IBranchRegion) region, branch, nextCode.get(0));
+					}
+				}
+			}
+		}
+
+		private void processBranch(MethodNode mth, IBranchRegion region, @Nullable IContainer branch, IContainer nextCode) {
+			BlockInsnPair last = branch == null ? null : RegionUtils.getLastInsnWithBlock(branch);
+			if (last == null || !isBreakBlock(last.getBlock())) {
+				return;
+			}
+			IBlock breakBlock = last.getBlock();
+			List<IRegion> regionsForBreak = new BranchBreakCheck(mth, currentSwitch, branch, nextCode)
+					.searchRegionsForBreak(region, branch, breakBlock);
+			if (regionsForBreak != null) {
+				IContainer breakParent = RegionUtils.getBlockContainer(region, breakBlock);
+				removeBreak(breakBlock, breakParent);
+				cleanup((IRegion) breakParent);
+				regionsForBreak.forEach(r -> r.getSubBlocks().add(SwitchRegionMaker.buildBreakContainer(currentSwitch)));
+				// this 'break' might hide next code for other regions
+				requestReRun();
+			}
+		}
 	}
 
 	/**
@@ -69,6 +127,10 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 			IRegion parentRegion = region.getParent();
 			if (parentRegion.contains(AFlag.FALL_THROUGH)) {
 				// fallthrough case, can't extract break
+				return;
+			}
+			if (!new CodeAfterBranches(region, currentSwitch).isCommonBreakAllowed()) {
+				// some branches go to other code, it must be skipped only by branches with 'break'
 				return;
 			}
 			boolean dontAddCommonBreak = false;
@@ -209,8 +271,11 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 				addBreakRegion.remove(region);
 				region.getSubBlocks().add(SwitchRegionMaker.buildBreakContainer(currentSwitch));
 			}
-			if (cleanupSet.contains(region)) {
-				cleanupSet.remove(region);
+			cleanup(region);
+		}
+
+		protected void cleanup(IRegion region) {
+			if (cleanupSet.remove(region)) {
 				region.getSubBlocks().removeIf(r -> r.contains(AFlag.REMOVE));
 			}
 		}
