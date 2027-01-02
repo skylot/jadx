@@ -179,8 +179,9 @@ public class SummaryNode extends JNode {
 		problemNodes.addAll(counter.getErrorNodes());
 		problemNodes.addAll(counter.getWarnNodes());
 		long problemMethods = problemNodes.stream().filter(MethodNode.class::isInstance).count();
-		int methodsCount = classes.stream().mapToInt(cls -> cls.getMethods().size()).sum();
-		double methodSuccessRate = (methodsCount - problemMethods) * 100.0 / (double) methodsCount;
+		int methodsCount = wrapper.getRootNode().getClasses(true).stream()
+				.mapToInt(cls -> cls.getMethods().size())
+				.sum();
 
 		builder.append("<h3>Issues</h3>");
 		builder.append("<ul>");
@@ -190,11 +191,17 @@ public class SummaryNode extends JNode {
 		builder.append("<li>Nodes with warnings: " + counter.getWarnNodes().size() + "</li>");
 		builder.append("<li>Total nodes with issues: " + problemNodes.size() + "</li>");
 		builder.append("<li>Methods with issues: " + problemMethods + "</li>");
-		builder.append("<li>Methods success rate: " + String.format("%.2f", methodSuccessRate) + "%</li>");
+		if (methodsCount > 0) {
+			double methodSuccessRate = (methodsCount - problemMethods) * 100.0 / methodsCount;
+			builder.append("<li>Methods success rate: " + String.format("%.2f", methodSuccessRate) + "%</li>");
+		}
 		builder.append("</ul>");
 	}
 
 	private String valueAndPercent(long value, int total) {
+		if (total == 0) {
+			return Long.toString(value);
+		}
 		return String.format("%d (%.2f%%)", value, value * 100 / (double) total);
 	}
 

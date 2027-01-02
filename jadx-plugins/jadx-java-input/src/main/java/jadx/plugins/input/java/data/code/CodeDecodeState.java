@@ -46,7 +46,10 @@ public class CodeDecodeState {
 		this.stackMapTable = Utils.getOrElse(stackMapTable, StackMapTableAttr.EMPTY);
 	}
 
-	public void onInsn(int offset) {
+	/**
+	 * Note: 'insn.getOpcode()' can run decode, don't use it here because stack is not ready yet
+	 */
+	public void onInsn(int offset, Opcode initOpcode) {
 		StackState newStack = loadStack(offset);
 		if (newStack != null) {
 			this.stack = newStack;
@@ -57,7 +60,7 @@ public class CodeDecodeState {
 				this.stack = collectedStack.copy();
 			}
 		}
-		fallThrough = isFallThrough(insn.getOpcode());
+		fallThrough = isFallThrough(initOpcode);
 		if (excHandlers.contains(offset)) {
 			clear();
 			stack.push(StackValueType.NARROW); // push exception
