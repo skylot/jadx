@@ -373,14 +373,12 @@ public class InsnGen {
 
 			case BREAK:
 				code.add("break");
-				LoopLabelAttr labelAttr = insn.get(AType.LOOP_LABEL);
-				if (labelAttr != null) {
-					code.add(' ').add(mgen.getNameGen().getLoopLabel(labelAttr));
-				}
+				addLoopLabel(code, insn);
 				break;
 
 			case CONTINUE:
 				code.add("continue");
+				addLoopLabel(code, insn);
 				break;
 
 			case THROW:
@@ -647,6 +645,13 @@ public class InsnGen {
 
 			default:
 				throw new CodegenException(mth, "Unknown instruction: " + insn.getType());
+		}
+	}
+
+	private void addLoopLabel(ICodeWriter code, InsnNode insn) {
+		LoopLabelAttr labelAttr = insn.get(AType.LOOP_LABEL);
+		if (labelAttr != null) {
+			code.add(' ').add(mgen.getNameGen().getLoopLabel(labelAttr));
 		}
 	}
 

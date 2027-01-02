@@ -29,6 +29,7 @@ public class RegionMakerVisitor extends AbstractVisitor {
 		processForceInlineInsns(mth);
 		ProcessTryCatchRegions.process(mth);
 		PostProcessRegions.process(mth);
+		ContinueInserter.process(mth);
 		CleanRegions.process(mth);
 		if (mth.getAccessFlags().isSynchronized()) {
 			SynchronizedRegionMaker.removeSynchronized(mth);
