@@ -2,6 +2,8 @@ package jadx.tests.functional;
 
 import org.junit.jupiter.api.Test;
 
+import jadx.core.dex.instructions.ArithNode;
+import jadx.core.dex.instructions.ArithOp;
 import jadx.core.dex.instructions.IfNode;
 import jadx.core.dex.instructions.IfOp;
 import jadx.core.dex.instructions.args.ArgType;
@@ -105,5 +107,16 @@ public class TestIfCondition {
 		assertThat(f.first().first()).isEqualTo(a);
 		assertThat(f.first().second()).isEqualTo(b);
 		assertThat(f.second()).isEqualTo(c);
+	}
+
+	@Test
+	public void testInvertSharedInsn() {
+		// '(x | y)' insn used in two conditions, inverting one should not change another
+		InsnArg or = InsnArg.wrapArg(new ArithNode(ArithOp.OR, null, mockArg(), mockArg()));
+		IfNode insn = new IfNode(IfOp.NE, -1, or, LiteralArg.litFalse());
+		IfCondition a = IfCondition.fromIfNode(insn);
+		not(IfCondition.fromIfNode(insn));
+
+		assertThat(simplify(a).getMode()).isEqualTo(OR);
 	}
 }

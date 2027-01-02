@@ -20,6 +20,7 @@ public class IfNode extends GotoNode {
 
 	private BlockNode thenBlock;
 	private BlockNode elseBlock;
+	private boolean inverted;
 
 	public IfNode(InsnData insn, IfOp op) {
 		super(InsnType.IF, insn.getTarget(), 2);
@@ -69,6 +70,11 @@ public class IfNode extends GotoNode {
 		BlockNode tmp = thenBlock;
 		thenBlock = elseBlock;
 		elseBlock = tmp;
+		inverted = !inverted;
+	}
+
+	public boolean isInverted() {
+		return inverted;
 	}
 
 	/**
