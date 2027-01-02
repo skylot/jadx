@@ -216,14 +216,14 @@ public final class JadxZipParser implements IZipParser {
 		return entry;
 	}
 
-	private JadxZipEntry fixEntryFromCD(JadxZipEntry entry, int start) {
+	private JadxZipEntry fixEntryFromCD(JadxZipEntry entry, int cdStart) {
 		ByteBuffer buf = getBuffer();
-		buf.position(start + 10);
+		buf.position(cdStart + 10);
 		int comprMethod = readU2(buf);
-		buf.position(start + 20);
+		buf.position(cdStart + 20);
 		int comprSize = buf.getInt();
 		int unComprSize = buf.getInt();
-		return new JadxZipEntry(this, entry.getName(), start, entry.getDataStart(), comprMethod, comprSize, unComprSize);
+		return new JadxZipEntry(this, entry.getName(), entry.getEntryStart(), entry.getDataStart(), comprMethod, comprSize, unComprSize);
 	}
 
 	private static void compareCDAndLFH(ByteBuffer buf, int start, JadxZipEntry entry) {
