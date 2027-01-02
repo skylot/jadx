@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.LoopInfo;
 import jadx.core.dex.attributes.nodes.RegionRefAttr;
 import jadx.core.dex.instructions.InsnType;
@@ -408,7 +409,7 @@ public final class SwitchRegionMaker {
 					if (lastContainer instanceof BlockNode) {
 						BlockNode lastBlock = (BlockNode) lastContainer;
 						for (BlockNode successor : lastBlock.getSuccessors()) {
-							if (!caseBlocks.contains(successor)) {
+							if (!caseBlocks.contains(successor) && !isHandlerEdge(successor)) {
 								insertBreak = true;
 								break;
 							}
@@ -420,6 +421,13 @@ public final class SwitchRegionMaker {
 				}
 			}
 		});
+	}
+
+	/**
+	 * The last block of a 'try' body always has a path to its exception handler
+	 */
+	private static boolean isHandlerEdge(BlockNode successor) {
+		return successor.contains(AFlag.EXC_BOTTOM_SPLITTER) || successor.contains(AType.EXC_HANDLER);
 	}
 
 	public static boolean canAppendBreak(IRegion region) {
