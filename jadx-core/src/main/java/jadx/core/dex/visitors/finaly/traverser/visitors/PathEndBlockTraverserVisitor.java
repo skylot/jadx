@@ -45,6 +45,7 @@ public final class PathEndBlockTraverserVisitor extends AbstractBlockTraverserVi
 		// return itself is split off into a separate block (as d8 does for newer class files).
 		// Look ahead at the successors so that the instructions in this block which set up those
 		// path-end operands are recognized and can be skipped.
+		boolean pathEndNotVisited = centralityState.getAllowableOutputArguments().isEmpty();
 		for (BlockNode successor : block.getSuccessors()) {
 			List<InsnNode> successorInsns = successor.getInstructions();
 			if (successorInsns.isEmpty()) {
@@ -55,9 +56,14 @@ public final class PathEndBlockTraverserVisitor extends AbstractBlockTraverserVi
 				InsnArg successorExitArg = successorEndInsn.getArg(0);
 				if (successorExitArg instanceof RegisterArg) {
 					centralityState.addAllowableOutput((RegisterArg) successorExitArg);
+					if (pathEndNotVisited) {
+						centralityState.setCodeAfterFinally(true);
+					}
 				}
 			}
 		}
+		boolean onlyReorderable = centralityState.isCodeAfterFinally()
+				&& !getComparator().getGlobalCommonState().getCodePlacement().isShared(block);
 		List<InsnNode> insns = insnInfo.getInsnsSlice();
 		ListIterator<InsnNode> insnsIterator = insns.listIterator(insns.size());
 
@@ -93,7 +99,8 @@ public final class PathEndBlockTraverserVisitor extends AbstractBlockTraverserVi
 				bottomDelta++;
 				// If this instruction is not a path end instruction, check if it sets or invokes a value which is
 				// used by a path end instruction.
-			} else if (centralityState.hasAllowableOutput(insn)) {
+			} else if (centralityState.hasAllowableOutput(insn)
+					&& (!onlyReorderable || insn.canReorder())) {
 				bottomDelta++;
 				centralityState.addAllowableOutputs(insn);
 			} else {

@@ -15,6 +15,7 @@ import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.visitors.finaly.CentralityState;
 import jadx.core.dex.visitors.finaly.SameInstructionsStrategy;
+import jadx.core.dex.visitors.finaly.TryCodePlacement;
 import jadx.core.dex.visitors.finaly.traverser.GlobalTraverserSourceState;
 import jadx.core.dex.visitors.finaly.traverser.factory.TraverserStateFactory;
 import jadx.core.utils.Pair;
@@ -232,7 +233,8 @@ public class TraverserActivePathState {
 	 * Creates a new instance of a traversal active path. This constructor is used to create a new
 	 * path to be used by the traverser controller to begin a new traversal.
 	 */
-	public TraverserActivePathState(MethodNode mth, SameInstructionsStrategy sameInstructionsStrategy,
+	public TraverserActivePathState(MethodNode mth, TryCodePlacement codePlacement,
+			SameInstructionsStrategy sameInstructionsStrategy,
 			BlockNode finallyBlockTerminus, BlockNode candidateBlockTerminus, List<BlockNode> finallyBlocks,
 			List<BlockNode> candidateBlocks) {
 		boolean shouldFinallyAllowFirstBlockSkip = !finallyBlockTerminus.getInstructions().isEmpty();
@@ -248,7 +250,7 @@ public class TraverserActivePathState {
 
 		this.finallyGlobalState = new GlobalTraverserSourceState(new HashSet<>(finallyBlocks));
 		this.candidateGlobalState = new GlobalTraverserSourceState(new HashSet<>(candidateBlocks));
-		this.commonGlobalState = new TraverserGlobalCommonState(mth);
+		this.commonGlobalState = new TraverserGlobalCommonState(mth, codePlacement);
 
 		this.finallyStateRef = new AtomicReference<>(finallyState);
 		this.candidateStateRef = new AtomicReference<>(candidateState);

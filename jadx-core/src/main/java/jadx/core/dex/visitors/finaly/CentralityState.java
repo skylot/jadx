@@ -24,6 +24,7 @@ public final class CentralityState {
 	private final SameInstructionsStrategy sameInstructionsStrategy;
 	private boolean allowsCentral = true;
 	private boolean allowsNonStartingNode;
+	private boolean codeAfterFinally;
 
 	public CentralityState(SameInstructionsStrategy sameInstructionsStrategy, boolean allowsNonStartingNode) {
 		this.sameInstructionsStrategy = sameInstructionsStrategy;
@@ -64,6 +65,18 @@ public final class CentralityState {
 
 	public void setAllowsNonStartingNode(boolean allowsNonStartingNode) {
 		this.allowsNonStartingNode = allowsNonStartingNode;
+	}
+
+	/**
+	 * Skipped instructions are placed after the duplicated finally body in the same block,
+	 * but they will be executed before the finally clause.
+	 */
+	public boolean isCodeAfterFinally() {
+		return codeAfterFinally;
+	}
+
+	public void setCodeAfterFinally(boolean codeAfterFinally) {
+		this.codeAfterFinally = codeAfterFinally;
 	}
 
 	public void addAllowableOutput(RegisterArg allowableOutput) {
@@ -143,6 +156,7 @@ public final class CentralityState {
 	public CentralityState duplicate() {
 		CentralityState state = new CentralityState(sameInstructionsStrategy, allowsNonStartingNode);
 		state.allowsCentral = allowsCentral;
+		state.codeAfterFinally = codeAfterFinally;
 		state.allowableOutputArguments.addAll(allowableOutputArguments);
 		return state;
 	}
