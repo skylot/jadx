@@ -22,6 +22,7 @@ import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
 import jadx.api.JavaClass;
 import jadx.core.utils.ListUtils;
+import jadx.core.utils.files.FileUtils;
 
 import static jadx.gui.plugins.apiscan.ApiCategory.EXIT;
 import static jadx.gui.plugins.apiscan.ApiCategory.FILES;
@@ -169,6 +170,8 @@ class PluginApiScanTest {
 	}
 
 	private JadxArgs buildZipArgs(String jarEntryName) throws Exception {
+		// ZIP registration creates a temp file before load() sets up the temp root.
+		FileUtils.updateTempRootDir(tempDir);
 		Path jar = buildJar(PLUGIN_SRC, true);
 		Path zip = tempDir.resolve("evil-plugin.zip");
 		try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
