@@ -22,6 +22,7 @@ import jadx.core.dex.regions.conditions.IfRegion;
 import jadx.core.dex.visitors.shrink.CodeShrinkVisitor;
 import jadx.core.utils.InsnList;
 import jadx.core.utils.InsnRemover;
+import jadx.core.utils.RegionUtils;
 
 /**
  * Convert 'if' to ternary operation
@@ -148,9 +149,7 @@ public class TernaryMod extends AbstractRegionVisitor implements IRegionIterativ
 		if (!mth.isVoidReturn()
 				&& thenInsn.getType() == InsnType.RETURN
 				&& elseInsn.getType() == InsnType.RETURN) {
-			InsnArg thenArg = thenInsn.getArg(0);
-			InsnArg elseArg = elseInsn.getArg(0);
-			if (thenArg.isLiteral() != elseArg.isLiteral()) {
+			if (thenInsn.getArg(0).isLiteral() != elseInsn.getArg(0).isLiteral()) {
 				// one arg is literal
 				return false;
 			}
@@ -158,10 +157,8 @@ public class TernaryMod extends AbstractRegionVisitor implements IRegionIterativ
 			if (!ifRegion.getParent().replaceSubBlock(ifRegion, header)) {
 				return false;
 			}
-			InsnList.remove(tb, thenInsn);
-			InsnList.remove(eb, elseInsn);
-			tb.remove(AFlag.RETURN);
-			eb.remove(AFlag.RETURN);
+			InsnArg thenArg = extractReturnArg(mth, tb, thenInsn);
+			InsnArg elseArg = extractReturnArg(mth, eb, elseInsn);
 
 			TernaryInsn ternInsn = new TernaryInsn(ifRegion.getCondition(), null, thenArg, elseArg);
 			InsnNode retInsn = new InsnNode(InsnType.RETURN, 1);
@@ -178,6 +175,20 @@ public class TernaryMod extends AbstractRegionVisitor implements IRegionIterativ
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Remove 'return' from block, but keep it if this block is also used in another region (in 'catch'
+	 * for example)
+	 */
+	private static InsnArg extractReturnArg(MethodNode mth, BlockNode block, InsnNode returnInsn) {
+		InsnArg arg = returnInsn.getArg(0);
+		if (RegionUtils.isRegionContainsBlock(mth.getRegion(), block)) {
+			return arg.duplicate();
+		}
+		InsnList.remove(block, returnInsn);
+		block.remove(AFlag.RETURN);
+		return arg;
 	}
 
 	private static boolean verifyLineHints(MethodNode mth, InsnNode thenInsn, InsnNode elseInsn) {
