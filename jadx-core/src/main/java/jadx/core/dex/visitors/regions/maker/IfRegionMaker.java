@@ -31,6 +31,8 @@ import jadx.core.dex.regions.conditions.IfInfo;
 import jadx.core.dex.regions.conditions.IfRegion;
 import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.trycatch.ExcHandlerAttr;
+import jadx.core.dex.trycatch.ExceptionHandler;
+import jadx.core.dex.trycatch.TryCatchBlockAttr;
 import jadx.core.utils.BlockUtils;
 import jadx.core.utils.blocks.BlockSet;
 import jadx.core.utils.exceptions.JadxRuntimeException;
@@ -384,6 +386,15 @@ final class IfRegionMaker {
 				break;
 			}
 		}
+		if (!mth.isNoExceptionHandlers()) {
+			// When a try block has no bottom splitter on this branch (e.g. another branch throws/returns),
+			// startBlock's dominance frontier does not contain the handler itself, but directly contains
+			// the try/catch merge block.
+			BlockNode tryScopeOut = findTryScopeOutBlock(startBlock, domFrontiers);
+			if (tryScopeOut != null && (scopeOutBlock == null || BlockUtils.isPathExists(tryScopeOut, scopeOutBlock))) {
+				scopeOutBlock = tryScopeOut;
+			}
+		}
 		if (scopeOutBlock != null) {
 			// check if out block still inside scope limited by 'exit' blocks
 			for (BlockNode exit : regionMaker.getStack().getExits()) {
@@ -393,6 +404,49 @@ final class IfRegionMaker {
 			}
 		}
 		return scopeOutBlock;
+	}
+
+	private @Nullable BlockNode findTryScopeOutBlock(BlockNode startBlock, List<BlockNode> domFrontiers) {
+		if (domFrontiers.isEmpty() || (domFrontiers.size() == 1 && domFrontiers.get(0) == mth.getExitBlock())) {
+			return null;
+		}
+		BitSet dfBitSet = startBlock.getDomFrontier();
+		BlockNode scopeOutBlock = null;
+		for (TryCatchBlockAttr tb : mth.getAll(AType.TRY_BLOCKS_LIST)) {
+			BlockNode topSplitter = tb.getTopSplitter();
+			if (topSplitter == null || !startBlock.isDominator(topSplitter)) {
+				continue;
+			}
+			if (isFromHandler(tb, startBlock)) {
+				continue;
+			}
+			for (ExceptionHandler handler : tb.getHandlers()) {
+				BlockNode handlerBlock = handler.getHandlerBlock();
+				if (handler.isRemoved() || handlerBlock == null || handlerBlock.contains(AFlag.REMOVE)
+						|| handler.getTryBlock() == null
+						|| BlockUtils.getBlockWithFlag(handlerBlock.getPredecessors(), AFlag.EXC_TOP_SPLITTER) == null) {
+					continue;
+				}
+				BlockNode cross = BlockUtils.getTryAndHandlerCrossBlock(mth, handler);
+				if (cross != null && dfBitSet.get(cross.getPos())) {
+					if (scopeOutBlock == null || BlockUtils.isPathExists(cross, scopeOutBlock)) {
+						scopeOutBlock = cross;
+					}
+				}
+			}
+		}
+		return scopeOutBlock;
+	}
+
+	private static boolean isFromHandler(TryCatchBlockAttr tb, BlockNode block) {
+		for (ExceptionHandler handler : tb.getHandlers()) {
+			BlockNode handlerBlock = handler.getHandlerBlock();
+			if (!handler.isRemoved() && handlerBlock != null && !handlerBlock.contains(AFlag.REMOVE)
+					&& BlockUtils.isPathExists(handlerBlock, block)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static IfInfo mergeNestedIfNodes(IfInfo currentIf) {
