@@ -1,6 +1,7 @@
 package jadx.core.dex.visitors.finaly;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -304,6 +305,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 
 			insnMap.put(finallyInsn, candidateInsns);
 		}
+		if (isUsedWithoutTry(mth, tryInfo.tryBlock, insnMap.values())) {
+			return false;
+		}
 		for (InsnNode finallyInsn : insnMap.keySet()) {
 			finallyInsn.add(AFlag.FINALLY_INSNS);
 			List<InsnNode> candidateInsns = insnMap.get(finallyInsn);
@@ -446,6 +450,18 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Check if a copy of the finally body can be also reached by a path which skips the 'try' block.
+	 * Such copy can't be removed.
+	 */
+	private static boolean isUsedWithoutTry(MethodNode mth, TryCatchBlockAttr tryBlock, Collection<List<InsnNode>> copies) {
+		Set<InsnNode> copyInsns = new HashSet<>();
+		copies.forEach(copyInsns::addAll);
+		BlockNode topSplitter = tryBlock.getTopSplitter();
+		return ListUtils.anyMatch(mth.getBasicBlocks(), block -> !block.isDominator(topSplitter)
+				&& ListUtils.anyMatch(block.getInstructions(), copyInsns::contains));
 	}
 
 	private static void copyCodeVars(InsnNode fromInsn, InsnNode toInsn) {
