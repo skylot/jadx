@@ -233,7 +233,6 @@ public class BinaryXMLParser extends CommonBinaryParser {
 		if (is.readInt16() != 0x10) {
 			die("ELEMENT HEADER SIZE is not 0x10");
 		}
-		// TODO: Check element chunk size
 		long startPos = is.getPos();
 		int elementSize = is.readInt32();
 		int elementBegLineNumber = is.readInt32();
