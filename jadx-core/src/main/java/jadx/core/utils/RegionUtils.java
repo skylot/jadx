@@ -214,7 +214,8 @@ public class RegionUtils {
 		}
 		if (container instanceof IRegion) {
 			IRegion region = (IRegion) container;
-			List<IContainer> blocks = region.getSubBlocks();
+			// skip hidden code, like counter increment at the 'for' loop end
+			List<IContainer> blocks = ListUtils.filter(region.getSubBlocks(), RegionUtils::notEmpty);
 			if (blocks.isEmpty()) {
 				return null;
 			}

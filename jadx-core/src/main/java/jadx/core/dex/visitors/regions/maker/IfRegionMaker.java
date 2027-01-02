@@ -140,6 +140,10 @@ final class IfRegionMaker {
 		}
 
 		stack.pop();
+		if (outBlock != null && outBlock.contains(AType.EXC_HANDLER)) {
+			// 'if' branches end inside of 'try' block: exception handler (like 'finally') is not a next code
+			return null;
+		}
 		return outBlock;
 	}
 

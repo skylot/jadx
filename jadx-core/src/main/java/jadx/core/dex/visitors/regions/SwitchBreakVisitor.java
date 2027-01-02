@@ -42,6 +42,8 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 	@Override
 	public void visit(MethodNode mth) throws JadxException {
 		if (CodeFeaturesAttr.contains(mth, SWITCH)) {
+			// 'break' after 'continue' hides an exit of a branch
+			runSwitchTraverse(mth, RemoveUnreachableBreak::new);
 			runSwitchTraverse(mth, ExtractCommonBreak::new);
 			runSwitchTraverse(mth, RemoveUnreachableBreak::new);
 			IfRegionVisitor.processIfRequested(mth);
@@ -126,7 +128,8 @@ public class SwitchBreakVisitor extends AbstractVisitor {
 	private static final class RemoveUnreachableBreak extends BaseSwitchRegionVisitor {
 		@Override
 		public void processRegion(MethodNode mth, IRegion region) {
-			List<IContainer> subBlocks = region.getSubBlocks();
+			// skip hidden code, like counter increment at the 'for' loop end
+			List<IContainer> subBlocks = ListUtils.filter(region.getSubBlocks(), RegionUtils::notEmpty);
 			IContainer lastContainer = ListUtils.last(subBlocks);
 			if (lastContainer instanceof IBlock) {
 				IBlock block = (IBlock) lastContainer;
