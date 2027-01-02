@@ -286,7 +286,11 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			return false;
 		}
 		Set<InsnNode> ignoredFinallyInsns = new HashSet<>();
-		Set<InsnNode> ignoredCandidateInsns = new HashSet<>();
+		Set<InsnNode> sharedValues = SharedValues.collect(mth, handlers, insns);
+		if (sharedValues == null) {
+			return false;
+		}
+		Set<InsnNode> ignoredCandidateInsns = new HashSet<>(sharedValues);
 		Map<InsnNode, List<InsnNode>> insnMap = new HashMap<>();
 		for (InsnNode finallyInsn : insns.keySet()) {
 			List<InsnNode> candidateInsns = insns.get(finallyInsn);
@@ -308,10 +312,15 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			finallyInsn.add(AFlag.FINALLY_INSNS);
 			List<InsnNode> candidateInsns = insnMap.get(finallyInsn);
 			for (InsnNode candidateInsn : candidateInsns) {
-				copyCodeVars(finallyInsn, candidateInsn);
-				candidateInsn.add(AFlag.DONT_GENERATE);
+				if (!sharedValues.contains(candidateInsn)) {
+					candidateInsn.add(AFlag.DONT_GENERATE);
+				}
 			}
 		}
+		SharedValues.markFinallyBody(tryInfo.handlerScopes.getBlocksForHandler(tryInfo.finallyHandler));
+		insnMap.forEach((finallyInsn, candidateInsns) -> candidateInsns.stream()
+				.filter(candidateInsn -> !sharedValues.contains(candidateInsn))
+				.forEach(candidateInsn -> copyCodeVars(finallyInsn, candidateInsn)));
 		for (BlockNode finallyBlock : tryInfo.completeFinallyBlocks) {
 			if (ListUtils.anyMatch(finallyBlock.getInstructions(), ignoredFinallyInsns::contains)) {
 				// If this block contains an instruction which was not found in all try edges,
@@ -452,7 +461,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		copyCodeVars(fromInsn.getResult(), toInsn.getResult());
 		int argsCount = fromInsn.getArgsCount();
 		for (int i = 0; i < argsCount; i++) {
-			copyCodeVars(fromInsn.getArg(i), toInsn.getArg(i));
+			if (!SharedValues.isSharedValue(fromInsn.getArg(i), toInsn.getArg(i))) {
+				copyCodeVars(fromInsn.getArg(i), toInsn.getArg(i));
+			}
 		}
 	}
 
