@@ -667,7 +667,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 					reopenComplete();
 					return;
 				}
-				saveAll();
+				UiUtils.uiRunAndWait(this::saveAll);
 				closeAll();
 				guiPluginsManager.runScheduledGlobalChanges();
 				System.gc();
@@ -694,7 +694,7 @@ public class MainWindow extends JFrame implements IMainWindow {
 	private void loadFiles(Runnable onFinish) {
 		project.verifyFiles();
 		if (project.getFilePaths().isEmpty()) {
-			tabsController.selectTab(new StartPageNode());
+			UiUtils.uiRunAndWait(() -> tabsController.selectTab(new StartPageNode()));
 			onFinish.run();
 			return;
 		}
