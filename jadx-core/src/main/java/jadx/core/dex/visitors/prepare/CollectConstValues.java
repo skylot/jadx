@@ -67,6 +67,10 @@ public class CollectConstValues extends AbstractVisitor {
 		if (!accFlags.isStatic() || !accFlags.isFinal()) {
 			return null;
 		}
+		if (accFlags.isSynthetic()) {
+			// not a constant from the source code, like '$assertionsDisabled'
+			return null;
+		}
 		EncodedValue constVal = fld.get(JadxAttrType.CONSTANT_VALUE);
 		if (constVal == null || constVal == EncodedValue.NULL) {
 			return null;

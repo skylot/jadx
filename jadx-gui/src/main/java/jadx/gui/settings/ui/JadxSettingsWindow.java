@@ -797,7 +797,7 @@ public class JadxSettingsWindow extends JDialog {
 		});
 	}
 
-	private void cancel() {
+	public void cancel() {
 		closeGroups(false);
 		settings.loadSettingsFromJsonString(startSettings);
 		mainWindow.loadSettings();

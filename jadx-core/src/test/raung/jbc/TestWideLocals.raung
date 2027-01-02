@@ -1,0 +1,56 @@
+.version 50  # Java 6, no StackMapTable
+.class public super jbc/TestWideLocals
+
+.method public static test(JI)D
+    .max stack 4
+    .max locals 305
+
+    lload 0
+    lstore 300
+    dconst_1
+    dstore 302
+    iconst_0
+    istore 304
+  :L0
+    iload 304
+    iload 2
+    if_icmpge :L1
+    lload 300
+    iload 304
+    i2l
+    ladd
+    lstore 300
+    dload 302
+    lload 300
+    l2d
+    dadd
+    dstore 302
+    iinc 304 1
+    goto :L0
+  :L1
+    dload 302
+    lload 300
+    l2d
+    dadd
+    dreturn
+.end method
+
+.method public static testNarrow(FLjava/lang/String;)Ljava/lang/String;
+    .max stack 2
+    .max locals 302
+
+    fload 0
+    fstore 300
+    aload 1
+    astore 301
+    fload 300
+    fconst_1
+    fcmpl
+    ifle :L0
+    aload 301
+    invokevirtual java/lang/String trim ()Ljava/lang/String;
+    astore 301
+  :L0
+    aload 301
+    areturn
+.end method
