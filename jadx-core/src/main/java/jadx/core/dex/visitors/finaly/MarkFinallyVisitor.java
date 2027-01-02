@@ -435,6 +435,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				tryInfo.completeCandidateBlocks.addAll(completeCandidate);
 			}
 		}
+		if (!FinallyCopyExits.isSameForAllBranches(mth, matchingInsns.values())) {
+			return null;
+		}
 		return matchingInsns;
 	}
 
