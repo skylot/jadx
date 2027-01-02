@@ -21,6 +21,7 @@ import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.visitors.AbstractVisitor;
 import jadx.core.dex.visitors.JadxVisitor;
 import jadx.core.dex.visitors.ModVisitor;
+import jadx.core.dex.visitors.regions.CodeAfterTry;
 import jadx.core.utils.BlockUtils;
 import jadx.core.utils.InsnList;
 import jadx.core.utils.InsnRemover;
@@ -266,7 +267,7 @@ public class CodeShrinkVisitor extends AbstractVisitor {
 		}
 		for (InsnNode insn : useBlock.getInstructions()) {
 			if (insn == useInsn) {
-				return true;
+				return !CodeAfterTry.isMoveFromTry(mth, assignInsn, assignBlock, useBlock, useInsn);
 			}
 			if (!insn.canReorder() || ArgsInfo.usedArgAssign(insn, args)) {
 				return false;
