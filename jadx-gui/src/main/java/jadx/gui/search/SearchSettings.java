@@ -37,7 +37,7 @@ public class SearchSettings {
 	public @Nullable String prepare(MainWindow mainWindow) {
 		if (useRegex) {
 			try {
-				int flags = ignoreCase ? Pattern.CASE_INSENSITIVE : 0;
+				int flags = ignoreCase ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
 				this.regexPattern = Pattern.compile(searchString, flags);
 			} catch (Exception e) {
 				return "Invalid Regex: " + e.getMessage();
