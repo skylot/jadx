@@ -3,6 +3,7 @@ package jadx.core.dex.visitors.finaly;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -77,6 +78,7 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 
 		private Set<BlockNode> completeFinallyBlocks = null;
 		private Set<BlockNode> completeCandidateBlocks = null;
+		private final VarsMerge varsMerge = new VarsMerge();
 
 		private TryExtractInfo(TryCatchBlockAttr tryBlock, TryEdgeScopeGroupMap scopeGroups,
 				ExceptionHandler finallyHandler, Map<BlockNode, List<TryEdge>> fallthroughGroups,
@@ -200,6 +202,7 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			return false;
 		}
 		if (extractFinally(mth, tryInfo)) {
+			tryInfo.varsMerge.apply();
 			for (BlockNode rethrowBlock : tryInfo.rethrowBlocks) {
 				InsnNode lastInsn = BlockUtils.getLastInsn(rethrowBlock);
 				if (lastInsn == null) {
@@ -408,7 +411,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 			}
 			Set<BlockNode> completeFinally = new HashSet<>();
 			Set<BlockNode> completeCandidate = new HashSet<>();
+			Set<Pair<InsnNode>> matchedInsns = new LinkedHashSet<>();
 			for (TraverserActivePathState pathResult : pathResults) {
+				matchedInsns.addAll(pathResult.getMatchedInsns());
 				for (Pair<InsnNode> matchingInsnPair : pathResult.getMatchedInsns()) {
 					InsnNode finallyInsn = matchingInsnPair.getFirst();
 					InsnNode candidateInsn = matchingInsnPair.getSecond();
@@ -423,6 +428,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				}
 				completeFinally.addAll(pathResult.getAllFullyMatchedFinallyBlocks());
 				completeCandidate.addAll(pathResult.getAllFullyMatchedCandidateBlocks());
+			}
+			if (!new FinallyValuesCheck(mth, tryInfo.varsMerge, allHandlerBlocks, handlerBlocks, matchedInsns).isSameCode()) {
+				return null;
 			}
 			if (tryInfo.completeFinallyBlocks == null) {
 				tryInfo.completeFinallyBlocks = completeFinally;
