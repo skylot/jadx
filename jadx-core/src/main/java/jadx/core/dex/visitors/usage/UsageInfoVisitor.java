@@ -11,6 +11,7 @@ import jadx.api.plugins.input.data.ICodeReader;
 import jadx.api.plugins.input.data.IFieldRef;
 import jadx.api.plugins.input.data.IMethodHandle;
 import jadx.api.plugins.input.data.IMethodRef;
+import jadx.api.plugins.input.data.ITry;
 import jadx.api.plugins.input.data.annotations.EncodedValue;
 import jadx.api.plugins.input.data.annotations.IAnnotation;
 import jadx.api.plugins.input.data.attributes.JadxAttrType;
@@ -108,8 +109,10 @@ public class UsageInfoVisitor extends AbstractVisitor {
 		for (ArgType argType : mth.getArgTypes()) {
 			usageInfo.clsUse(mth, argType);
 		}
-		// TODO: process exception classes from 'throws'
 		try {
+			for (ArgType excType : mth.getThrows()) {
+				usageInfo.clsUse(mth, excType);
+			}
 			processInstructions(mth, usageInfo);
 		} catch (Exception e) {
 			mth.addError("Dependency scan failed", e);
@@ -133,6 +136,15 @@ public class UsageInfoVisitor extends AbstractVisitor {
 						"Usage info collection failed with error: " + e.getMessage() + " at insn: " + insnData, e);
 			}
 		});
+		processCatchTypes(mth, codeReader, usageInfo);
+	}
+
+	private static void processCatchTypes(MethodNode mth, ICodeReader codeReader, UsageInfo usageInfo) {
+		for (ITry tryData : codeReader.getTries()) {
+			for (String excType : tryData.getCatch().getTypes()) {
+				usageInfo.clsUse(mth, ArgType.object(excType));
+			}
+		}
 	}
 
 	private static void processInsn(RootNode root, MethodNode mth, InsnData insnData, UsageInfo usageInfo) {

@@ -45,6 +45,7 @@ public class NLS {
 		LANG_LOCALES.add(new LangLocale("vi", "VN"));
 		LANG_LOCALES.add(new LangLocale("ar", "SA"));
 		LANG_LOCALES.add(new LangLocale("fr", "FR"));
+		LANG_LOCALES.add(new LangLocale("fa", "IR"));
 
 		LANG_LOCALES.forEach(NLS::load);
 
