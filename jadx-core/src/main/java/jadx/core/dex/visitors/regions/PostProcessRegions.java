@@ -13,6 +13,7 @@ import jadx.core.dex.regions.Region;
 import jadx.core.dex.regions.SwitchRegion;
 import jadx.core.dex.regions.loops.LoopRegion;
 import jadx.core.dex.visitors.regions.maker.SwitchRegionMaker;
+import jadx.core.utils.ListUtils;
 
 public final class PostProcessRegions extends AbstractRegionVisitor {
 	private static final IRegionVisitor INSTANCE = new PostProcessRegions();
@@ -55,6 +56,10 @@ public final class PostProcessRegions extends AbstractRegionVisitor {
 			BlockNode block = (BlockNode) last;
 			if (block.getInstructions().isEmpty()) {
 				block.getInstructions().add(insnAttr.getInsn());
+				return;
+			}
+			if (ListUtils.last(block.getInstructions()) == insnAttr.getInsn()) {
+				// already added, same block used in several regions
 				return;
 			}
 		}

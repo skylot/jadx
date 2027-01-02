@@ -118,12 +118,14 @@ final class IfRegionMaker {
 		}
 
 		// insert edge insns in new 'else' branch
-		if (ifRegion.getElseRegion() == null && outBlock != null) {
-			List<EdgeInsnAttr> edgeInsnAttrs = outBlock.getAll(AType.EDGE_INSN);
+		// if out block not found, 'else' block can be an exit from loop
+		BlockNode elseEnd = outBlock != null ? outBlock : elseBlock;
+		if (ifRegion.getElseRegion() == null && elseEnd != null) {
+			List<EdgeInsnAttr> edgeInsnAttrs = elseEnd.getAll(AType.EDGE_INSN);
 			if (!edgeInsnAttrs.isEmpty()) {
 				List<InsnNode> instructions = new ArrayList<>();
 				for (EdgeInsnAttr edgeInsnAttr : edgeInsnAttrs) {
-					if (edgeInsnAttr.getEnd().equals(outBlock)) {
+					if (edgeInsnAttr.getEnd().equals(elseEnd)) {
 						if (currentIf.getMergedBlocks().contains(followEmptyPath(edgeInsnAttr.getStart(), true))) {
 							instructions.add(edgeInsnAttr.getInsn());
 						}
