@@ -69,19 +69,6 @@ class SmaliAreaFontTest {
 		EditorThemeManager themeManager = mainWindow.getEditorThemeManager();
 		themeManager.setTheme("RSTA:default");
 
-		ContentPanel contentPanel = new ContentPanel(null, null) {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public void loadSettings() {
-			}
-
-			@Override
-			public MainWindow getMainWindow() {
-				return mainWindow;
-			}
-		};
-
 		Path smaliFile = tempDir.resolve("TestClass.smali");
 		Files.writeString(smaliFile, ""
 				+ ".class public LTestClass;\n"
@@ -96,6 +83,19 @@ class SmaliAreaFontTest {
 			decompiler.load();
 			JavaClass javaCls = decompiler.getClasses().get(0);
 			JClass jClass = new JClass(javaCls, null, null);
+
+			ContentPanel contentPanel = new ContentPanel(null, jClass) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void loadSettings() {
+				}
+
+				@Override
+				public MainWindow getMainWindow() {
+					return mainWindow;
+				}
+			};
 
 			SmaliArea normalArea = new SmaliArea(contentPanel, jClass, false);
 			assertThat(normalArea.getFont().getFamily()).isEqualTo(smaliFont.getFamily());

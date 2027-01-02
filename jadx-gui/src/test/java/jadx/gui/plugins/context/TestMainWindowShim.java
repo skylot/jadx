@@ -1,7 +1,9 @@
 package jadx.gui.plugins.context;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JRootPane;
@@ -50,6 +52,15 @@ public class TestMainWindowShim {
 			Field eventsField = MainWindow.class.getDeclaredField("events");
 			eventsField.setAccessible(true);
 			eventsField.set(mainWindow, new JadxGuiEventsImpl());
+
+			// 'MainWindow' is allocated without a constructor, so inline-initialized fields are null
+			Field viewMenuField = MainWindow.class.getDeclaredField("viewMenu");
+			viewMenuField.setAccessible(true);
+			viewMenuField.set(mainWindow, new JMenu("View"));
+
+			Field dockableMenuItemsField = MainWindow.class.getDeclaredField("pluginDockableMenuItems");
+			dockableMenuItemsField.setAccessible(true);
+			dockableMenuItemsField.set(mainWindow, new ArrayList<JComponent>());
 
 			// JFrame field not accessible by reflection
 			Field rootPaneField = JFrame.class.getDeclaredField("rootPane");

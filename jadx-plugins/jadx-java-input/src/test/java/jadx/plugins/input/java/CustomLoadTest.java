@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import jadx.api.JadxArgs;
 import jadx.api.JadxDecompiler;
 import jadx.api.plugins.input.ICodeLoader;
+import jadx.api.plugins.input.data.attributes.JadxAttrType;
+import jadx.api.plugins.input.data.attributes.types.ClassVersionAttr;
 import jadx.plugins.input.java.data.JavaClassData;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,7 +73,10 @@ class CustomLoadTest {
 		loadDecompiler(loadResult);
 		assertThat(jadx.getClassesWithInners())
 				.hasSize(1)
-				.satisfiesOnlyOnce(cls -> assertThat(cls.getName()).isEqualTo("HelloWorld"));
+				.satisfiesOnlyOnce(cls -> {
+					assertThat(cls.getName()).isEqualTo("HelloWorld");
+					assertThat(cls.getCode()).contains("/* JADX INFO: class version: Java ");
+				});
 
 		System.out.println(jadx.getClassesWithInners().get(0).getCode());
 	}
@@ -125,6 +130,11 @@ class CustomLoadTest {
 		assertThat(clsData.getMethodsCount()).isGreaterThan(0);
 		assertThat(clsData.getSourceFile()).isEqualTo("HelloWorld.java");
 		assertThat(clsData.getDisassembledCode()).contains("HelloWorld");
+		assertThat(clsData.getAttributes())
+				.filteredOn(attr -> attr.getAttrType() == JadxAttrType.CLASS_VERSION)
+				.singleElement()
+				.isInstanceOfSatisfying(ClassVersionAttr.class,
+						attr -> assertThat(attr.getVersion()).isEqualTo(clsData.getJavaVersion()));
 	}
 
 	public void loadDecompiler(ICodeLoader codeLoader) {

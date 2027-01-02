@@ -1,6 +1,7 @@
 package jadx.gui.plugins.context;
 
 import java.awt.Container;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -10,6 +11,7 @@ import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -19,8 +21,11 @@ import jadx.api.JadxDecompiler;
 import jadx.api.JavaClass;
 import jadx.api.JavaNode;
 import jadx.api.gui.IMainWindow;
+import jadx.api.gui.code.IContentStatePersist;
+import jadx.api.gui.code.JadxContentPanel;
 import jadx.api.gui.dock.DockableOptions;
 import jadx.api.gui.dock.JadxDockable;
+import jadx.api.gui.editor.EditorState;
 import jadx.api.gui.plugins.JadxGuiContextExt;
 import jadx.api.gui.tree.ITreeNode;
 import jadx.api.metadata.ICodeNodeRef;
@@ -34,13 +39,12 @@ import jadx.api.plugins.options.OptionFlag;
 import jadx.core.plugins.PluginContext;
 import jadx.core.plugins.PluginRuntime;
 import jadx.core.utils.exceptions.JadxRuntimeException;
-import jadx.gui.settings.data.ITabStatePersist;
 import jadx.gui.treemodel.JNode;
 import jadx.gui.ui.codearea.AbstractCodeArea;
 import jadx.gui.ui.codearea.AbstractCodeContentPanel;
+import jadx.gui.ui.codearea.ClassCodeContentPanel;
 import jadx.gui.ui.codearea.CodeArea;
 import jadx.gui.ui.dialog.UsageDialog;
-import jadx.gui.ui.panel.ContentPanel;
 import jadx.gui.utils.IconsCache;
 import jadx.gui.utils.UiUtils;
 
@@ -125,7 +129,8 @@ public class GuiPluginContext implements JadxGuiContextExt {
 		registry.getTreeInputCategories().add(inputCategory);
 	}
 
-	public void registerTabStatePersistAdapter(ITabStatePersist tabStatePersist) {
+	@Override
+	public void registerTabStatePersistAdapter(IContentStatePersist tabStatePersist) {
 		registry.getTabStatePersistAdapters().add(tabStatePersist);
 	}
 
@@ -181,6 +186,46 @@ public class GuiPluginContext implements JadxGuiContextExt {
 			LOG.error("Failed to load icon: {}", name, e);
 			return IconsCache.getSVGIcon("ui/error");
 		}
+	}
+
+	@Override
+	public @Nullable EditorState getActiveEditorState() {
+		if (SwingUtilities.isEventDispatchThread()) {
+			return readActiveEditorState();
+		}
+		AtomicReference<EditorState> ref = new AtomicReference<>();
+		UiUtils.uiRunAndWait(() -> ref.set(readActiveEditorState()));
+		return ref.get();
+	}
+
+	private @Nullable EditorState readActiveEditorState() {
+		Container contentPane = commonContext.getMainWindow().getTabbedPane().getSelectedContentPanel();
+		AbstractCodeArea codeArea;
+		String viewName = "Code";
+		if (contentPane instanceof ClassCodeContentPanel) {
+			ClassCodeContentPanel classPanel = (ClassCodeContentPanel) contentPane;
+			codeArea = classPanel.getCurrentCodeArea();
+			if (codeArea == classPanel.getSmaliCodeArea()) {
+				viewName = "Smali";
+			}
+		} else if (contentPane instanceof AbstractCodeContentPanel) {
+			codeArea = ((AbstractCodeContentPanel) contentPane).getCodeArea();
+		} else {
+			return null;
+		}
+		if (codeArea == null) {
+			return null;
+		}
+		JNode node = codeArea.getNode();
+		ICodeNodeRef nodeRef = node == null ? null : node.getCodeNodeRef();
+		String selectedText = codeArea.getSelectedText();
+		return new EditorState(
+				nodeRef,
+				viewName,
+				selectedText == null ? "" : selectedText,
+				codeArea.getCaretPosition(),
+				codeArea.getSelectionStart(),
+				codeArea.getSelectionEnd());
 	}
 
 	@Override
@@ -259,7 +304,7 @@ public class GuiPluginContext implements JadxGuiContextExt {
 	@Override
 	public void reloadAllTabs() {
 		UiUtils.uiRun(() -> {
-			for (ContentPanel contentPane : commonContext.getMainWindow().getTabbedPane().getTabs()) {
+			for (JadxContentPanel contentPane : commonContext.getMainWindow().getTabbedPane().getTabs()) {
 				if (contentPane instanceof AbstractCodeContentPanel) {
 					AbstractCodeArea codeArea = ((AbstractCodeContentPanel) contentPane).getCodeArea();
 					if (codeArea instanceof CodeArea) {

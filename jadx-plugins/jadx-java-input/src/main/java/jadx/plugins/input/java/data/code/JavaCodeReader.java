@@ -88,10 +88,11 @@ public class JavaCodeReader implements ICodeReader {
 		insn.setInsnInfo(insnInfo);
 		insn.setRegsCount(insnInfo.getRegsCount());
 		insn.setOpcode(insnInfo.getApiOpcode());
+		insn.setIndexType(insnInfo.getIndexType());
 		insn.setPayloadSize(insnInfo.getPayloadSize());
 		insn.setPayload(null);
 
-		state.onInsn(offset);
+		state.onInsn(offset, insnInfo.getApiOpcode());
 		insnConsumer.accept(insn);
 
 		int payloadSize = insn.getPayloadSize();

@@ -1,0 +1,42 @@
+.version 52  # Java 8
+.class public super others/TestJavaDecodeSideEffects
+.auto frames
+
+.method public static test()V
+    .max stack 2
+    .max locals 301
+
+    ldc 100000
+    istore 300
+    iinc 300 1
+    ldc "str"
+    pop
+    ldc Ljava/lang/Runnable;
+    pop
+    ldc2_w 127.5
+    pop2
+    iload 300
+    pop
+    new java/lang/Object
+    pop
+    return
+.end method
+
+.method public static wideInCatch(Ljava/lang/String;)I
+    .max stack 2
+    .max locals 301
+
+  :L0
+    aload 0
+    invokestatic java/lang/Integer parseInt (Ljava/lang/String;)I
+    ireturn
+  :L1
+    .catch java/lang/NumberFormatException :L0 .. :L1 goto :L2
+  :L2
+    # variable index > 255 => use 'wide' prefix
+    astore 300
+    aload 300
+    invokevirtual java/lang/NumberFormatException getMessage ()Ljava/lang/String;
+    invokevirtual java/lang/String length ()I
+    ireturn
+.end method
