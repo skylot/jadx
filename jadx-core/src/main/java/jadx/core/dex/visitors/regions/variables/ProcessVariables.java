@@ -122,7 +122,8 @@ public class ProcessVariables extends AbstractVisitor {
 				switch (insn.getType()) {
 					case CAST:
 					case CHECK_CAST:
-						return true;
+						// inlined instructions (like method calls) must be executed
+						return !insn.containsWrappedInsn();
 					default:
 						return false;
 				}
