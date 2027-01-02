@@ -14,6 +14,8 @@ import jadx.api.plugins.input.insns.InsnData;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.LineAttrNode;
+import jadx.core.dex.info.FieldInfo;
+import jadx.core.dex.instructions.IndexInsnNode;
 import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.args.ArgType;
 import jadx.core.dex.instructions.args.InsnArg;
@@ -277,8 +279,9 @@ public class InsnNode extends LineAttrNode {
 
 			case SGET:
 			case IGET:
-				// TODO: allow to move final fields
-				return false;
+				// final fields are never modified after initialization, so reading them is side-effect free
+				Object index = ((IndexInsnNode) this).getIndex();
+				return index instanceof FieldInfo && ((FieldInfo) index).isFinal();
 
 			default:
 				return false;

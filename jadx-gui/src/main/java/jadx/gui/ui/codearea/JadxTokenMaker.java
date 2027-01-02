@@ -1,11 +1,10 @@
 package jadx.gui.ui.codearea;
 
-import java.util.Set;
-
 import javax.swing.text.Segment;
 
 import org.fife.ui.rsyntaxtextarea.Token;
 import org.fife.ui.rsyntaxtextarea.TokenImpl;
+import org.fife.ui.rsyntaxtextarea.TokenMap;
 import org.fife.ui.rsyntaxtextarea.TokenTypes;
 import org.fife.ui.rsyntaxtextarea.modes.JavaTokenMaker;
 import org.jetbrains.annotations.NotNull;
@@ -16,8 +15,6 @@ import org.slf4j.LoggerFactory;
 import jadx.api.JavaClass;
 import jadx.api.JavaMethod;
 import jadx.api.JavaNode;
-
-import static jadx.api.plugins.utils.Utils.constSet;
 
 public final class JadxTokenMaker extends JavaTokenMaker {
 	private static final Logger LOG = LoggerFactory.getLogger(JadxTokenMaker.class);
@@ -82,13 +79,28 @@ public final class JadxTokenMaker extends JavaTokenMaker {
 		}
 	}
 
-	private static final Set<String> CONTEXTUAL_KEYWORDS = constSet(
-			"exports", "module", "non-sealed", "open", "opens", "permits", "provides", "record",
-			"requires", "sealed", "to", "transitive", "uses", "var", "with", "yield");
+	private static final TokenMap CONTEXTUAL_KEYWORDS = buildContextualKeywordsMap();
+
+	private static TokenMap buildContextualKeywordsMap() {
+		TokenMap map = new TokenMap();
+		String[] keywords = {
+				"exports", "module", "non-sealed", "open", "opens", "permits", "provides", "record",
+				"requires", "sealed", "to", "transitive", "uses", "var", "with", "yield"
+		};
+		for (String keyword : keywords) {
+			map.put(keyword, TokenTypes.IDENTIFIER);
+		}
+		return map;
+	}
 
 	static void fixContextualKeyword(Token token) {
-		String lexeme = token.getLexeme(); // TODO: create new string every call, better to avoid
-		if (lexeme != null && CONTEXTUAL_KEYWORDS.contains(lexeme)) {
+		char[] text = token.getTextArray();
+		int len = token.length();
+		if (text == null || len <= 0) {
+			return;
+		}
+		int offset = token.getTextOffset();
+		if (CONTEXTUAL_KEYWORDS.get(text, offset, offset + len - 1) != -1) {
 			token.setType(TokenTypes.IDENTIFIER);
 		}
 	}

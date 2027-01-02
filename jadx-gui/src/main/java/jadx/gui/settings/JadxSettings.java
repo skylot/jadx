@@ -33,6 +33,7 @@ import jadx.api.args.IntegerFormat;
 import jadx.api.args.ResourceNameSource;
 import jadx.api.args.UseSourceNameAsClassNameAlias;
 import jadx.api.args.UserRenamesMappingsMode;
+import jadx.api.gui.IJadxSettings;
 import jadx.cli.config.JadxConfigAdapter;
 import jadx.cli.config.JadxConfigExclude;
 import jadx.core.utils.GsonUtils;
@@ -48,7 +49,7 @@ import jadx.gui.utils.RectangleTypeAdapter;
 
 import static jadx.gui.settings.JadxSettingsData.CURRENT_SETTINGS_VERSION;
 
-public class JadxSettings {
+public class JadxSettings implements IJadxSettings {
 	private static final Logger LOG = LoggerFactory.getLogger(JadxSettings.class);
 
 	private static final int RECENT_PROJECTS_COUNT = 30;
@@ -213,6 +214,9 @@ public class JadxSettings {
 		if (settingsData.getJadxUpdateInterval() == null) {
 			settingsData.setJadxUpdateInterval(JadxUpdateInterval.DAY);
 		}
+		if (settingsData.getPluginUpdateInterval() == null) {
+			settingsData.setPluginUpdateInterval(JadxUpdateInterval.WEEK);
+		}
 		if (settingsData.getJadxUpdateChannel() == null) {
 			settingsData.setJadxUpdateChannel(JadxUpdateChannel.STABLE);
 		}
@@ -318,12 +322,28 @@ public class JadxSettings {
 		settingsData.setJadxUpdateInterval(interval);
 	}
 
+	public JadxUpdateInterval getPluginUpdateInterval() {
+		return settingsData.getPluginUpdateInterval();
+	}
+
+	public void setPluginUpdateInterval(JadxUpdateInterval interval) {
+		settingsData.setPluginUpdateInterval(interval);
+	}
+
 	public long getLastUpdateCheckTime() {
 		return volatileSettingsData.getLastUpdateCheckTime();
 	}
 
 	public void setLastUpdateCheckTime(long lastUpdateCheckTime) {
 		volatileSettingsData.setLastUpdateCheckTime(lastUpdateCheckTime);
+	}
+
+	public long getLastPluginUpdateCheckTime() {
+		return volatileSettingsData.getLastPluginUpdateCheckTime();
+	}
+
+	public void setLastPluginUpdateCheckTime(long lastPluginUpdateCheckTime) {
+		volatileSettingsData.setLastPluginUpdateCheckTime(lastPluginUpdateCheckTime);
 	}
 
 	public boolean isDisableTooltipOnHover() {
@@ -493,6 +513,7 @@ public class JadxSettings {
 		return fontSettings;
 	}
 
+	@Override
 	public Font getUiFont() {
 		return fontSettings.getUiFontAdapter().getEffectiveFont();
 	}
@@ -501,6 +522,7 @@ public class JadxSettings {
 		fontSettings.getUiFontAdapter().setFont(font);
 	}
 
+	@Override
 	public Font getCodeFont() {
 		return fontSettings.getCodeFontAdapter().getEffectiveFont();
 	}

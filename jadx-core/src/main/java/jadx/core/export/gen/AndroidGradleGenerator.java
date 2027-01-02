@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.ResourceFile;
-import jadx.api.ResourceType;
 import jadx.api.security.IJadxSecurity;
 import jadx.api.security.SanitizeType;
 import jadx.core.dex.nodes.RootNode;
@@ -83,22 +82,7 @@ public class AndroidGradleGenerator implements IExportGradleGenerator {
 				LOG.warn("AndroidManifest.xml not found, exported files will contains 'null' fields");
 				return new ApplicationParams();
 			}
-			ResContainer strings = null;
-			if (exportApp) {
-				ResourceFile arscFile = resources.stream()
-						.filter(resourceFile -> resourceFile.getType() == ResourceType.ARSC)
-						.findFirst().orElse(null);
-				if (arscFile != null) {
-					List<ResContainer> resContainers = arscFile.loadContent().getSubFiles();
-					strings = resContainers
-							.stream()
-							.filter(resContainer -> resContainer.getName().contains("values/strings.xml"))
-							.findFirst()
-							.orElseGet(() -> resContainers.stream()
-									.filter(resContainer -> resContainer.getName().contains("strings.xml"))
-									.findFirst().orElse(null));
-				}
-			}
+			ResContainer strings = exportApp ? AndroidManifestParser.getAppStrings(resources) : null;
 
 			EnumSet<AppAttribute> attrs = EnumSet.noneOf(AppAttribute.class);
 			attrs.add(AppAttribute.MIN_SDK_VERSION);

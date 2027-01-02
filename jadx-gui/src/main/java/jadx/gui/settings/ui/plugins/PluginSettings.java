@@ -4,10 +4,8 @@ import java.awt.event.ItemEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
-import java.util.stream.Collectors;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -20,8 +18,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import ch.qos.logback.classic.Level;
-
 import jadx.api.plugins.events.types.ReloadProject;
 import jadx.api.plugins.gui.ISettingsGroup;
 import jadx.api.plugins.gui.JadxGuiContext;
@@ -31,9 +27,8 @@ import jadx.api.plugins.options.OptionFlag;
 import jadx.api.plugins.options.OptionType;
 import jadx.core.plugins.AppContext;
 import jadx.core.plugins.PluginRuntime;
-import jadx.core.utils.Utils;
-import jadx.gui.logs.LogOptions;
 import jadx.gui.plugins.context.GuiPluginContext;
+import jadx.gui.plugins.review.InstallWarningDialog;
 import jadx.gui.settings.JadxProject;
 import jadx.gui.settings.JadxSettings;
 import jadx.gui.settings.ui.SettingsGroup;
@@ -43,8 +38,6 @@ import jadx.gui.utils.plugins.CollectPlugins;
 import jadx.gui.utils.plugins.SettingsGroupPluginWrap;
 import jadx.gui.utils.ui.DocumentUpdateListener;
 import jadx.plugins.tools.JadxPluginsTools;
-import jadx.plugins.tools.data.JadxPluginMetadata;
-import jadx.plugins.tools.data.JadxPluginUpdate;
 
 public class PluginSettings {
 	private static final Logger LOG = LoggerFactory.getLogger(PluginSettings.class);
@@ -73,30 +66,12 @@ public class PluginSettings {
 		new InstallPluginDialog(mainWindow, this).setVisible(true);
 	}
 
-	private void scheduleGlobalReload(String pluginId) {
-		mainWindow.getGuiPluginsManager().scheduleGlobalUnload(pluginId);
-		mainWindow.getGuiPluginsManager().scheduleGlobalLoad(pluginId);
-	}
-
 	private void requestReload() {
 		mainWindow.events().send(ReloadProject.EVENT);
 	}
 
-	public void install(String locationId) {
-		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.installing"),
-				() -> {
-					try {
-						List<JadxPluginMetadata> installed = JadxPluginsTools.getInstance().installPlugins(locationId);
-						for (JadxPluginMetadata metadata : installed) {
-							LOG.info("Plugin installed: {}", metadata);
-							scheduleGlobalReload(metadata.getPluginId());
-						}
-						requestReload();
-					} catch (Exception e) {
-						LOG.error("Plugin install failed", e);
-						mainWindow.showLogViewer(LogOptions.forLevel(Level.ERROR));
-					}
-				});
+	public void install(String locationId, @Nullable String name) {
+		new InstallWarningDialog(mainWindow, locationId, name).setVisible(true);
 	}
 
 	public void uninstall(String pluginId) {
@@ -124,28 +99,6 @@ public class PluginSettings {
 					}
 				},
 				s -> requestReload());
-	}
-
-	void updateAll() {
-		mainWindow.getBackgroundExecutor().execute(NLS.str("preferences.plugins.task.updating"), () -> {
-			JadxPluginsTools tools = JadxPluginsTools.getInstance();
-			Set<String> prevEnabledIds = tools.getEnabledInstalled().stream()
-					.map(JadxPluginMetadata::getPluginId)
-					.collect(Collectors.toSet());
-			List<JadxPluginUpdate> updates = tools.updateAll();
-			if (!updates.isEmpty()) {
-				updates.forEach(update -> scheduleGlobalReload(update.getPluginId()));
-				for (JadxPluginMetadata metadata : tools.getEnabledInstalled()) {
-					if (!prevEnabledIds.contains(metadata.getPluginId())) {
-						scheduleGlobalReload(metadata.getPluginId());
-					}
-				}
-				LOG.info("Updates: {}\n  ", Utils.listToString(updates, "\n  "));
-				requestReload();
-			} else {
-				LOG.info("No updates found");
-			}
-		});
 	}
 
 	private @Nullable ISettingsGroup addPluginGroup(PluginRuntime plugin) {

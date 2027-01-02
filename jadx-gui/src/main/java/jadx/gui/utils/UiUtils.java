@@ -35,6 +35,7 @@ import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
@@ -148,7 +149,11 @@ public class UiUtils {
 	}
 
 	public static String fadeHtml(String htmlStr) {
-		return "<span style='color:#888888;'>" + htmlStr + "</span>"; // TODO: get color from theme
+		Color disabledColor = UIManager.getColor("Label.disabledForeground");
+		String hex = disabledColor != null
+				? String.format("#%02x%02x%02x", disabledColor.getRed(), disabledColor.getGreen(), disabledColor.getBlue())
+				: "#888888";
+		return "<span style='color:" + hex + ";'>" + htmlStr + "</span>";
 	}
 
 	public static String wrapHtml(String htmlStr) {

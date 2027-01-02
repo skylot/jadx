@@ -163,11 +163,22 @@ public class TypeUtils {
 	 */
 	@Nullable
 	public ArgType replaceClassGenerics(ArgType instanceType, ArgType typeWithGeneric) {
-		return replaceClassGenerics(instanceType, instanceType, typeWithGeneric);
+		return replaceClassGenerics(null, instanceType, instanceType, typeWithGeneric);
 	}
 
 	@Nullable
 	public ArgType replaceClassGenerics(ArgType instanceType, ArgType genericSourceType, ArgType typeWithGeneric) {
+		return replaceClassGenerics(null, instanceType, genericSourceType, typeWithGeneric);
+	}
+
+	@Nullable
+	public ArgType replaceClassGenerics(@Nullable MethodNode mth, ArgType instanceType, ArgType typeWithGeneric) {
+		return replaceClassGenerics(mth, instanceType, instanceType, typeWithGeneric);
+	}
+
+	@Nullable
+	public ArgType replaceClassGenerics(@Nullable MethodNode mth, ArgType instanceType, ArgType genericSourceType,
+			ArgType typeWithGeneric) {
 		if (typeWithGeneric == null || genericSourceType == null) {
 			return null;
 		}
@@ -182,7 +193,76 @@ public class TypeUtils {
 			typeVarsMap = mergeTypeMaps(typeVarsMap, getTypeVariablesMapping(outerType));
 			outerType = outerType.getOuterType();
 		}
-		return replaceTypeVariablesUsingMap(typeWithGeneric, typeVarsMap);
+		ArgType result = replaceTypeVariablesUsingMap(typeWithGeneric, typeVarsMap);
+		if (mth != null) {
+			ArgType checkType = result != null ? result : typeWithGeneric;
+			if (containsUnknownTypeVar(mth, checkType)) {
+				ArgType erased = eraseUnknownTypeVars(mth, instanceType, genericSourceType, checkType);
+				if (erased != null) {
+					return erased;
+				}
+			}
+		}
+		return result;
+	}
+
+	@Nullable
+	private ArgType eraseUnknownTypeVars(MethodNode mth, ArgType instanceType, ArgType genericSourceType, ArgType type) {
+		Set<ArgType> knownTypeVars = getKnownTypeVarsAtMethod(mth);
+		Map<ArgType, ArgType> eraseMap = new HashMap<>();
+		List<ArgType> sourceGenerics = getClassGenerics(genericSourceType);
+		List<ArgType> instanceGenerics = instanceType.equals(genericSourceType)
+				? Collections.emptyList()
+				: getClassGenerics(instanceType);
+		type.visitTypes(t -> {
+			if (t.isGenericType() && !knownTypeVars.contains(t) && !eraseMap.containsKey(t)) {
+				eraseMap.put(t, resolveErasedBound(t, sourceGenerics, instanceGenerics));
+			}
+			return null;
+		});
+		if (eraseMap.isEmpty()) {
+			return null;
+		}
+		return replaceTypeVariablesUsingMap(type, eraseMap);
+	}
+
+	private static ArgType resolveErasedBound(ArgType typeVar, List<ArgType> sourceGenerics, List<ArgType> instanceGenerics) {
+		ArgType bound = firstExtendType(typeVar);
+		if (bound == null) {
+			bound = findDeclaredBound(typeVar.getObject(), sourceGenerics);
+		}
+		if (bound == null) {
+			bound = findDeclaredBound(typeVar.getObject(), instanceGenerics);
+		}
+		if (bound == null) {
+			return ArgType.OBJECT;
+		}
+		if (bound.isGeneric()) {
+			return ArgType.object(bound.getObject());
+		}
+		if (bound.containsTypeVariable()) {
+			return ArgType.OBJECT;
+		}
+		return bound;
+	}
+
+	@Nullable
+	private static ArgType findDeclaredBound(String typeVarName, List<ArgType> classGenerics) {
+		for (ArgType param : classGenerics) {
+			if (param.isGenericType() && typeVarName.equals(param.getObject())) {
+				return firstExtendType(param);
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	private static ArgType firstExtendType(ArgType typeVar) {
+		List<ArgType> extendTypes = typeVar.getExtendTypes();
+		if (notEmpty(extendTypes)) {
+			return extendTypes.get(0);
+		}
+		return null;
 	}
 
 	private static Map<ArgType, ArgType> mergeTypeMaps(Map<ArgType, ArgType> base, Map<ArgType, ArgType> addition) {

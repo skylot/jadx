@@ -85,7 +85,8 @@ final class ArgsInfo {
 	}
 
 	public WrapInfo checkInline(int assignPos, RegisterArg arg) {
-		if (assignPos >= inlineBorder || !canMove(assignPos, inlineBorder)) {
+		// The border preserves argument order, but each argument moves all the way to this instruction.
+		if (assignPos >= inlineBorder || !canMove(assignPos, pos)) {
 			return null;
 		}
 		inlineBorder = assignPos;
@@ -95,8 +96,11 @@ final class ArgsInfo {
 	private boolean canMove(int from, int to) {
 		ArgsInfo startInfo = argsList.get(from);
 		int start = from + 1;
+		// Avoid collecting registers for arguments already adjacent after inlining.
+		while (start < to && argsList.get(start).getInlinedInsn() == this) {
+			start++;
+		}
 		if (start == to) {
-			// previous instruction or on edge of inline border
 			return true;
 		}
 		if (start > to) {

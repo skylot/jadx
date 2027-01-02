@@ -1,4 +1,4 @@
-package jadx.gui.ui;
+package jadx.gui.tree;
 
 import java.awt.Rectangle;
 import java.util.ArrayList;
@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Future;
 
+import javax.swing.JTextField;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultTreeModel;
@@ -20,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.api.ResourceType;
+import jadx.api.gui.tree.ITreeNode;
 import jadx.gui.jobs.SimpleTask;
 import jadx.gui.jobs.TaskStatus;
 import jadx.gui.treemodel.JClass;
@@ -28,6 +30,7 @@ import jadx.gui.treemodel.JNode;
 import jadx.gui.treemodel.JResource;
 import jadx.gui.treemodel.JRoot;
 import jadx.gui.treemodel.TextNode;
+import jadx.gui.ui.MainWindow;
 import jadx.gui.utils.UiUtils;
 
 /**
@@ -57,7 +60,7 @@ class FilterableTreeModel extends DefaultTreeModel {
 	/**
 	 * Store nodes expanded automatically to prevent re-expand for nodes collapsed by user
 	 */
-	private final Set<JNode> autoExpandedNodes;
+	private final Set<ITreeNode> autoExpandedNodes;
 
 	/**
 	 * Very often 'getChild' method called for all children after 'getChildCount' call.
@@ -92,7 +95,7 @@ class FilterableTreeModel extends DefaultTreeModel {
 		applyFilterFieldOutline("");
 		collectFilteredPaths();
 		SwingUtilities.invokeLater(() -> this.nodeStructureChanged((TreeNode) getRoot()));
-		SwingUtilities.invokeLater(() -> expandVisibleFilteredNodes(mainWindow.getTree()));
+		SwingUtilities.invokeLater(this::expandVisibleFilteredNodes);
 	}
 
 	/**
@@ -107,10 +110,11 @@ class FilterableTreeModel extends DefaultTreeModel {
 	/**
 	 * If filter enabled, expand all visible nodes.
 	 */
-	public void expandVisibleFilteredNodes(JTree tree) {
+	public void expandVisibleFilteredNodes() {
 		if (filter.isEmpty()) {
 			return;
 		}
+		JTree tree = mainWindow.getTree().getTreeComponent();
 		Rectangle rect = tree.getVisibleRect();
 		int startRow = tree.getClosestRowForLocation(0, rect.y);
 		int bottom = rect.y + rect.height - 1;
@@ -123,10 +127,11 @@ class FilterableTreeModel extends DefaultTreeModel {
 			int last = Math.min(startRow + 20, lastRow);
 			for (int i = startRow; i <= lastRow; i++) {
 				TreePath path = tree.getPathForRow(i);
-				JNode node = (JNode) path.getLastPathComponent();
-				if (node instanceof JClass) {
+				Object component = path.getLastPathComponent();
+				if (component instanceof JClass) {
 					// don't auto expand methods
-				} else {
+				} else if (component instanceof ITreeNode) {
+					ITreeNode node = (ITreeNode) component;
 					if (autoExpandedNodes.add(node)) {
 						tree.expandPath(path);
 					}
@@ -137,7 +142,10 @@ class FilterableTreeModel extends DefaultTreeModel {
 	}
 
 	private void applyFilterFieldOutline(String outlineType) {
-		UiUtils.uiRun(() -> mainWindow.getTreeFilterField().putClientProperty("JComponent.outline", outlineType));
+		UiUtils.uiRun(() -> {
+			JTextField treeFilterField = mainWindow.getTree().getTreeFilterField();
+			treeFilterField.putClientProperty("JComponent.outline", outlineType);
+		});
 	}
 
 	private void collectFilteredPaths() {
@@ -199,9 +207,8 @@ class FilterableTreeModel extends DefaultTreeModel {
 				loadInnerResources(res);
 			}
 		}
-		if (node instanceof JNode) {
-			JNode jNode = (JNode) node;
-			String name = jNode.makeString();
+		if (node instanceof ITreeNode) {
+			String name = node instanceof JNode ? ((JNode) node).makeString() : ((ITreeNode) node).getName();
 			if (name == null) {
 				LOG.warn("Node {} has null UI string", node);
 				return false;

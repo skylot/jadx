@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -51,9 +52,13 @@ import jadx.core.plugins.PluginRuntime;
 import jadx.core.plugins.events.JadxEventsImpl;
 import jadx.core.utils.DecompilerScheduler;
 import jadx.core.utils.Utils;
+import jadx.core.utils.android.AndroidManifestParser;
+import jadx.core.utils.android.AppAttribute;
+import jadx.core.utils.android.ApplicationParams;
 import jadx.core.utils.exceptions.JadxRuntimeException;
 import jadx.core.utils.files.FileUtils;
 import jadx.core.utils.tasks.TaskExecutor;
+import jadx.core.xmlgen.ResContainer;
 import jadx.core.xmlgen.ResourcesSaver;
 import jadx.zip.ZipReader;
 
@@ -473,6 +478,22 @@ public final class JadxDecompiler implements Closeable {
 			resources = resourcesLoader.load(root);
 		}
 		return resources;
+	}
+
+	// Parse requested attributes from AndroidManifest.xml, also loads app strings from
+	// 'resources.arsc'.
+	// return null if AndroidManifest.xml not found
+
+	public @Nullable ApplicationParams getApplicationParams(EnumSet<AppAttribute> attrs) {
+		List<ResourceFile> resourceFiles = getResources();
+		ResourceFile androidManifest = AndroidManifestParser.getAndroidManifest(resourceFiles);
+		if (androidManifest == null) {
+			return null;
+		}
+		ResContainer appStrings = attrs.contains(AppAttribute.APPLICATION_LABEL)
+				? AndroidManifestParser.getAppStrings(resourceFiles)
+				: null;
+		return new AndroidManifestParser(androidManifest, appStrings, attrs, args.getSecurity()).parse();
 	}
 
 	public List<JavaPackage> getPackages() {

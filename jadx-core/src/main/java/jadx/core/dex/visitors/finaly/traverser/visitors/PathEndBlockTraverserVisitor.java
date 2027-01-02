@@ -39,6 +39,25 @@ public final class PathEndBlockTraverserVisitor extends AbstractBlockTraverserVi
 		if (!centralityState.getAllowsCentral()) {
 			return new AwaitingInsnCompareTraverserState(getComparator(), centralityState, insnInfo);
 		}
+		// The path-end instruction (return/throw) that consumes the values set up at the bottom of
+		// this block can be located in a successor block. This happens when the compiler keeps the
+		// duplicated finally body together with the return value setup in a single block, while the
+		// return itself is split off into a separate block (as d8 does for newer class files).
+		// Look ahead at the successors so that the instructions in this block which set up those
+		// path-end operands are recognized and can be skipped.
+		for (BlockNode successor : block.getSuccessors()) {
+			List<InsnNode> successorInsns = successor.getInstructions();
+			if (successorInsns.isEmpty()) {
+				continue;
+			}
+			InsnNode successorEndInsn = successorInsns.get(successorInsns.size() - 1);
+			if (isInstructionPathEnd(successorEndInsn) && successorEndInsn.getArgsCount() > 0) {
+				InsnArg successorExitArg = successorEndInsn.getArg(0);
+				if (successorExitArg instanceof RegisterArg) {
+					centralityState.addAllowableOutput((RegisterArg) successorExitArg);
+				}
+			}
+		}
 		List<InsnNode> insns = insnInfo.getInsnsSlice();
 		ListIterator<InsnNode> insnsIterator = insns.listIterator(insns.size());
 
