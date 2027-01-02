@@ -4,10 +4,11 @@ import java.util.List;
 
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.EdgeInsnAttr;
-import jadx.core.dex.nodes.BlockNode;
+import jadx.core.dex.attributes.nodes.LoopInfo;
 import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnContainer;
+import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.regions.Region;
 import jadx.core.dex.regions.SwitchRegion;
@@ -30,14 +31,14 @@ public final class PostProcessRegions extends AbstractRegionVisitor {
 		} else if (region instanceof SwitchRegion) {
 			SwitchRegionMaker.insertBreaks(mth, (SwitchRegion) region);
 		} else if (region instanceof Region) {
-			insertEdgeInsn((Region) region);
+			insertEdgeInsn(mth, (Region) region);
 		}
 	}
 
 	/**
 	 * Insert insn block from edge insn attribute.
 	 */
-	private static void insertEdgeInsn(Region region) {
+	private static void insertEdgeInsn(MethodNode mth, Region region) {
 		List<IContainer> subBlocks = region.getSubBlocks();
 		if (subBlocks.isEmpty()) {
 			return;
@@ -51,14 +52,26 @@ public final class PostProcessRegions extends AbstractRegionVisitor {
 		if (!insnAttr.getStart().equals(last)) {
 			return;
 		}
-		if (last instanceof BlockNode) {
-			BlockNode block = (BlockNode) last;
-			if (block.getInstructions().isEmpty()) {
-				block.getInstructions().add(insnAttr.getInsn());
-				return;
-			}
+		// block can be used in several regions: don't change it and skip regions outside of the loop
+		if (isInsideLoop(mth, region, insnAttr.getInsn())) {
+			region.add(new InsnContainer(insnAttr.getInsn()));
 		}
-		region.add(new InsnContainer(insnAttr.getInsn()));
+	}
+
+	private static boolean isInsideLoop(MethodNode mth, IRegion region, InsnNode loopInsn) {
+		List<LoopInfo> loops = loopInsn.getAll(AType.LOOP);
+		if (loops.isEmpty()) {
+			return true;
+		}
+		IRegion top = region;
+		for (IRegion parent = region; parent != null; parent = parent.getParent()) {
+			if (parent instanceof LoopRegion && loops.contains(((LoopRegion) parent).getInfo())) {
+				return true;
+			}
+			top = parent;
+		}
+		// regions of exception handlers don't have a parent, so the place is unknown
+		return top != mth.getRegion();
 	}
 
 	private PostProcessRegions() {

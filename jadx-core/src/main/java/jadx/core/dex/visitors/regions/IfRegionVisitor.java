@@ -3,6 +3,7 @@ package jadx.core.dex.visitors.regions;
 import java.util.List;
 
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.AType;
 import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
@@ -60,7 +61,7 @@ public class IfRegionVisitor extends AbstractVisitor {
 
 	@SuppressWarnings({ "UnnecessaryReturnStatement" })
 	private static void orderBranches(MethodNode mth, IfRegion ifRegion) {
-		if (RegionUtils.isEmpty(ifRegion.getElseRegion())) {
+		if (RegionUtils.isEmpty(ifRegion.getElseRegion()) || ifRegion.contains(AFlag.DONT_INVERT)) {
 			return;
 		}
 		if (RegionUtils.isEmpty(ifRegion.getThenRegion())) {
@@ -151,7 +152,7 @@ public class IfRegionVisitor extends AbstractVisitor {
 		IContainer elsRegion = ifRegion.getElseRegion();
 		if (elsRegion instanceof Region) {
 			List<IContainer> subBlocks = ((Region) elsRegion).getSubBlocks();
-			if (subBlocks.size() == 1 && subBlocks.get(0) instanceof IfRegion) {
+			if (subBlocks.size() == 1 && subBlocks.get(0) instanceof IfRegion && !subBlocks.get(0).contains(AType.REGION_LABEL)) {
 				subBlocks.get(0).add(AFlag.ELSE_IF_CHAIN);
 				elsRegion.add(AFlag.ELSE_IF_CHAIN);
 			}
@@ -170,7 +171,7 @@ public class IfRegionVisitor extends AbstractVisitor {
 
 	@SuppressWarnings("UnnecessaryParentheses")
 	private static boolean removeRedundantElseBlock(MethodNode mth, IfRegion ifRegion) {
-		if (ifRegion.getElseRegion() == null) {
+		if (ifRegion.getElseRegion() == null || ifRegion.contains(AType.REGION_LABEL)) {
 			return false;
 		}
 		if (!RegionUtils.hasExitBlock(ifRegion.getThenRegion())) {

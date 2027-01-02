@@ -39,6 +39,16 @@ public final class Compare {
 	}
 
 	@Override
+	public boolean equals(Object obj) {
+		return obj instanceof Compare && insn == ((Compare) obj).insn;
+	}
+
+	@Override
+	public int hashCode() {
+		return System.identityHashCode(insn);
+	}
+
+	@Override
 	public String toString() {
 		return getA() + " " + getOp().getSymbol() + ' ' + getB();
 	}

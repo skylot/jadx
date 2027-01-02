@@ -1,12 +1,15 @@
 package jadx.core.dex.visitors.regions;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import jadx.core.dex.attributes.AFlag;
+import jadx.core.dex.attributes.nodes.LoopInfo;
 import jadx.core.dex.info.MethodInfo;
 import jadx.core.dex.instructions.ArithNode;
 import jadx.core.dex.instructions.ArithOp;
@@ -22,7 +25,6 @@ import jadx.core.dex.instructions.args.LiteralArg;
 import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
-import jadx.core.dex.nodes.IBlock;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
@@ -47,24 +49,37 @@ import jadx.core.utils.exceptions.JadxOverflowException;
 		desc = "Convert 'while' loops to 'for' loops (indexed or for-each)",
 		runBefore = ProcessVariables.class
 )
-public class LoopRegionVisitor extends AbstractVisitor implements IRegionVisitor {
+public class LoopRegionVisitor extends AbstractVisitor {
 	private static final Logger LOG = LoggerFactory.getLogger(LoopRegionVisitor.class);
 
 	@Override
 	public void visit(MethodNode mth) {
-		DepthRegionTraversal.traverse(mth, this);
+		DepthRegionTraversal.traverse(mth, new LoopTypeVisitor());
 		IfRegionVisitor.processIfRequested(mth);
 	}
 
-	@Override
-	public boolean enterRegion(MethodNode mth, IRegion region) {
-		if (region instanceof LoopRegion) {
-			if (processLoopRegion(mth, (LoopRegion) region)) {
+	private static class LoopTypeVisitor extends AbstractRegionVisitor {
+		private final Map<LoopInfo, LoopType> types = new HashMap<>();
+
+		@Override
+		public boolean enterRegion(MethodNode mth, IRegion region) {
+			if (region instanceof LoopRegion) {
+				processLoop(mth, (LoopRegion) region);
+			}
+			return true;
+		}
+
+		private void processLoop(MethodNode mth, LoopRegion loopRegion) {
+			LoopType sameLoopType = types.get(loopRegion.getInfo());
+			if (sameLoopType != null) {
+				// copy of already processed loop: instructions included in loop type are hidden in all copies
+				loopRegion.setType(sameLoopType);
+			} else if (processLoopRegion(mth, loopRegion)) {
+				types.put(loopRegion.getInfo(), loopRegion.getType());
 				// optimize `if` block after instructions remove
 				mth.add(AFlag.REQUEST_IF_REGION_OPTIMIZE);
 			}
 		}
-		return true;
 	}
 
 	private static boolean processLoopRegion(MethodNode mth, LoopRegion loopRegion) {
@@ -444,13 +459,5 @@ public class LoopRegionVisitor extends AbstractVisitor implements IRegionVisitor
 			return false;
 		}
 		return RegionUtils.isRegionContainsBlock(loopRegion, block);
-	}
-
-	@Override
-	public void leaveRegion(MethodNode mth, IRegion region) {
-	}
-
-	@Override
-	public void processBlock(MethodNode mth, IBlock container) {
 	}
 }

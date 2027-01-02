@@ -264,6 +264,10 @@ public class RegionUtils {
 			}
 			return isInsnExitContainer(rootContainer, (IBlock) container);
 		}
+		if (container.contains(AType.REGION_LABEL)) {
+			// code after region can be executed
+			return false;
+		}
 		if (container instanceof IBranchRegion) {
 			IBranchRegion branchRegion = (IBranchRegion) container;
 			return ListUtils.allMatch(branchRegion.getBranches(), RegionUtils::hasExitBlock);
