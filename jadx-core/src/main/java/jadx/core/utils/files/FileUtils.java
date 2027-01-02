@@ -53,7 +53,8 @@ public class FileUtils {
 	public static final String JADX_TMP_INSTANCE_PREFIX = "jadx-instance-";
 	public static final String JADX_TMP_PREFIX = "jadx-tmp-";
 
-	private static Path tempRootDir = createTempRootDir();
+	@Nullable
+	private static Path tempRootDir;
 
 	private FileUtils() {
 		// utility class
@@ -71,10 +72,14 @@ public class FileUtils {
 		}
 	}
 
-	private static Path createTempRootDir() {
+	private static synchronized Path getTempRootDir() {
+		if (tempRootDir != null) {
+			return tempRootDir;
+		}
 		try {
 			Path dir = Files.createTempDirectory(JADX_TMP_INSTANCE_PREFIX);
 			dir.toFile().deleteOnExit();
+			tempRootDir = dir;
 			return dir;
 		} catch (Exception e) {
 			throw new JadxRuntimeException("Failed to create temp root directory", e);
@@ -225,8 +230,8 @@ public class FileUtils {
 		}
 	}
 
-	public static void clearTempRootDir() {
-		if (Files.isDirectory(tempRootDir)) {
+	public static synchronized void clearTempRootDir() {
+		if (tempRootDir != null && Files.isDirectory(tempRootDir)) {
 			clearDir(tempRootDir);
 		}
 	}
@@ -246,7 +251,7 @@ public class FileUtils {
 	@Deprecated
 	public static Path createTempDir(String prefix) {
 		try {
-			Path dir = Files.createTempDirectory(tempRootDir, prefix);
+			Path dir = Files.createTempDirectory(getTempRootDir(), prefix);
 			dir.toFile().deleteOnExit();
 			return dir;
 		} catch (Exception e) {
@@ -261,7 +266,7 @@ public class FileUtils {
 	@Deprecated
 	public static Path createTempFile(String suffix) {
 		try {
-			Path path = Files.createTempFile(tempRootDir, JADX_TMP_PREFIX, suffix);
+			Path path = Files.createTempFile(getTempRootDir(), JADX_TMP_PREFIX, suffix);
 			path.toFile().deleteOnExit();
 			return path;
 		} catch (Exception e) {
@@ -289,7 +294,7 @@ public class FileUtils {
 	@Deprecated
 	public static Path createTempFileNonPrefixed(String fileName) {
 		try {
-			Path path = Files.createFile(tempRootDir.resolve(fileName));
+			Path path = Files.createFile(getTempRootDir().resolve(fileName));
 			path.toFile().deleteOnExit();
 			return path;
 		} catch (Exception e) {
