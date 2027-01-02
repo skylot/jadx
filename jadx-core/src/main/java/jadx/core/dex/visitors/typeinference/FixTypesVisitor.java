@@ -382,6 +382,8 @@ public final class FixTypesVisitor extends AbstractVisitor {
 		if (details == null) {
 			return false;
 		}
+		ArgType mthDeclType = details.getMethodInfo().getDeclClass().getType();
+		boolean libraryInstance = mth.root().resolveClass(fieldType) == null;
 		int newCasts = 0;
 		int k = -1;
 		for (InsnArg invArg : invoke.getArgList()) {
@@ -394,7 +396,8 @@ public final class FixTypesVisitor extends AbstractVisitor {
 			}
 			ArgType detailsArg = details.getArgTypes().get(k);
 			ArgType invArgType = invArg.getType();
-			ArgType resolvedType = mth.root().getTypeUtils().replaceClassGenerics(fieldType, invArgType, detailsArg);
+			ArgType genericSourceType = libraryInstance ? mthDeclType : invArgType;
+			ArgType resolvedType = mth.root().getTypeUtils().replaceClassGenerics(fieldType, genericSourceType, detailsArg);
 			if (resolvedType != null && !resolvedType.equals(invArgType)) {
 				IndexInsnNode castInsn = insertUseCast(mth, (RegisterArg) invArg, resolvedType);
 				if (castInsn != null) {
