@@ -5,6 +5,7 @@ import jadx.api.plugins.input.data.attributes.types.AnnotationDefaultAttr;
 import jadx.api.plugins.input.data.attributes.types.AnnotationDefaultClassAttr;
 import jadx.api.plugins.input.data.attributes.types.AnnotationMethodParamsAttr;
 import jadx.api.plugins.input.data.attributes.types.AnnotationsAttr;
+import jadx.api.plugins.input.data.attributes.types.ClassVersionAttr;
 import jadx.api.plugins.input.data.attributes.types.ExceptionsAttr;
 import jadx.api.plugins.input.data.attributes.types.InnerClassesAttr;
 import jadx.api.plugins.input.data.attributes.types.MethodParametersAttr;
@@ -19,6 +20,7 @@ public final class JadxAttrType<T extends IJadxAttribute> implements IJadxAttrTy
 
 	// class
 	public static final JadxAttrType<SourceFileAttr> SOURCE_FILE = bind();
+	public static final JadxAttrType<ClassVersionAttr> CLASS_VERSION = bind();
 	public static final JadxAttrType<InnerClassesAttr> INNER_CLASSES = bind();
 	public static final JadxAttrType<AnnotationDefaultClassAttr> ANNOTATION_DEFAULT_CLASS = bind(); // dex specific
 
