@@ -74,15 +74,17 @@ public final class CodeSearchProvider extends BaseSearchProvider {
 	}
 
 	private @Nullable JNode searchNext(JavaClass javaClass, String clsCode) {
+		if (pos == -1) {
+			return null;
+		}
 		int newPos = searchMth.find(clsCode, searchStr, pos);
 		if (newPos == -1) {
 			return null;
 		}
-		int lineStart = 1 + CodeUtils.getNewLinePosBefore(clsCode, newPos);
-		int lineEnd = CodeUtils.getNewLinePosAfter(clsCode, newPos);
-		int end = lineEnd == -1 ? clsCode.length() : lineEnd;
+		int lineStart = CodeUtils.getLineStartForPos(clsCode, newPos);
+		int end = CodeUtils.getLineEndForPos(clsCode, newPos);
 		String line = clsCode.substring(lineStart, end);
-		this.pos = end;
+		this.pos = CodeUtils.getNextLineStart(clsCode, end);
 		JClass rootCls = convert(javaClass);
 		JNode enclosingNode = getOrElse(getEnclosingNode(javaClass, end), rootCls);
 		return new CodeNode(rootCls, enclosingNode, line.trim(), newPos);
