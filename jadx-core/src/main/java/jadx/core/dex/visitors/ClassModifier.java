@@ -10,6 +10,7 @@ import jadx.core.Consts;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.FieldReplaceAttr;
+import jadx.core.dex.attributes.nodes.MethodBridgeAttr;
 import jadx.core.dex.attributes.nodes.MethodReplaceAttr;
 import jadx.core.dex.attributes.nodes.RenameReasonAttr;
 import jadx.core.dex.attributes.nodes.SkipMethodArgsAttr;
@@ -294,6 +295,10 @@ public class ClassModifier extends AbstractVisitor {
 			// must be public
 			FixAccessModifiers.changeVisibility(wrappedMth, AccessFlags.PUBLIC);
 		}
+		if (isRenamedByCollision(mth, wrappedMth)) {
+			// merge resolves this collision => revert rename
+			mth.getMethodInfo().setAlias(wrappedMth.getAlias());
+		}
 		String alias = mth.getAlias();
 		if (!Objects.equals(wrappedMth.getAlias(), alias)) {
 			wrappedMth.rename(alias);
@@ -303,6 +308,16 @@ public class ClassModifier extends AbstractVisitor {
 		wrappedMth.copyAttributeFrom(mth, AType.METHOD_OVERRIDE);
 		wrappedMth.addDebugComment("Method merged with bridge method: " + mth.getMethodInfo().getShortId());
 		return true;
+	}
+
+	/**
+	 * Check if bridge method was renamed only because its name was already used by the wrapped method.
+	 * Such rename should not be applied to the wrapped method and its override hierarchy.
+	 */
+	private static boolean isRenamedByCollision(MethodNode bridgeMth, MethodNode wrappedMth) {
+		MethodBridgeAttr collisionAttr = bridgeMth.get(AType.BRIDGED_BY);
+		return collisionAttr != null
+				&& collisionAttr.getBridgeMth().getAlias().equals(wrappedMth.getAlias());
 	}
 
 	private static boolean registersAndCastsOnly(InsnArg arg) {

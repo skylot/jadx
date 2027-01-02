@@ -23,6 +23,7 @@ import jadx.core.dex.nodes.ClassNode;
 import jadx.core.dex.nodes.IMethodDetails;
 import jadx.core.dex.nodes.MethodNode;
 import jadx.core.dex.nodes.RootNode;
+import jadx.core.dex.visitors.typeinference.TypeCompareEnum;
 import jadx.core.utils.Utils;
 
 import static jadx.core.utils.Utils.isEmpty;
@@ -315,28 +316,99 @@ public class TypeUtils {
 		return replaceMap;
 	}
 
-	public Map<ArgType, ArgType> getTypeVarMappingForInvoke(BaseInvokeNode invokeInsn) {
+	/**
+	 * Search types for type variables of the invoked method.
+	 * If a variable is used in several args, it should accept all of them, so the widest type is used.
+	 * Variables without such type are not included in the result.
+	 *
+	 * @param argTypes types of method args (without instance)
+	 */
+	public Map<ArgType, ArgType> getTypeVarMappingForInvoke(BaseInvokeNode invokeInsn, List<ArgType> argTypes) {
 		IMethodDetails mthDetails = root.getMethodUtils().getMethodDetails(invokeInsn);
 		if (mthDetails == null) {
 			return Collections.emptyMap();
 		}
-		Map<ArgType, ArgType> map = new HashMap<>(1 + invokeInsn.getArgsCount());
-		addTypeVarMapping(map, mthDetails.getReturnType(), invokeInsn.getResult());
-		int argCount = Math.min(mthDetails.getArgTypes().size(), invokeInsn.getArgsCount() - invokeInsn.getFirstArgOffset());
+		Map<ArgType, ArgType> map = new HashMap<>(1 + argTypes.size());
+		int argCount = Math.min(mthDetails.getArgTypes().size(), argTypes.size());
 		for (int i = 0; i < argCount; i++) {
-			addTypeVarMapping(map, mthDetails.getArgTypes().get(i), invokeInsn.getArg(i + invokeInsn.getFirstArgOffset()));
+			addTypeVarMapping(map, mthDetails.getArgTypes().get(i), argTypes.get(i));
+		}
+		map.values().removeIf(type -> !type.isTypeKnown());
+		ArgType returnType = mthDetails.getReturnType();
+		if (invokeInsn.getResult() != null && returnType.isGenericType()) {
+			ArgType resultType = invokeInsn.getResult().getType();
+			if (!resultType.equals(ArgType.OBJECT)) {
+				map.putIfAbsent(returnType, resultType);
+			}
 		}
 		return map;
 	}
 
-	private static void addTypeVarMapping(Map<ArgType, ArgType> map, ArgType typeVar, InsnArg arg) {
-		if (arg == null || typeVar == null || !typeVar.isTypeKnown()) {
-			return;
+	private void addTypeVarMapping(Map<ArgType, ArgType> map, ArgType typeWithVar, ArgType type) {
+		if (typeWithVar.isGenericType()) {
+			ArgType varType = type.isWildcard() ? ArgType.UNKNOWN : type;
+			map.merge(typeWithVar, varType, (first, second) -> selectWiderType(typeWithVar, first, second));
+		} else if (typeWithVar.isArray()) {
+			addTypeVarMapping(map, typeWithVar.getArrayElement(), type.isArray() ? type.getArrayElement() : ArgType.UNKNOWN);
+		} else if (typeWithVar.isWildcard()) {
+			if (typeWithVar.getWildcardBound() == ArgType.WildcardBound.EXTENDS) {
+				boolean sameBound = type.getWildcardBound() == ArgType.WildcardBound.EXTENDS;
+				addTypeVarMapping(map, typeWithVar.getWildcardType(), sameBound ? type.getWildcardType() : type);
+			}
+		} else if (typeWithVar.containsTypeVariable() && notEmpty(typeWithVar.getGenericTypes())) {
+			List<ArgType> vars = typeWithVar.getGenericTypes();
+			ArgType sameClsType = getAsSuperType(type, typeWithVar.getObject());
+			List<ArgType> types = sameClsType == null ? null : sameClsType.getGenericTypes();
+			boolean typesKnown = types != null && types.size() == vars.size();
+			for (int i = 0; i < vars.size(); i++) {
+				addTypeVarMapping(map, vars.get(i), typesKnown ? types.get(i) : ArgType.UNKNOWN);
+			}
 		}
-		if (typeVar.isGenericType()) {
-			map.put(typeVar, arg.getType());
+	}
+
+	/**
+	 * Primitive type is allowed only if a variable is not used with other types
+	 */
+	private ArgType selectWiderType(ArgType typeVar, ArgType first, ArgType second) {
+		if (first.equals(second)) {
+			return first;
 		}
-		// TODO: resolve inner type vars: 'List<T> -> List<String>' to 'T -> String'
+		ArgType firstObj = boxType(first);
+		ArgType secondObj = boxType(second);
+		if (!firstObj.isTypeKnown() || !secondObj.isTypeKnown()) {
+			return firstObj.isTypeKnown() ? firstObj : secondObj;
+		}
+		TypeCompareEnum result = root.getTypeCompare().compareTypes(firstObj, secondObj);
+		if (result.isWiderOrEqual()) {
+			return firstObj;
+		}
+		return result.isNarrow() ? secondObj : resolveErasedBound(typeVar, Collections.emptyList(), Collections.emptyList());
+	}
+
+	public static ArgType boxType(ArgType type) {
+		return type.isPrimitive() ? type.getPrimitiveType().getBoxType() : type;
+	}
+
+	/**
+	 * Get type as the super class with resolved type variables.
+	 * Example: {@code ArrayList<String>} as {@code java.util.Collection} is {@code Collection<String>}
+	 */
+	@Nullable
+	public ArgType getAsSuperType(ArgType type, String superClsName) {
+		if (!type.isObject() || type.equals(ArgType.OBJECT)) {
+			return null;
+		}
+		Map<String, ArgType> superTypes = new HashMap<>();
+		superTypes.put(type.getObject(), type);
+		visitSuperTypes(type, (cls, superType) -> {
+			Map<ArgType, ArgType> typeVars = getTypeVariablesMapping(superTypes.getOrDefault(cls.getObject(), cls));
+			ArgType resolvedType = replaceTypeVariablesUsingMap(superType, typeVars);
+			if (resolvedType == null) {
+				resolvedType = superType.containsTypeVariable() ? ArgType.object(superType.getObject()) : superType;
+			}
+			superTypes.putIfAbsent(superType.getObject(), resolvedType);
+		});
+		return superTypes.get(superClsName);
 	}
 
 	@Nullable
