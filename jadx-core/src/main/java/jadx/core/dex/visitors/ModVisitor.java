@@ -613,7 +613,7 @@ public class ModVisitor extends AbstractVisitor {
 		if (sVar.getUseCount() == 0) {
 			excHandler.setArg(new NamedArg(name, type));
 			remover.addAndUnbind(insn);
-		} else if (sVar.isUsedInPhi()) {
+		} else if (sVar.isUsedInPhi() && !excHandler.isFinally()) {
 			// exception var moved to external variable => replace with 'move' insn
 			InsnNode moveInsn = new InsnNode(InsnType.MOVE, 1);
 			moveInsn.setResult(insn.getResult());

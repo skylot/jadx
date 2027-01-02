@@ -15,9 +15,9 @@ import org.slf4j.LoggerFactory;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.instructions.InsnType;
+import jadx.core.dex.instructions.args.CodeVar;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.RegisterArg;
-import jadx.core.dex.instructions.args.SSAVar;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.InsnNode;
 import jadx.core.dex.nodes.MethodNode;
@@ -461,9 +461,15 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 				|| !fromArg.isRegister() || !toArg.isRegister()) {
 			return;
 		}
-		SSAVar fromSsaVar = ((RegisterArg) fromArg).getSVar();
-		SSAVar toSsaVar = ((RegisterArg) toArg).getSVar();
-		toSsaVar.setCodeVar(fromSsaVar.getCodeVar());
+		CodeVar toCodeVar = ((RegisterArg) toArg).getSVar().getCodeVar();
+		CodeVar fromCodeVar = ((RegisterArg) fromArg).getSVar().getCodeVar();
+		if (toCodeVar == fromCodeVar) {
+			return;
+		}
+		fromCodeVar.mergeFlagsFrom(toCodeVar);
+		// also change variables merged with this one by PHI
+		ListUtils.filter(toCodeVar.getSsaVars(), ssaVar -> ssaVar.getCodeVar() == toCodeVar)
+				.forEach(ssaVar -> ssaVar.setCodeVar(fromCodeVar));
 	}
 
 	/**

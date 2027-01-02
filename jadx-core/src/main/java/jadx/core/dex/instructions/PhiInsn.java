@@ -51,6 +51,17 @@ public final class PhiInsn extends InsnNode {
 		blockBinds.add(pred);
 	}
 
+	/**
+	 * Add variable visible in exception handler if exception was thrown in 'tryBlock'.
+	 * This block is not a predecessor and can be used for several variables.
+	 */
+	public RegisterArg bindThrowArg(BlockNode tryBlock) {
+		RegisterArg arg = InsnArg.reg(getResult().getRegNum(), getResult().getInitType());
+		super.addArg(arg);
+		blockBinds.add(tryBlock);
+		return arg;
+	}
+
 	@Nullable
 	public BlockNode getBlockByArg(RegisterArg arg) {
 		int index = getArgIndex(arg);
