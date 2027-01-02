@@ -263,12 +263,26 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 	 * @return Whether the try block is implicit and has been removed.
 	 */
 	private static boolean attemptRemoveImplicitHandlers(List<BlockNode> cutHandlerBlocks, TryExtractInfo tryInfo) {
+		if (tryInfo.rethrowBlocks.isEmpty() && isExceptionIgnored(tryInfo.finallyHandler)) {
+			return false;
+		}
 		if (!(cutHandlerBlocks.isEmpty() || BlockUtils.isAllBlocksEmpty(cutHandlerBlocks))) {
 			return false;
 		}
 		// remove empty catch
 		tryInfo.finallyHandler.getTryBlock().removeHandler(tryInfo.finallyHandler);
 		return true;
+	}
+
+	/**
+	 * Implicit handler always throws caught exception again.
+	 * If exception is not used, this handler is a 'catch' block from source code.
+	 */
+	private static boolean isExceptionIgnored(ExceptionHandler handler) {
+		InsnNode firstInsn = BlockUtils.getFirstInsn(handler.getHandlerBlock());
+		return firstInsn == null
+				|| firstInsn.getType() != InsnType.MOVE_EXCEPTION
+				|| firstInsn.getResult().getSVar().getUseCount() == 0;
 	}
 
 	/**
