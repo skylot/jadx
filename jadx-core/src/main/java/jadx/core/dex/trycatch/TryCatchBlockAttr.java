@@ -1,7 +1,9 @@
 package jadx.core.dex.trycatch;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -10,11 +12,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.jetbrains.annotations.Nullable;
+
 import jadx.api.plugins.input.data.attributes.IJadxAttrType;
 import jadx.api.plugins.input.data.attributes.IJadxAttribute;
 import jadx.core.dex.attributes.AFlag;
 import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.LoopInfo;
+import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.nodes.BlockNode;
 import jadx.core.dex.nodes.Edge;
 import jadx.core.dex.nodes.InsnNode;
@@ -178,7 +183,84 @@ public class TryCatchBlockAttr implements IJadxAttribute {
 		List<TryCatchBlockAttr> exploredTrys = new LinkedList<>();
 
 		getFallthroughTryEdges(edges, exploredBlocks, exploredTrys);
+		splitConditionEdges(edges);
 		return edges;
+	}
+
+	/**
+	 * Condition which can't throw an exception is not covered by exception handlers at the end of the
+	 * 'try' block.
+	 * If this condition is not a part of the finally body, it belongs to the 'try' block and every
+	 * branch is an exit.
+	 */
+	private void splitConditionEdges(List<TryEdge> edges) {
+		Set<BlockNode> processed = new HashSet<>();
+		Deque<TryEdge> queue = new ArrayDeque<>(edges);
+		while (!queue.isEmpty()) {
+			TryEdge edge = queue.remove();
+			BlockNode block = edge.getType() == TryEdgeType.LOOP_EXIT ? null : getConditionAtStart(edge.getTarget());
+			if (block == null || !processed.add(block) || !isConditionOfTryBlock(block, edges)) {
+				continue;
+			}
+			edges.remove(edge);
+			for (BlockNode branch : block.getSuccessors()) {
+				if (!ListUtils.anyMatch(edges, other -> other.getTarget() == branch) && !isReturnToTryBlock(branch)) {
+					TryEdge branchEdge = new TryEdge(block, branch, edge.getType());
+					edges.add(branchEdge);
+					queue.add(branchEdge);
+				}
+			}
+		}
+	}
+
+	private boolean isConditionOfTryBlock(BlockNode block, List<TryEdge> edges) {
+		if (ListUtils.anyMatch(block.getSuccessors(), this::isReturnToTryBlock)) {
+			return true;
+		}
+		if (block.getIPostDom() != null && !block.getIPostDom().isMthExitBlock()) {
+			// both branches go to the same copy of the finally code
+			return false;
+		}
+		return ListUtils.anyMatch(edges, edge -> block.getSuccessors().contains(edge.getTarget()))
+				|| ListUtils.noneMatch(getHandlers(),
+						handler -> handler.isCatchAll() && getConditionAtStart(handler.getHandlerBlock()) != null);
+	}
+
+	/**
+	 * Check if code returns into the middle of this 'try' block (end of a loop inside 'try')
+	 */
+	private boolean isReturnToTryBlock(BlockNode startBlock) {
+		Set<BlockNode> visited = new HashSet<>();
+		Deque<BlockNode> queue = new ArrayDeque<>();
+		queue.add(startBlock);
+		while (!queue.isEmpty()) {
+			BlockNode block = queue.remove();
+			if (block == getTopSplitter() || block.contains(AType.EXC_HANDLER) || !visited.add(block)) {
+				continue;
+			}
+			if (getBlocks().contains(block)) {
+				return true;
+			}
+			queue.addAll(block.getSuccessors()); // also loop back edges
+		}
+		return false;
+	}
+
+	/**
+	 * Search first condition which can be reached without instructions covered by exception handlers
+	 */
+	private static @Nullable BlockNode getConditionAtStart(BlockNode startBlock) {
+		BlockNode block = startBlock;
+		while (!ListUtils.anyMatch(block.getInstructions(), InsnNode::canThrowException)) {
+			if (BlockUtils.checkLastInsnType(block, InsnType.IF)) {
+				return block;
+			}
+			if (block.getCleanSuccessors().size() != 1) {
+				return null;
+			}
+			block = block.getCleanSuccessors().get(0);
+		}
+		return null;
 	}
 
 	public void getFallthroughTryEdges(List<TryEdge> edges, List<BlockNode> exploredBlocks, List<TryCatchBlockAttr> exploredTrys) {

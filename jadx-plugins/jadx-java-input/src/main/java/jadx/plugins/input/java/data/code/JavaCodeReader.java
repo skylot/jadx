@@ -224,10 +224,14 @@ public class JavaCodeReader implements ICodeReader {
 		Map<JavaTryData, List<JavaSingleCatch>> tries = new HashMap<>(excTableLen);
 		for (int i = 0; i < excTableLen; i++) {
 			int start = reader.readU2();
-			int end = reader.readU2();
+			int end = reader.readU2(); // exclusive
 			int handler = reader.readU2();
 			int type = reader.readU2();
-			JavaTryData tryData = new JavaTryData(start, end);
+			if (start >= end) {
+				// empty range: nothing to catch
+				continue;
+			}
+			JavaTryData tryData = new JavaTryData(start, end - 1);
 			List<JavaSingleCatch> catches = tries.computeIfAbsent(tryData, k -> new ArrayList<>());
 			if (type == 0) {
 				catches.add(new JavaSingleCatch(handler, null));

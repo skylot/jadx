@@ -5,5 +5,8 @@ public interface ITry {
 
 	int getStartOffset();
 
+	/**
+	 * Offset of the last covered code unit (inclusive)
+	 */
 	int getEndOffset();
 }
