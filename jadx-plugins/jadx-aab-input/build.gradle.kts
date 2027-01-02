@@ -19,4 +19,6 @@ dependencies {
 		exclude(group = "com.google.dagger")
 		exclude(group = "com.google.errorprone")
 	}
+
+	testImplementation(project(":jadx-core"))
 }
