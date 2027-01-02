@@ -2,7 +2,9 @@ package jadx.core.dex.visitors.regions.maker;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -21,6 +23,7 @@ import jadx.core.dex.instructions.InsnType;
 import jadx.core.dex.instructions.args.InsnArg;
 import jadx.core.dex.instructions.args.RegisterArg;
 import jadx.core.dex.nodes.BlockNode;
+import jadx.core.dex.nodes.IContainer;
 import jadx.core.dex.nodes.IRegion;
 import jadx.core.dex.nodes.InsnContainer;
 import jadx.core.dex.nodes.InsnNode;
@@ -49,6 +52,10 @@ final class IfRegionMaker {
 	private static final Logger LOG = LoggerFactory.getLogger(IfRegionMaker.class);
 	private final MethodNode mth;
 	private final RegionMaker regionMaker;
+	/**
+	 * Blocks merged into the condition of the 'if' which starts at the key block
+	 */
+	private final Map<BlockNode, List<BlockNode>> mergedBlocks = new HashMap<>();
 
 	IfRegionMaker(MethodNode mth, RegionMaker regionMaker) {
 		this.mth = mth;
@@ -61,6 +68,12 @@ final class IfRegionMaker {
 			// block already included in other 'if' region
 			return ifnode.getThenBlock();
 		}
+		boolean copy = mergedBlocks.containsKey(block);
+		if (copy && !isAlreadyOnPath(currentRegion, block)) {
+			// allow to merge same blocks again, otherwise the conditions and the code after them will be lost
+			mergedBlocks.remove(block).forEach(b -> b.remove(AFlag.ADDED_TO_REGION));
+		}
+		BlockNode copyThenBlock = copy ? ifnode.getThenBlock() : null;
 		IfInfo currentIf = makeIfInfo(mth, block);
 		if (currentIf == null) {
 			return null;
@@ -74,7 +87,7 @@ final class IfRegionMaker {
 			// we'll change the block after it's already been included in a region, which can cause
 			// other regions containing the block to believe the condition has been flipped when it
 			// has not, or vice versa.
-			if (!block.contains(AFlag.DONT_INVERT)) {
+			if (!copy && !block.contains(AFlag.DONT_INVERT)) {
 				currentIf = IfInfo.invert(currentIf);
 				block.add(AFlag.DONT_INVERT);
 			}
@@ -93,6 +106,13 @@ final class IfRegionMaker {
 				return null;
 			}
 		}
+		if (copy && ifnode.getThenBlock() != copyThenBlock) {
+			// 'if' instructions are shared with other copies, so restore their state
+			BlockNode outBlock = currentIf.getOutBlock();
+			currentIf = IfInfo.invert(currentIf);
+			currentIf.setOutBlock(outBlock);
+		}
+		saveMergedBlocks(block, currentIf);
 		confirmMerge(currentIf);
 
 		IfRegion ifRegion = new IfRegion(currentRegion);
@@ -141,6 +161,34 @@ final class IfRegionMaker {
 
 		stack.pop();
 		return outBlock;
+	}
+
+	private void saveMergedBlocks(BlockNode block, IfInfo info) {
+		List<BlockNode> merged = new ArrayList<>(info.getMergedBlocks().toList());
+		merged.remove(block);
+		for (BlockNode skipBlock : info.getSkipBlocks()) {
+			if (!skipBlock.contains(AFlag.ADDED_TO_REGION)) {
+				merged.add(skipBlock);
+			}
+		}
+		if (!merged.isEmpty()) {
+			mergedBlocks.computeIfAbsent(block, b -> new ArrayList<>()).addAll(merged);
+		}
+	}
+
+	/**
+	 * Check if code before the end of this region already contains 'if' made from this block.
+	 * In this case, code is a loop which can't be restored, and copying it will never end.
+	 */
+	private static boolean isAlreadyOnPath(IRegion region, BlockNode block) {
+		for (IRegion r = region; r != null; r = r.getParent()) {
+			for (IContainer c : r.getSubBlocks()) {
+				if (c instanceof IfRegion && ((IfRegion) c).getConditionBlocks().contains(block)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	@NotNull

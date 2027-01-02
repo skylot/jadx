@@ -23,6 +23,7 @@ import jadx.core.dex.attributes.AType;
 import jadx.core.dex.attributes.nodes.DeclareVariablesAttr;
 import jadx.core.dex.attributes.nodes.ForceReturnAttr;
 import jadx.core.dex.attributes.nodes.LoopLabelAttr;
+import jadx.core.dex.attributes.nodes.RegionLabelAttr;
 import jadx.core.dex.info.ClassInfo;
 import jadx.core.dex.info.FieldInfo;
 import jadx.core.dex.instructions.SwitchInsn;
@@ -110,6 +111,10 @@ public class RegionGen extends InsnGen {
 			code.add("// ");
 		}
 
+		RegionLabelAttr labelAttr = region.get(AType.REGION_LABEL);
+		if (labelAttr != null) {
+			code.add(mgen.getNameGen().getRegionLabel(labelAttr)).add(": ");
+		}
 		code.add("if (");
 		new ConditionGen(this).add(code, region.getCondition());
 		code.add(") {");
