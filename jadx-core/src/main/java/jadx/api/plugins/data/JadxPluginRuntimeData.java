@@ -10,6 +10,7 @@ import jadx.api.plugins.JadxPlugin;
 import jadx.api.plugins.JadxPluginInfo;
 import jadx.api.plugins.input.ICodeLoader;
 import jadx.api.plugins.input.JadxCodeInput;
+import jadx.api.plugins.input.JadxInputCodeLoader;
 import jadx.api.plugins.options.JadxPluginOptions;
 
 /**
@@ -25,6 +26,8 @@ public interface JadxPluginRuntimeData {
 	JadxPluginInfo getPluginInfo();
 
 	List<JadxCodeInput> getCodeInputs();
+
+	List<JadxInputCodeLoader> getInputCodeLoaders();
 
 	@Nullable
 	JadxPluginOptions getOptions();

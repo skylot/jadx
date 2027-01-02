@@ -18,6 +18,9 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import jadx.api.plugins.input.files.IInputFile;
+import jadx.api.plugins.input.files.IInputFileTree;
+import jadx.api.plugins.input.files.IInputNode;
 import jadx.api.plugins.utils.CommonFileUtils;
 import jadx.core.utils.files.FileUtils;
 import jadx.plugins.input.dex.sections.DexConsts;
@@ -43,6 +46,46 @@ public class DexFileLoader {
 
 	public void setZipReader(ZipReader zipReader) {
 		this.zipReader = zipReader;
+	}
+
+	public List<DexReader> collectDexFiles(IInputFileTree inputTree) {
+		List<DexReader> result = new ArrayList<>();
+		for (IInputNode root : inputTree.getRoots()) {
+			if (root instanceof IInputFile) {
+				collectDexFromInputFile((IInputFile) root, root.getName(), result);
+			} else {
+				collectDexFromChildren(root, "", result);
+			}
+		}
+		return result;
+	}
+
+	private void collectDexFromChildren(IInputNode dir, String relativePrefix, List<DexReader> result) {
+		for (IInputNode child : dir.getChildren()) {
+			String entryName = relativePrefix.isEmpty() ? child.getName() : relativePrefix + '/' + child.getName();
+			if (child instanceof IInputFile) {
+				collectDexFromInputFile((IInputFile) child, entryName, result);
+			} else {
+				collectDexFromChildren(child, entryName, result);
+			}
+		}
+	}
+
+	private void collectDexFromInputFile(IInputFile file, String entryName, List<DexReader> result) {
+		if (file.getSourcePath() != null) {
+			result.addAll(loadDexFromFile(file.getSourcePath().toFile()));
+		} else {
+			result.addAll(loadDexFromInputFile(file, entryName));
+		}
+	}
+
+	private List<DexReader> loadDexFromInputFile(IInputFile file, String entryName) {
+		try (InputStream in = file.openStream()) {
+			return load(null, in, entryName);
+		} catch (Exception e) {
+			LOG.error("Failed to load dex entry: {}", file.getFullPath(), e);
+			return Collections.emptyList();
+		}
 	}
 
 	public List<DexReader> collectDexFiles(List<Path> pathsList) {
