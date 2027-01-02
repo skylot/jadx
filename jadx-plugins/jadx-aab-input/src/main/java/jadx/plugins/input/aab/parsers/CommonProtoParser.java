@@ -150,7 +150,7 @@ public class CommonProtoParser extends ParserConstants {
 				case FLOAT_VALUE:
 					return String.valueOf(prim.getFloatValue());
 				case COLOR_ARGB4_VALUE:
-					return String.format("#%04x", prim.getColorArgb4Value());
+					return String.format("#%08x", prim.getColorArgb4Value());
 				case COLOR_ARGB8_VALUE:
 					return String.format("#%08x", prim.getColorArgb8Value());
 				case COLOR_RGB4_VALUE:
