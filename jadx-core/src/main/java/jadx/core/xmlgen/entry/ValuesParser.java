@@ -120,6 +120,7 @@ public class ValuesParser extends ParserConstants {
 				return '@' + ri;
 			}
 
+			case TYPE_DYNAMIC_ATTRIBUTE:
 			case TYPE_ATTRIBUTE: {
 				String ri = resMap.get(data);
 				if (ri == null) {
@@ -136,9 +137,6 @@ public class ValuesParser extends ParserConstants {
 				return XmlGenUtils.decodeComplex(data, false);
 			case TYPE_FRACTION:
 				return XmlGenUtils.decodeComplex(data, true);
-			case TYPE_DYNAMIC_ATTRIBUTE:
-				LOG.warn("Data type TYPE_DYNAMIC_ATTRIBUTE not yet supported: {}", data);
-				return "  TYPE_DYNAMIC_ATTRIBUTE: " + data;
 
 			default:
 				LOG.warn("Unknown data type: 0x{} {}", Integer.toHexString(dataType), data);
