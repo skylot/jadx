@@ -288,6 +288,9 @@ public class MarkFinallyVisitor extends AbstractVisitor {
 		Set<InsnNode> ignoredFinallyInsns = new HashSet<>();
 		Set<InsnNode> ignoredCandidateInsns = new HashSet<>();
 		Map<InsnNode, List<InsnNode>> insnMap = new HashMap<>();
+		if (!TryExitsCheck.isAllCopiesFound(mth, tryInfo.tryBlock, tryInfo.finallyHandler, insns)) {
+			return false;
+		}
 		for (InsnNode finallyInsn : insns.keySet()) {
 			List<InsnNode> candidateInsns = insns.get(finallyInsn);
 
